@@ -1,0 +1,31 @@
+# Flutter and Dart generated files
+.dart_tool/
+.packages
+.pub/
+/build/
+/coverage/
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Flutter version manager
+.fvm/
+fvm_config.json
+
+# Android signing and local SDK configuration
+android/local.properties
+android/keystore.properties
+android/app/debug.keystore
+android/app/*.jks
+android/app/*.keystore
+
+# Flutter generated plugin metadata
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# macOS files
+.DS_Store
