@@ -9,6 +9,7 @@ import 'home_screen.dart';
 import 'insights_screen.dart';
 import 'settings_screen.dart';
 import 'timeline_screen.dart';
+import 'workspace_controller.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({this.repository, super.key});
@@ -20,209 +21,50 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  late List<WorkEntry> _entries;
-  late List<String> _projects;
-  late final WorkTrackerRepository _repository;
-  Future<void> _persistenceQueue = Future<void>.value();
-  bool _isLoading = true;
-  String? _loadError;
+  late final WorkspaceController _workspace;
   int _selectedIndex = 0;
-  int _weeklyGoalHours = 40;
-  bool _weekStartsMonday = true;
-  bool _remindersEnabled = false;
-  bool _includeDemoData = false;
-  bool _needsWorkspaceSetup = false;
 
   @override
   void initState() {
     super.initState();
-    _entries = _seedEntries();
-    _projects = _seedProjects();
-    _repository =
+    final repository =
         widget.repository ??
         InMemoryWorkTrackerRepository(
           snapshot: WorkspaceSnapshot(
-            entries: _seedEntries(),
-            projects: _seedProjects(),
+            entries: WorkspaceController.seedEntries(),
+            projects: WorkspaceController.seedProjects(),
             isInitialized: true,
           ),
         );
-    _loadWorkspace();
+    _workspace = WorkspaceController(repository: repository)
+      ..onSaveError = _showSaveError
+      ..load();
   }
 
-  Future<void> _loadWorkspace() async {
-    try {
-      final snapshot = await _repository.load();
-      if (!mounted) return;
-
-      final isUninitialized =
-          snapshot.isInitialized == false ||
-          snapshot.isInitialized == null &&
-              snapshot.entries == null &&
-              snapshot.projects == null;
-      final loadedEntries = isUninitialized
-          ? <WorkEntry>[]
-          : snapshot.entries ?? _entries;
-      final savedProjects = snapshot.projects == null
-          ? <String>[]
-          : _normalizeProjects(snapshot.projects!);
-      setState(() {
-        _entries = loadedEntries;
-        _projects = isUninitialized
-            ? savedProjects
-            : savedProjects.isEmpty
-            ? _projectsFromEntries(_entries)
-            : savedProjects;
-        _weeklyGoalHours = _validWeeklyGoal(snapshot.weeklyGoalHours);
-        _weekStartsMonday = snapshot.weekStartsMonday;
-        _remindersEnabled = snapshot.remindersEnabled;
-        _includeDemoData = snapshot.includeDemoData;
-        _needsWorkspaceSetup = isUninitialized;
-        _loadError = null;
-      });
-    } catch (error) {
-      debugPrint('Unable to load saved workspace: $error');
-      if (mounted) {
-        setState(() => _loadError = 'Saved workspace could not be loaded.');
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+  @override
+  void dispose() {
+    _workspace.dispose();
+    super.dispose();
   }
 
-  Future<void> _restoreSampleWorkspace() async {
-    await _replaceWorkspace(_sampleWorkspace());
-  }
-
-  Future<void> _startEmptyWorkspace() async {
-    await _replaceWorkspace(_emptyWorkspace());
-  }
-
-  Future<bool> _replaceWorkspace(WorkspaceSnapshot snapshot) async {
-    final completeSnapshot = snapshot.withCompleteProjectReferences();
-    setState(() {
-      _isLoading = true;
-      _loadError = null;
-    });
-
-    try {
-      await _persistenceQueue;
-      await _repository.saveWorkspace(completeSnapshot);
-      if (!mounted) return true;
-      setState(() {
-        _entries = completeSnapshot.entries ?? const [];
-        _projects = completeSnapshot.projects ?? const [];
-        _weeklyGoalHours = completeSnapshot.weeklyGoalHours;
-        _weekStartsMonday = completeSnapshot.weekStartsMonday;
-        _remindersEnabled = completeSnapshot.remindersEnabled;
-        _includeDemoData = completeSnapshot.includeDemoData;
-        _needsWorkspaceSetup = false;
-      });
-      return true;
-    } catch (error) {
-      debugPrint('Unable to restore sample workspace: $error');
-      if (mounted) {
-        setState(() => _loadError = 'Local data could not be reset.');
-      }
-      return false;
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  void _addEntry(WorkEntry entry) {
-    final project = _canonicalProject(entry.project);
-    final normalizedEntry = entry.copyWith(project: project);
-    final projects = _withProject(_projects, project);
-    setState(() {
-      _entries = [normalizedEntry, ..._entries];
-      _projects = projects;
-      _selectedIndex = 0;
-    });
-    _saveWorkspace();
-  }
-
-  void _updateEntry(WorkEntry updatedEntry) {
-    final index = _entries.indexWhere((entry) => entry.id == updatedEntry.id);
-    if (index == -1) return;
-
-    final project = _canonicalProject(updatedEntry.project);
-    final normalizedEntry = updatedEntry.copyWith(project: project);
-    final projects = _withProject(_projects, project);
-    setState(() {
-      _entries = [..._entries]..[index] = normalizedEntry;
-      _projects = projects;
-    });
-    _saveWorkspace();
+  void _showSaveError() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Your latest change could not be saved.')),
+      );
   }
 
   void _openTimeline() {
     setState(() => _selectedIndex = 1);
   }
 
-  void _removeEntry(WorkEntry entry) {
-    final removedIndex = _entries.indexWhere((item) => item.id == entry.id);
-    if (removedIndex == -1) return;
-
-    setState(() {
-      _entries = [..._entries]..removeAt(removedIndex);
-    });
-    _saveWorkspace();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Removed "${entry.title}"'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () {
-              if (!mounted) return;
-              setState(() {
-                final insertAt = removedIndex > _entries.length
-                    ? _entries.length
-                    : removedIndex;
-                _entries = [..._entries]..insert(insertAt, entry);
-              });
-              _saveWorkspace();
-            },
-          ),
-        ),
-      );
-  }
-
-  void _changeWeeklyGoal(int hours) {
-    setState(() => _weeklyGoalHours = hours);
-    _saveWorkspace();
-  }
-
-  void _changeWeekStart(bool startsMonday) {
-    setState(() => _weekStartsMonday = startsMonday);
-    _saveWorkspace();
-  }
-
-  void _changeReminders(bool enabled) {
-    setState(() => _remindersEnabled = enabled);
-    _saveWorkspace();
-  }
-
-  void _changeIncludeDemoData(bool enabled) {
-    setState(() => _includeDemoData = enabled);
-    _saveWorkspace();
-  }
-
-  void _retryLoad() {
-    setState(() {
-      _isLoading = true;
-      _loadError = null;
-    });
-    _loadWorkspace();
-  }
-
   Future<void> _backupWorkspace({required bool share}) async {
     try {
-      await _persistenceQueue;
+      await _workspace.flushPersistence();
       if (!mounted) return;
-      final snapshot = _workspaceSnapshot();
+      final snapshot = _workspace.workspaceSnapshot();
       if (share) {
         await SharePlus.instance.share(
           ShareParams(
@@ -292,7 +134,9 @@ class _AppShellState extends State<AppShell> {
         final restored = action == 'merge'
             ? _mergeWorkspace(imported)
             : imported.copyWith(isInitialized: true);
-        final restoredSuccessfully = await _replaceWorkspace(restored);
+        final restoredSuccessfully = await _workspace.replaceWorkspace(
+          restored,
+        );
         if (restoredSuccessfully && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -326,7 +170,7 @@ class _AppShellState extends State<AppShell> {
 
   WorkspaceSnapshot _mergeWorkspace(WorkspaceSnapshot imported) {
     final entriesById = <String, WorkEntry>{
-      for (final entry in _entries) entry.id: entry,
+      for (final entry in _workspace.entries) entry.id: entry,
     };
     for (final entry in imported.entries ?? const <WorkEntry>[]) {
       final existing = entriesById[entry.id];
@@ -344,8 +188,8 @@ class _AppShellState extends State<AppShell> {
       entriesById[importedId] = entry.copyWith(id: importedId);
     }
 
-    final projects = _normalizeProjects([
-      ..._projects,
+    final projects = WorkspaceController.normalizeProjects([
+      ..._workspace.projects,
       ...?imported.projects,
       ...entriesById.values.map((entry) => entry.project),
     ]);
@@ -363,10 +207,10 @@ class _AppShellState extends State<AppShell> {
     return WorkspaceSnapshot(
       entries: normalizedEntries,
       projects: projects,
-      weeklyGoalHours: _weeklyGoalHours,
-      weekStartsMonday: _weekStartsMonday,
-      remindersEnabled: _remindersEnabled,
-      includeDemoData: _includeDemoData,
+      weeklyGoalHours: _workspace.weeklyGoalHours,
+      weekStartsMonday: _workspace.weekStartsMonday,
+      remindersEnabled: _workspace.remindersEnabled,
+      includeDemoData: _workspace.includeDemoData,
       isInitialized: true,
     );
   }
@@ -401,86 +245,52 @@ class _AppShellState extends State<AppShell> {
         ],
       ),
     );
-    if (confirmed == true && mounted) {
-      setState(() {
-        _isLoading = true;
-        _loadError = null;
-      });
-      try {
-        await _persistenceQueue;
-        await _repository.clear();
-        await _repository.saveWorkspace(_emptyWorkspace());
-        if (!mounted) return;
-        setState(() {
-          _entries = const [];
-          _projects = const [];
-          _weeklyGoalHours = 40;
-          _weekStartsMonday = true;
-          _remindersEnabled = false;
-          _includeDemoData = false;
-          _needsWorkspaceSetup = false;
-        });
-      } catch (error) {
-        debugPrint('Unable to clear workspace: $error');
-        if (mounted) {
-          setState(() => _loadError = 'Local data could not be cleared.');
-        }
-      } finally {
-        if (mounted) setState(() => _isLoading = false);
-      }
-      if (_loadError == null && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Workspace cleared')));
-      }
+    if (confirmed != true || !mounted) return;
+    await _workspace.clearWorkspace();
+    if (mounted && _workspace.loadError == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Workspace cleared')));
     }
+  }
+
+  void _removeEntry(WorkEntry entry) {
+    final removedIndex = _workspace.removeEntry(entry);
+    if (removedIndex == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Removed "${entry.title}"'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () {
+              if (!mounted) return;
+              _workspace.restoreEntry(entry, removedIndex);
+            },
+          ),
+        ),
+      );
   }
 
   void _addProject(String project) {
-    final projects = _withProject(_projects, project);
-    if (projects.length == _projects.length) {
+    if (!_workspace.addProject(project)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('That project already exists')),
       );
-      return;
     }
-    setState(() => _projects = projects);
-    _saveWorkspace();
   }
 
   void _renameProject(String oldName, String newName) {
-    final trimmedName = newName.trim();
-    if (trimmedName.isEmpty ||
-        _projects.any(
-          (project) =>
-              project.toLowerCase() == trimmedName.toLowerCase() &&
-              project != oldName,
-        )) {
+    if (!_workspace.renameProject(oldName, newName)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Choose a unique project name')),
       );
-      return;
     }
-
-    setState(() {
-      _projects = _projects
-          .map((project) => project == oldName ? trimmedName : project)
-          .toList(growable: false);
-      _entries = _entries
-          .map(
-            (entry) => entry.project == oldName
-                ? entry.copyWith(project: trimmedName)
-                : entry,
-          )
-          .toList(growable: false);
-    });
-    _saveWorkspace();
   }
 
   void _deleteProject(String project) {
-    if (_projects.length <= 1) return;
-    final hasEntries = _entries.any((entry) => entry.project == project);
-    if (hasEntries) {
+    if (!_workspace.deleteProject(project)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -488,357 +298,170 @@ class _AppShellState extends State<AppShell> {
           ),
         ),
       );
-      return;
     }
-    setState(() {
-      _projects = _projects
-          .where((item) => item != project)
-          .toList(growable: false);
-    });
-    _saveWorkspace();
   }
 
-  void _saveWorkspace() {
-    final snapshot = _workspaceSnapshot();
-    _queuePersistence(() => _repository.saveWorkspace(snapshot));
-  }
-
-  void _queuePersistence(Future<void> Function() operation) {
-    _persistenceQueue = _persistenceQueue.then((_) async {
-      try {
-        await operation();
-      } catch (error) {
-        debugPrint('Unable to save workspace: $error');
-        if (mounted) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              const SnackBar(
-                content: Text('Your latest change could not be saved.'),
-              ),
-            );
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _workspace,
+      builder: (context, _) {
+        if (_workspace.isLoading) {
+          return const Scaffold(
+            body: SafeArea(child: Center(child: CircularProgressIndicator())),
+          );
         }
-      }
-    });
-  }
 
-  List<WorkEntry> _seedEntries() {
-    final now = DateTime.now();
-    DateTime at(int daysAgo, int hour, int minute) =>
-        DateTime(now.year, now.month, now.day - daysAgo, hour, minute);
+        if (_workspace.loadError != null) {
+          return Scaffold(
+            body: SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.cloud_off_outlined,
+                        color: AppColors.forest,
+                        size: 38,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        _workspace.loadError!,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _workspace.retryLoad,
+                        child: const Text('Try again'),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () => _confirmRestoreSampleWorkspace(context),
+                        child: const Text('Restore sample workspace'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
 
-    return [
-      WorkEntry(
-        id: 'seed-1',
-        title: 'Polished onboarding flow',
-        project: 'Work Tracker',
-        duration: const Duration(hours: 2, minutes: 15),
-        date: at(0, 10, 30),
-        category: 'Build',
-        note: 'Simplified the first-run experience and tightened the copy.',
-        isDemo: true,
-      ),
-      WorkEntry(
-        id: 'seed-2',
-        title: 'Sprint planning',
-        project: 'Product team',
-        duration: const Duration(hours: 1),
-        date: at(0, 9, 0),
-        category: 'Planning',
-        isDemo: true,
-      ),
-      WorkEntry(
-        id: 'seed-3',
-        title: 'Mapped the data model',
-        project: 'Work Tracker',
-        duration: const Duration(hours: 3, minutes: 30),
-        date: at(1, 14, 0),
-        category: 'Build',
-        note: 'Outlined entries, projects, and weekly summaries.',
-        isDemo: true,
-      ),
-      WorkEntry(
-        id: 'seed-4',
-        title: 'Design critique',
-        project: 'Product team',
-        duration: const Duration(minutes: 45),
-        date: at(2, 11, 15),
-        category: 'Meetings',
-        isDemo: true,
-      ),
-      WorkEntry(
-        id: 'seed-5',
-        title: 'Read about offline-first sync',
-        project: 'Personal development',
-        duration: const Duration(hours: 1, minutes: 20),
-        date: at(3, 16, 30),
-        category: 'Learning',
-        isDemo: true,
-      ),
-      WorkEntry(
-        id: 'seed-6',
-        title: 'Set up project foundations',
-        project: 'Work Tracker',
-        duration: const Duration(hours: 2, minutes: 40),
-        date: at(5, 13, 0),
-        category: 'Build',
-        isDemo: true,
-      ),
-    ];
-  }
+        if (_workspace.needsWorkspaceSetup) {
+          return _WorkspaceSetup(
+            onChooseSample: () => _workspace.replaceWorkspace(
+              _sampleWorkspace(),
+            ),
+            onChooseEmpty: () => _workspace.replaceWorkspace(
+              const WorkspaceSnapshot(
+                entries: [],
+                projects: [],
+                weeklyGoalHours: 40,
+                weekStartsMonday: true,
+                remindersEnabled: false,
+                includeDemoData: false,
+                isInitialized: true,
+              ),
+            ),
+          );
+        }
 
-  List<String> _seedProjects() => const [
-    'Work Tracker',
-    'Product team',
-    'Personal development',
-  ];
+        final useRail = MediaQuery.sizeOf(context).width >= 600;
 
-  List<String> _projectsFromEntries(List<WorkEntry> entries) {
-    return _normalizeProjects(entries.map((entry) => entry.project).toList());
-  }
-
-  List<String> _normalizeProjects(Iterable<String> projects) {
-    final normalized = <String>[];
-    final seen = <String>{};
-    for (final project in projects) {
-      final trimmed = project.trim();
-      final key = trimmed.toLowerCase();
-      if (trimmed.isEmpty || !seen.add(key)) continue;
-      normalized.add(trimmed);
-    }
-    return normalized;
-  }
-
-  List<String> _withProject(List<String> projects, String project) {
-    return _normalizeProjects([...projects, project]);
-  }
-
-  String _canonicalProject(String project) {
-    final trimmed = project.trim();
-    return _projects.firstWhere(
-      (existing) => existing.toLowerCase() == trimmed.toLowerCase(),
-      orElse: () => trimmed,
-    );
-  }
-
-  int _validWeeklyGoal(int value) => value > 0 ? value : 40;
-
-  WorkspaceSnapshot _workspaceSnapshot() {
-    return WorkspaceSnapshot(
-      entries: List<WorkEntry>.unmodifiable(_entries),
-      projects: List<String>.unmodifiable(_projects),
-      weeklyGoalHours: _weeklyGoalHours,
-      weekStartsMonday: _weekStartsMonday,
-      remindersEnabled: _remindersEnabled,
-      includeDemoData: _includeDemoData,
-      isInitialized: true,
-    );
-  }
-
-  WorkspaceSnapshot _emptyWorkspace() {
-    return const WorkspaceSnapshot(
-      entries: [],
-      projects: [],
-      weeklyGoalHours: 40,
-      weekStartsMonday: true,
-      remindersEnabled: false,
-      includeDemoData: false,
-      isInitialized: true,
+        return Scaffold(
+          body: Row(
+            children: [
+              if (useRail)
+                _SideNavigation(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: (index) {
+                    setState(() => _selectedIndex = index);
+                  },
+                ),
+              Expanded(
+                child: IndexedStack(
+                  index: _selectedIndex,
+                  children: [
+                    HomeScreen(
+                      entries: _workspace.entries,
+                      projects: _workspace.projects,
+                      weeklyGoalHours: _workspace.weeklyGoalHours,
+                      weekStartsMonday: _workspace.weekStartsMonday,
+                      onAddEntry: _workspace.addEntry,
+                      onEditEntry: _workspace.updateEntry,
+                      onOpenTimeline: _openTimeline,
+                      onDeleteEntry: _removeEntry,
+                    ),
+                    TimelineScreen(
+                      entries: _workspace.entries,
+                      projects: _workspace.projects,
+                      queryEntries: _workspace.queryEntries,
+                      onEditEntry: _workspace.updateEntry,
+                      onDeleteEntry: _removeEntry,
+                    ),
+                    InsightsScreen(
+                      entries: _workspace.includeDemoData
+                          ? _workspace.entries
+                          : _workspace.entries
+                                .where((entry) => !entry.isDemo)
+                                .toList(),
+                      weeklyGoalHours: _workspace.weeklyGoalHours,
+                      weekStartsMonday: _workspace.weekStartsMonday,
+                      includeDemoData: _workspace.includeDemoData,
+                      queryEntries: _workspace.queryEntries,
+                    ),
+                    SettingsScreen(
+                      entries: _workspace.entries,
+                      projects: _workspace.projects,
+                      weeklyGoalHours: _workspace.weeklyGoalHours,
+                      weekStartsMonday: _workspace.weekStartsMonday,
+                      remindersEnabled: _workspace.remindersEnabled,
+                      includeDemoData: _workspace.includeDemoData,
+                      onWeeklyGoalChanged: _workspace.changeWeeklyGoal,
+                      onWeekStartChanged: _workspace.changeWeekStart,
+                      onRemindersChanged: _workspace.changeReminders,
+                      onIncludeDemoDataChanged:
+                          _workspace.changeIncludeDemoData,
+                      onBackupWorkspace: () => _backupWorkspace(share: false),
+                      onShareBackup: () => _backupWorkspace(share: true),
+                      onRestoreBackup: _restoreBackup,
+                      onClearWorkspace: _clearWorkspace,
+                      onRestoreSampleWorkspace: () =>
+                          _confirmRestoreSampleWorkspace(context),
+                      onAddProject: _addProject,
+                      onRenameProject: _renameProject,
+                      onDeleteProject: _deleteProject,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          bottomNavigationBar: useRail
+              ? null
+              : _BottomNavigation(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: (index) {
+                    setState(() => _selectedIndex = index);
+                  },
+                ),
+        );
+      },
     );
   }
 
   WorkspaceSnapshot _sampleWorkspace() {
     return WorkspaceSnapshot(
-      entries: _seedEntries(),
-      projects: _seedProjects(),
+      entries: WorkspaceController.seedEntries(),
+      projects: WorkspaceController.seedProjects(),
       weeklyGoalHours: 40,
       weekStartsMonday: true,
       remindersEnabled: false,
       includeDemoData: false,
       isInitialized: true,
-    );
-  }
-
-  Future<List<WorkEntry>> _queryEntries({
-    DateTime? from,
-    DateTime? through,
-    String? project,
-    String? category,
-    String? search,
-    bool includeDemo = true,
-  }) async {
-    await _persistenceQueue;
-    final repository = _repository;
-    if (repository case final WorkTrackerQueryRepository queryRepository) {
-      return queryRepository.queryEntries(
-        from: from,
-        through: through,
-        project: project,
-        category: category,
-        search: search,
-        includeDemo: includeDemo,
-      );
-    }
-
-    final normalizedSearch = search?.trim().toLowerCase() ?? '';
-    final start = from == null ? null : calendarDate(from);
-    final end = through == null ? null : calendarDate(through);
-    final filtered = _entries
-        .where((entry) {
-          final day = calendarDate(entry.date);
-          final matchesDate =
-              (start == null || !day.isBefore(start)) &&
-              (end == null || !day.isAfter(end));
-          final matchesProject = project == null || entry.project == project;
-          final matchesCategory =
-              category == null || entry.category == category;
-          final matchesDemo = includeDemo || !entry.isDemo;
-          final matchesSearch =
-              normalizedSearch.isEmpty ||
-              entry.title.toLowerCase().contains(normalizedSearch) ||
-              entry.project.toLowerCase().contains(normalizedSearch) ||
-              entry.category.toLowerCase().contains(normalizedSearch) ||
-              entry.note.toLowerCase().contains(normalizedSearch);
-          return matchesDate &&
-              matchesProject &&
-              matchesCategory &&
-              matchesDemo &&
-              matchesSearch;
-        })
-        .toList(growable: false);
-    filtered.sort((a, b) => b.date.compareTo(a.date));
-    return filtered;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Scaffold(
-        body: SafeArea(child: Center(child: CircularProgressIndicator())),
-      );
-    }
-
-    if (_loadError != null) {
-      return Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.cloud_off_outlined,
-                    color: AppColors.forest,
-                    size: 38,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    _loadError!,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _retryLoad,
-                    child: const Text('Try again'),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => _confirmRestoreSampleWorkspace(context),
-                    child: const Text('Restore sample workspace'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (_needsWorkspaceSetup) {
-      return _WorkspaceSetup(
-        onChooseSample: _restoreSampleWorkspace,
-        onChooseEmpty: _startEmptyWorkspace,
-      );
-    }
-
-    final useRail = MediaQuery.sizeOf(context).width >= 600;
-
-    return Scaffold(
-      body: Row(
-        children: [
-          if (useRail)
-            _SideNavigation(
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: (index) {
-                setState(() => _selectedIndex = index);
-              },
-            ),
-          Expanded(
-            child: IndexedStack(
-              index: _selectedIndex,
-              children: [
-                HomeScreen(
-                  entries: _entries,
-                  projects: _projects,
-                  weeklyGoalHours: _weeklyGoalHours,
-                  weekStartsMonday: _weekStartsMonday,
-                  onAddEntry: _addEntry,
-                  onEditEntry: _updateEntry,
-                  onOpenTimeline: _openTimeline,
-                  onDeleteEntry: _removeEntry,
-                ),
-                TimelineScreen(
-                  entries: _entries,
-                  projects: _projects,
-                  queryEntries: _queryEntries,
-                  onEditEntry: _updateEntry,
-                  onDeleteEntry: _removeEntry,
-                ),
-                InsightsScreen(
-                  entries: _includeDemoData
-                      ? _entries
-                      : _entries.where((entry) => !entry.isDemo).toList(),
-                  weeklyGoalHours: _weeklyGoalHours,
-                  weekStartsMonday: _weekStartsMonday,
-                  includeDemoData: _includeDemoData,
-                  queryEntries: _queryEntries,
-                ),
-                SettingsScreen(
-                  entries: _entries,
-                  projects: _projects,
-                  weeklyGoalHours: _weeklyGoalHours,
-                  weekStartsMonday: _weekStartsMonday,
-                  remindersEnabled: _remindersEnabled,
-                  includeDemoData: _includeDemoData,
-                  onWeeklyGoalChanged: _changeWeeklyGoal,
-                  onWeekStartChanged: _changeWeekStart,
-                  onRemindersChanged: _changeReminders,
-                  onIncludeDemoDataChanged: _changeIncludeDemoData,
-                  onBackupWorkspace: () => _backupWorkspace(share: false),
-                  onShareBackup: () => _backupWorkspace(share: true),
-                  onRestoreBackup: _restoreBackup,
-                  onClearWorkspace: _clearWorkspace,
-                  onRestoreSampleWorkspace: () =>
-                      _confirmRestoreSampleWorkspace(context),
-                  onAddProject: _addProject,
-                  onRenameProject: _renameProject,
-                  onDeleteProject: _deleteProject,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: useRail
-          ? null
-          : _BottomNavigation(
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: (index) {
-                setState(() => _selectedIndex = index);
-              },
-            ),
     );
   }
 
@@ -863,7 +486,7 @@ class _AppShellState extends State<AppShell> {
       ),
     );
     if (confirmed == true && mounted) {
-      await _restoreSampleWorkspace();
+      await _workspace.replaceWorkspace(_sampleWorkspace());
     }
   }
 }

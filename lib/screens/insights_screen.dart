@@ -38,24 +38,32 @@ class _InsightsScreenState extends State<InsightsScreen> {
   List<WorkEntry>? _queriedEntries;
   Object? _queryError;
   int _queryVersion = 0;
+  int _weekOffset = 0;
 
-  DateTime get _weekStart {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final daysFromStart = widget.weekStartsMonday
-        ? today.weekday - 1
-        : today.weekday % 7;
-    return DateTime(today.year, today.month, today.day - daysFromStart);
-  }
+  DateTime get _anchorDay => calendarDate(
+    DateTime.now().subtract(Duration(days: _weekOffset * 7)),
+  );
+
+  DateTime get _weekStart => weekStartFor(
+    _anchorDay,
+    monday: widget.weekStartsMonday,
+  );
+
+  DateTime get _weekEnd => DateTime(
+    _weekStart.year,
+    _weekStart.month,
+    _weekStart.day + 7,
+  );
+
+  bool get _isCurrentWeek =>
+      !_weekStart.isAfter(calendarDate(DateTime.now())) &&
+      calendarDate(DateTime.now()).isBefore(_weekEnd);
 
   List<WorkEntry> get _thisWeek => (_queriedEntries ?? widget.entries)
       .where(
         (entry) =>
             !calendarDate(entry.date).isBefore(_weekStart) &&
-            calendarDate(entry.date).isBefore(
-              DateTime(_weekStart.year, _weekStart.month, _weekStart.day + 7),
-            ) &&
-            !calendarDate(entry.date).isAfter(calendarDate(DateTime.now())),
+            calendarDate(entry.date).isBefore(_weekEnd),
       )
       .toList();
 
@@ -78,12 +86,22 @@ class _InsightsScreenState extends State<InsightsScreen> {
     }
   }
 
+  void _shiftWeek(int delta) {
+    setState(() {
+      _weekOffset += delta;
+      _queriedEntries = null;
+      _queryError = null;
+    });
+    _refreshQuery();
+  }
+
   void _refreshQuery() {
     final queryEntries = widget.queryEntries;
     if (queryEntries == null) return;
     final version = ++_queryVersion;
+    final from = _weekStart.subtract(const Duration(days: 28));
     queryEntries(
-          from: _weekStart,
+          from: from,
           through: calendarDate(DateTime.now()),
           includeDemo: widget.includeDemoData,
         )
@@ -107,9 +125,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
       0,
       (sum, entry) => sum + entry.minutes,
     );
+    final activeDays = activeDaysIn(weekEntries);
     final average = weekEntries.isEmpty
         ? 0
-        : totalMinutes ~/ math.max(_activeDays(weekEntries), 1);
+        : totalMinutes ~/ math.max(activeDays, 1);
     final categoryTotals = <String, int>{};
     for (final entry in weekEntries) {
       categoryTotals.update(
@@ -138,13 +157,20 @@ class _InsightsScreenState extends State<InsightsScreen> {
               _InsightsSummary(
                 totalMinutes: totalMinutes,
                 entryCount: weekEntries.length,
-                activeDays: _activeDays(weekEntries),
+                activeDays: activeDays,
               ),
               if (_queryError != null) ...[
                 const SizedBox(height: 12),
                 _InsightsQueryError(onRetry: _refreshQuery),
               ],
               const SizedBox(height: 22),
+              _WeekNavigator(
+                weekStart: _weekStart,
+                isCurrentWeek: _isCurrentWeek,
+                onPrevious: () => _shiftWeek(-1),
+                onNext: _isCurrentWeek ? null : () => _shiftWeek(1),
+              ),
+              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -158,7 +184,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     Row(
                       children: [
                         Text(
-                          'This week',
+                          _isCurrentWeek ? 'This week' : 'Week view',
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         const Spacer(),
@@ -184,6 +210,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     _WeeklyChart(
                       entries: weekEntries,
                       weekStartsMonday: widget.weekStartsMonday,
+                      weekStart: _weekStart,
                     ),
                   ],
                 ),
@@ -201,17 +228,35 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   Expanded(
                     child: _InsightMetric(
                       value: formatDuration(Duration(minutes: average)),
-                      label: 'avg / weekday',
+                      label: 'avg / active day',
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: _InsightMetric(
-                      value: '${_activeDays(weekEntries)}',
+                      value: '$activeDays',
                       label: 'active days',
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 30),
+              Text(
+                'Last 4 weeks',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.line),
+                ),
+                child: _TrendChart(
+                  entries: _queriedEntries ?? widget.entries,
+                  anchorWeekStart: _weekStart,
+                ),
               ),
               const SizedBox(height: 30),
               Text(
@@ -280,15 +325,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
-  int _activeDays(List<WorkEntry> weekEntries) {
-    return weekEntries
-        .map(
-          (entry) => '${entry.date.year}-${entry.date.month}-${entry.date.day}',
-        )
-        .toSet()
-        .length;
-  }
-
   String _insightText(List<MapEntry<String, int>> categories) {
     if (categories.isEmpty) {
       return 'Your first entry will give the week a starting point.';
@@ -297,20 +333,80 @@ class _InsightsScreenState extends State<InsightsScreen> {
   }
 }
 
+class _WeekNavigator extends StatelessWidget {
+  const _WeekNavigator({
+    required this.weekStart,
+    required this.isCurrentWeek,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final DateTime weekStart;
+  final bool isCurrentWeek;
+  final VoidCallback onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(
+          onPressed: onPrevious,
+          tooltip: 'Previous week',
+          icon: const Icon(Icons.chevron_left_rounded),
+        ),
+        Expanded(
+          child: Text(
+            _label,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        IconButton(
+          onPressed: onNext,
+          tooltip: 'Next week',
+          icon: const Icon(Icons.chevron_right_rounded),
+        ),
+      ],
+    );
+  }
+
+  String get _label {
+    const months = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final end = weekStart.add(const Duration(days: 6));
+    return '${months[weekStart.month - 1]} ${weekStart.day} - '
+        '${months[end.month - 1]} ${end.day}';
+  }
+}
+
 class _WeeklyChart extends StatelessWidget {
-  const _WeeklyChart({required this.entries, required this.weekStartsMonday});
+  const _WeeklyChart({
+    required this.entries,
+    required this.weekStartsMonday,
+    required this.weekStart,
+  });
 
   final List<WorkEntry> entries;
   final bool weekStartsMonday;
+  final DateTime weekStart;
 
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final daysFromStart = weekStartsMonday
-        ? today.weekday - 1
-        : today.weekday % 7;
-    final start = DateTime(today.year, today.month, today.day - daysFromStart);
+    final start = weekStart;
     final startUtc = DateTime.utc(start.year, start.month, start.day);
     final minutesByDay = List<int>.filled(7, 0);
     for (final entry in entries) {
@@ -331,6 +427,7 @@ class _WeeklyChart extends StatelessWidget {
     const mondayLabels = <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     const sundayLabels = <String>['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     final labels = weekStartsMonday ? mondayLabels : sundayLabels;
+    final todayIndex = calendarDate(now).difference(start).inDays;
 
     return SizedBox(
       height: 180,
@@ -338,8 +435,7 @@ class _WeeklyChart extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: List.generate(7, (index) {
           final minutes = minutesByDay[index];
-          final isToday =
-              index == (weekStartsMonday ? now.weekday - 1 : now.weekday % 7);
+          final isToday = index == todayIndex && todayIndex >= 0 && todayIndex < 7;
           final height = minutes == 0
               ? 8.0
               : (18.0 + (96 * minutes / maxMinutes)).toDouble();
@@ -382,6 +478,105 @@ class _WeeklyChart extends StatelessWidget {
         }),
       ),
     );
+  }
+}
+
+class _TrendChart extends StatelessWidget {
+  const _TrendChart({
+    required this.entries,
+    required this.anchorWeekStart,
+  });
+
+  final List<WorkEntry> entries;
+  final DateTime anchorWeekStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final weeks = <List<WorkEntry>>[];
+    for (var offset = 3; offset >= 0; offset--) {
+      final start = DateTime(
+        anchorWeekStart.year,
+        anchorWeekStart.month,
+        anchorWeekStart.day - offset * 7,
+      );
+      final end = DateTime(start.year, start.month, start.day + 7);
+      weeks.add(
+        entries
+            .where(
+              (entry) =>
+                  !calendarDate(entry.date).isBefore(start) &&
+                  calendarDate(entry.date).isBefore(end),
+            )
+            .toList(),
+      );
+    }
+
+    final totals = weeks
+        .map(
+          (week) => week.fold(0, (sum, entry) => sum + entry.minutes),
+        )
+        .toList();
+    final maxMinutes = math.max(60, totals.reduce((a, b) => a > b ? a : b));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: List.generate(4, (index) {
+            final total = totals[index];
+            final isAnchor = index == 3;
+            final height = total == 0
+                ? 8.0
+                : (14.0 + (48 * total / maxMinutes)).toDouble();
+            return Expanded(
+              child: Column(
+                children: [
+                  if (total > 0)
+                    Text(
+                      formatDuration(Duration(minutes: total)),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontSize: 10,
+                        color: AppColors.forest,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 15),
+                  const SizedBox(height: 7),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 350),
+                    height: height,
+                    decoration: BoxDecoration(
+                      color: isAnchor
+                          ? AppColors.coral
+                          : AppColors.forestLight,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    _weekLabel(weeks[index], index),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 10,
+                      color: isAnchor ? AppColors.forest : AppColors.mutedInk,
+                      fontWeight: isAnchor ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ),
+      ],
+    );
+  }
+
+  String _weekLabel(List<WorkEntry> weekEntries, int index) {
+    if (weekEntries.isEmpty) return 'W${index + 1}';
+    final first = weekEntries
+        .map((entry) => calendarDate(entry.date))
+        .reduce((a, b) => a.isBefore(b) ? a : b);
+    return '${first.month}/${first.day}';
   }
 }
 

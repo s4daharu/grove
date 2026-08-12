@@ -11,6 +11,21 @@ DateTime calendarDate(DateTime value) {
   return DateTime(local.year, local.month, local.day);
 }
 
+DateTime weekStartFor(DateTime value, {bool monday = true}) {
+  final today = calendarDate(value);
+  final daysFromStart = monday ? today.weekday - 1 : today.weekday % 7;
+  return DateTime(today.year, today.month, today.day - daysFromStart);
+}
+
+int activeDaysIn(List<WorkEntry> entries) {
+  final days = entries
+      .map(
+        (entry) => '${entry.date.year}-${entry.date.month}-${entry.date.day}',
+      )
+      .toSet();
+  return days.length;
+}
+
 class WorkEntry {
   const WorkEntry({
     required this.id,

@@ -124,7 +124,9 @@ class SettingsScreen extends StatelessWidget {
                   _SettingsTile(
                     icon: Icons.notifications_none_rounded,
                     title: 'Reminders',
-                    subtitle: remindersEnabled ? 'On' : 'Off',
+                    subtitle: remindersEnabled
+                        ? 'Daily at 6:30 PM'
+                        : 'Off',
                     trailing: Switch.adaptive(
                       value: remindersEnabled,
                       onChanged: onRemindersChanged,
@@ -371,7 +373,7 @@ class SettingsScreen extends StatelessWidget {
   }
 
   String _csvValue(String value) {
-    final escaped = value.replaceAll('"', '""');
+    final escaped = value.replaceAll('"', '""').replaceAll('\r\n', ' ').replaceAll('\n', ' ');
     return '"$escaped"';
   }
 

@@ -149,6 +149,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete entry'));
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
 
     expect(entryTile, findsNothing);
     expect(find.text('Undo'), findsOneWidget);
@@ -199,6 +201,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete entry'));
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
 
     expect(repository.saveWorkspaceCalls, 1);
     expect(find.text('Recovered from storage'), findsNothing);
@@ -243,7 +247,8 @@ void main() {
       find.byKey(const ValueKey('timeline-search')),
       'onboarding',
     );
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('timeline-entry-seed-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('timeline-entry-seed-2')), findsNothing);

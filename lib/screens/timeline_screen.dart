@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
+import '../widgets/work_entry_editor.dart';
 import '../widgets/work_entry_tile.dart';
 
 class TimelineScreen extends StatefulWidget {
@@ -34,7 +37,9 @@ class TimelineScreen extends StatefulWidget {
 
 class _TimelineScreenState extends State<TimelineScreen> {
   late final TextEditingController _searchController;
+  Timer? _searchDebounce;
   String _filter = 'All';
+  String? _projectFilter;
   String _searchQuery = '';
   DateTimeRange? _dateRange;
   List<WorkEntry>? _queriedEntries;
@@ -52,6 +57,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
   void didUpdateWidget(covariant TimelineScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.entries != widget.entries ||
+        oldWidget.projects != widget.projects ||
         oldWidget.queryEntries != widget.queryEntries) {
       _queriedEntries = null;
       _queryError = null;
@@ -61,6 +67,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -82,7 +89,9 @@ class _TimelineScreenState extends State<TimelineScreen> {
           range == null ||
           !day.isBefore(_dateOnly(range.start)) &&
               !day.isAfter(_dateOnly(range.end));
-      return matchesCategory && matchesSearch && matchesDate;
+      final matchesProject =
+          _projectFilter == null || entry.project == _projectFilter;
+      return matchesCategory && matchesSearch && matchesDate && matchesProject;
     }).toList();
     filtered.sort((a, b) => b.date.compareTo(a.date));
     return filtered;
@@ -94,6 +103,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     final activeFilterCount =
         (_filter == 'All' ? 0 : 1) +
         (_dateRange == null ? 0 : 1) +
+        (_projectFilter == null ? 0 : 1) +
         (_searchQuery.trim().isEmpty ? 0 : 1);
 
     return SafeArea(
@@ -113,14 +123,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
               TextField(
                 key: const ValueKey('timeline-search'),
                 controller: _searchController,
-                onChanged: (value) {
-                  setState(() {
-                    _searchQuery = value;
-                    _queriedEntries = null;
-                    _queryError = null;
-                  });
-                  _refreshQuery();
-                },
+                onChanged: _onSearchChanged,
                 decoration: InputDecoration(
                   hintText: 'Search entries',
                   prefixIcon: const Icon(Icons.search_rounded),
@@ -146,6 +149,33 @@ class _TimelineScreenState extends State<TimelineScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  if (widget.projects.length > 1)
+                    DropdownButton<String?>(
+                      value: _projectFilter,
+                      hint: const Text('All projects'),
+                      underline: const SizedBox.shrink(),
+                      borderRadius: BorderRadius.circular(14),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('All projects'),
+                        ),
+                        ...widget.projects.map(
+                          (project) => DropdownMenuItem<String?>(
+                            value: project,
+                            child: Text(project),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          _projectFilter = value;
+                          _queriedEntries = null;
+                          _queryError = null;
+                        });
+                        _refreshQuery();
+                      },
+                    ),
                   OutlinedButton.icon(
                     onPressed: _selectDateRange,
                     icon: const Icon(Icons.date_range_outlined, size: 18),
@@ -177,14 +207,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children:
-                      [
-                            'All',
-                            'Build',
-                            'Meetings',
-                            'Planning',
-                            'Learning',
-                            'Other',
-                          ]
+                      ['All', ...workCategories]
                           .map(
                             (filter) => Padding(
                               padding: const EdgeInsets.only(right: 8),
@@ -253,7 +276,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
                       key: ValueKey('timeline-entry-${entry.id}'),
                       entry: entry,
                       onEdit: () => _editEntry(context, entry),
-                      onDelete: () => widget.onDeleteEntry(entry),
+                      onDelete: () => _deleteEntry(entry),
                     ),
                   ),
                 ),
@@ -270,11 +293,45 @@ class _TimelineScreenState extends State<TimelineScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppColors.white,
-      builder: (_) =>
-          _TimelineEntryEditor(entry: entry, projects: widget.projects),
+      builder: (_) => WorkEntryEditor(entry: entry, projects: widget.projects),
     );
     if (!context.mounted || updated == null) return;
     widget.onEditEntry(updated);
+  }
+
+  Future<void> _deleteEntry(WorkEntry entry) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this entry?'),
+        content: Text('"${entry.title}" will be removed. You can undo this immediately after deleting.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && confirmed == true) widget.onDeleteEntry(entry);
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      setState(() {
+        _searchQuery = value;
+        _queriedEntries = null;
+        _queryError = null;
+      });
+      _refreshQuery();
+    });
   }
 
   void _refreshQuery() {
@@ -284,6 +341,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     queryEntries(
           from: _dateRange?.start,
           through: _dateRange?.end,
+          project: _projectFilter,
           category: _filter == 'All' ? null : _filter,
           search: _searchQuery,
         )
@@ -301,10 +359,12 @@ class _TimelineScreenState extends State<TimelineScreen> {
   }
 
   void _clearFilters() {
+    _searchDebounce?.cancel();
     _searchController.clear();
     setState(() {
       _searchQuery = '';
       _filter = 'All';
+      _projectFilter = null;
       _dateRange = null;
       _queriedEntries = null;
       _queryError = null;
@@ -347,228 +407,6 @@ class _TimelineScreenState extends State<TimelineScreen> {
 
   String _shortDate(DateTime value) =>
       '${value.month}/${value.day}/${value.year}';
-}
-
-class _TimelineEntryEditor extends StatefulWidget {
-  const _TimelineEntryEditor({required this.entry, required this.projects});
-
-  final WorkEntry entry;
-  final List<String> projects;
-
-  @override
-  State<_TimelineEntryEditor> createState() => _TimelineEntryEditorState();
-}
-
-class _TimelineEntryEditorState extends State<_TimelineEntryEditor> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _titleController = TextEditingController(
-    text: widget.entry.title,
-  );
-  late final TextEditingController _projectController = TextEditingController(
-    text: widget.entry.project,
-  );
-  late final TextEditingController _hoursController = TextEditingController(
-    text: '${widget.entry.duration.inHours}',
-  );
-  late final TextEditingController _minutesController = TextEditingController(
-    text: '${widget.entry.duration.inMinutes.remainder(60)}'.padLeft(2, '0'),
-  );
-  late final TextEditingController _noteController = TextEditingController(
-    text: widget.entry.note,
-  );
-  late DateTime _date;
-  late String _category;
-
-  @override
-  void initState() {
-    super.initState();
-    _date = calendarDate(widget.entry.date);
-    _category = workCategories.contains(widget.entry.category)
-        ? widget.entry.category
-        : workCategories.first;
-  }
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _projectController.dispose();
-    _hoursController.dispose();
-    _minutesController.dispose();
-    _noteController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 12,
-        bottom: MediaQuery.viewInsetsOf(context).bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Edit work',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _titleController,
-                decoration: const InputDecoration(labelText: 'Description'),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Add a short description'
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _projectController,
-                decoration: InputDecoration(
-                  labelText: 'Project',
-                  suffixIcon: PopupMenuButton<String>(
-                    tooltip: 'Choose project',
-                    icon: const Icon(Icons.expand_more_rounded),
-                    onSelected: (project) => _projectController.text = project,
-                    itemBuilder: (context) => widget.projects
-                        .map(
-                          (project) => PopupMenuItem<String>(
-                            value: project,
-                            child: Text(project),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
-                validator: (value) =>
-                    value == null || value.trim().isEmpty ? 'Required' : null,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _hoursController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Hours'),
-                      validator: (value) {
-                        final hours = int.tryParse(value ?? '');
-                        if (hours == null || hours < 0) return 'Whole number';
-                        if (hours == 0 &&
-                            (int.tryParse(_minutesController.text) ?? 0) == 0) {
-                          return 'Add time';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _minutesController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Minutes'),
-                      validator: (value) {
-                        final minutes = int.tryParse(value ?? '');
-                        if (minutes == null || minutes < 0 || minutes > 59) {
-                          return '0-59 only';
-                        }
-                        if ((int.tryParse(_hoursController.text) ?? 0) == 0 &&
-                            minutes == 0) {
-                          return 'Add time';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _category,
-                decoration: const InputDecoration(labelText: 'Category'),
-                items: const [
-                  DropdownMenuItem(value: 'Build', child: Text('Build')),
-                  DropdownMenuItem(value: 'Meetings', child: Text('Meetings')),
-                  DropdownMenuItem(value: 'Planning', child: Text('Planning')),
-                  DropdownMenuItem(value: 'Learning', child: Text('Learning')),
-                  DropdownMenuItem(value: 'Other', child: Text('Other')),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _category = value);
-                },
-              ),
-              const SizedBox(height: 12),
-              InkWell(
-                onTap: _selectDate,
-                borderRadius: BorderRadius.circular(14),
-                child: InputDecorator(
-                  decoration: const InputDecoration(labelText: 'Date'),
-                  child: Row(
-                    children: [
-                      Text(_formatDate(_date)),
-                      const Spacer(),
-                      const Icon(Icons.calendar_today_outlined, size: 18),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _noteController,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Note'),
-              ),
-              const SizedBox(height: 18),
-              FilledButton(
-                onPressed: _save,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  backgroundColor: AppColors.forest,
-                ),
-                child: const Text('Save changes'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _selectDate() async {
-    final selected = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: _date.isBefore(DateTime(2020)) ? _date : DateTime(2020),
-      lastDate: _date.isAfter(DateTime.now()) ? _date : DateTime.now(),
-    );
-    if (!mounted || selected == null) return;
-    setState(() => _date = selected);
-  }
-
-  String _formatDate(DateTime value) =>
-      '${value.day}/${value.month}/${value.year}';
-
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
-
-    final hours = int.tryParse(_hoursController.text) ?? 0;
-    final minutes = int.tryParse(_minutesController.text) ?? 0;
-    Navigator.of(context).pop(
-      widget.entry.copyWith(
-        title: _titleController.text.trim(),
-        project: _projectController.text.trim(),
-        duration: Duration(hours: hours, minutes: minutes),
-        category: _category,
-        note: _noteController.text.trim(),
-        date: _date,
-      ),
-    );
-  }
 }
 
 class _NoResults extends StatelessWidget {
