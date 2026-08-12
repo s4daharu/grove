@@ -9,24 +9,19 @@ import '../widgets/work_entry_tile.dart';
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({
     required this.entries,
-    required this.weeklyGoalHours,
     required this.weekStartsMonday,
-    this.includeDemoData = false,
     this.queryEntries,
     super.key,
   });
 
   final List<WorkEntry> entries;
-  final int weeklyGoalHours;
   final bool weekStartsMonday;
-  final bool includeDemoData;
   final Future<List<WorkEntry>> Function({
     DateTime? from,
     DateTime? through,
     String? project,
     String? category,
     String? search,
-    bool includeDemo,
   })?
   queryEntries;
 
@@ -78,7 +73,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.entries != widget.entries ||
         oldWidget.weekStartsMonday != widget.weekStartsMonday ||
-        oldWidget.includeDemoData != widget.includeDemoData ||
         oldWidget.queryEntries != widget.queryEntries) {
       _queriedEntries = null;
       _queryError = null;
@@ -100,11 +94,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     if (queryEntries == null) return;
     final version = ++_queryVersion;
     final from = _weekStart.subtract(const Duration(days: 28));
-    queryEntries(
-          from: from,
-          through: calendarDate(DateTime.now()),
-          includeDemo: widget.includeDemoData,
-        )
+    queryEntries(from: from, through: calendarDate(DateTime.now()))
         .then((entries) {
           if (!mounted || version != _queryVersion) return;
           setState(() {
@@ -188,21 +178,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         const Spacer(),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              formatDuration(Duration(minutes: totalMinutes)),
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(color: AppColors.forest),
-                            ),
-                            Text(
-                              'of ${widget.weeklyGoalHours}h goal',
-                              style: Theme.of(
-                                context,
-                              ).textTheme.bodyMedium?.copyWith(fontSize: 11),
-                            ),
-                          ],
+                        Text(
+                          formatDuration(Duration(minutes: totalMinutes)),
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(color: AppColors.forest),
                         ),
                       ],
                     ),

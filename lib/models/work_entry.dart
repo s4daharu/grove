@@ -35,7 +35,6 @@ class WorkEntry {
     required this.date,
     required this.category,
     this.note = '',
-    this.isDemo = false,
   });
 
   final String id;
@@ -45,7 +44,6 @@ class WorkEntry {
   final DateTime date;
   final String category;
   final String note;
-  final bool isDemo;
 
   int get minutes => duration.inMinutes;
 
@@ -57,7 +55,6 @@ class WorkEntry {
     DateTime? date,
     String? category,
     String? note,
-    bool? isDemo,
   }) {
     return WorkEntry(
       id: id ?? this.id,
@@ -67,7 +64,6 @@ class WorkEntry {
       date: date ?? this.date,
       category: category ?? this.category,
       note: note ?? this.note,
-      isDemo: isDemo ?? this.isDemo,
     );
   }
 
@@ -80,7 +76,6 @@ class WorkEntry {
     final dateValue = json['date'];
     final category = json['category'];
     final noteValue = json['note'];
-    final isDemo = json['isDemo'];
     final date = dateValue is String ? DateTime.tryParse(dateValue) : null;
 
     if (id is! String ||
@@ -93,8 +88,7 @@ class WorkEntry {
         date == null ||
         category is! String ||
         category.trim().isEmpty ||
-        noteValue != null && noteValue is! String ||
-        isDemo != null && isDemo is! bool) {
+        noteValue != null && noteValue is! String) {
       throw const FormatException('Invalid work entry data');
     }
 
@@ -123,7 +117,6 @@ class WorkEntry {
       date: calendarDate(date),
       category: workCategories.contains(category) ? category : 'Other',
       note: noteValue as String? ?? '',
-      isDemo: isDemo as bool? ?? false,
     );
   }
 
@@ -136,6 +129,5 @@ class WorkEntry {
     'date': date.toIso8601String(),
     'category': category,
     'note': note,
-    'isDemo': isDemo,
   };
 }

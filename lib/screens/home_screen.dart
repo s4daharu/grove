@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../models/work_entry.dart';
@@ -11,7 +9,6 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({
     required this.entries,
     required this.projects,
-    required this.weeklyGoalHours,
     required this.weekStartsMonday,
     required this.onAddEntry,
     required this.onEditEntry,
@@ -22,7 +19,6 @@ class HomeScreen extends StatelessWidget {
 
   final List<WorkEntry> entries;
   final List<String> projects;
-  final int weeklyGoalHours;
   final bool weekStartsMonday;
   final ValueChanged<WorkEntry> onAddEntry;
   final ValueChanged<WorkEntry> onEditEntry;
@@ -48,9 +44,6 @@ class HomeScreen extends StatelessWidget {
       )
       .toList();
 
-  int get _weekMinutes =>
-      _thisWeekEntries.fold(0, (total, entry) => total + entry.minutes);
-
   int get _todayMinutes {
     final now = DateTime.now();
     return entries
@@ -61,10 +54,6 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final recentEntries = _sortedEntries.take(4).toList();
-    final weekMinutes = _weekMinutes;
-    final targetMinutes = weeklyGoalHours * 60;
-    final progress = math.min(weekMinutes / targetMinutes, 1.0).toDouble();
-    final remaining = math.max(targetMinutes - weekMinutes, 0).toInt();
     final compact = MediaQuery.sizeOf(context).width < 390;
 
     return SafeArea(
@@ -103,13 +92,6 @@ class HomeScreen extends StatelessWidget {
                 ],
               ),
               SizedBox(height: compact ? 18 : 22),
-              _WeeklyPulseCard(
-                loggedMinutes: weekMinutes,
-                remainingMinutes: remaining,
-                progress: progress,
-                weeklyGoalHours: weeklyGoalHours,
-              ),
-              const SizedBox(height: 14),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -368,108 +350,6 @@ class _QuickLogButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 44),
         padding: const EdgeInsets.symmetric(horizontal: 14),
-      ),
-    );
-  }
-}
-
-class _WeeklyPulseCard extends StatelessWidget {
-  const _WeeklyPulseCard({
-    required this.loggedMinutes,
-    required this.remainingMinutes,
-    required this.progress,
-    required this.weeklyGoalHours,
-  });
-
-  final int loggedMinutes;
-  final int remainingMinutes;
-  final double progress;
-  final int weeklyGoalHours;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 19),
-      decoration: BoxDecoration(
-        color: AppColors.forest,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                'WEEKLY PULSE',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: AppColors.forestLight,
-                  letterSpacing: 1.4,
-                  fontSize: 11,
-                ),
-              ),
-              const Spacer(),
-              const Icon(
-                Icons.arrow_outward_rounded,
-                color: AppColors.coral,
-                size: 20,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                formatDuration(Duration(minutes: loggedMinutes)),
-                style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                  color: AppColors.white,
-                  fontSize: 38,
-                ),
-              ),
-              const SizedBox(width: 9),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                  'logged this week',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.forestLight,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 9,
-              backgroundColor: AppColors.white.withValues(alpha: 0.17),
-              valueColor: const AlwaysStoppedAnimation(AppColors.coral),
-            ),
-          ),
-          const SizedBox(height: 11),
-          Row(
-            children: [
-              Text(
-                remainingMinutes == 0
-                    ? 'Weekly goal reached'
-                    : '${formatDuration(Duration(minutes: remainingMinutes))} to goal',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '${weeklyGoalHours}h goal',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: AppColors.forestLight),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

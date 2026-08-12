@@ -11,7 +11,7 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 ## Architecture Notes
 - `WorkspaceController` holds all workspace state (entries, projects, preferences) and coordinates persistence through the repository; `AppShell` wires it to the screens.
 - Storage uses a normalized Drift/SQLite database (`WorkTrackerDatabase`); legacy SharedPreferences data is migrated on first access.
-- `WorkspaceSnapshot` is the interchange format for save/load and version-5 JSON backups (`WorkspaceBackup`).
+- `WorkspaceSnapshot` is the interchange format for save/load and version-6 JSON backups (`WorkspaceBackup`).
 - Entry forms share one `WorkEntryEditor` widget; week math and active-day counting live in `models/work_entry.dart`.
 - `ReminderScheduler` schedules the daily 6:30 PM local notification and degrades silently when unavailable.
 - Regenerate drift code after changing table definitions with `dart run build_runner build`.

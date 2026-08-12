@@ -34,15 +34,14 @@ class _SetupRepository implements WorkTrackerRepository {
   }
 }
 
-WorkEntry _entry({bool isDemo = false, String id = 'entry-1'}) {
+WorkEntry _entry({String id = 'entry-1'}) {
   return WorkEntry(
     id: id,
-    title: isDemo ? 'Sample work' : 'Real work',
-    project: isDemo ? 'Sample project' : 'Real project',
+    title: 'Real work',
+    project: 'Real project',
     duration: const Duration(minutes: 25),
     date: DateTime(2026, 8, 12),
     category: 'Build',
-    isDemo: isDemo,
   );
 }
 
@@ -56,27 +55,19 @@ void main() {
 
   test('round trips a complete JSON backup', () {
     final snapshot = WorkspaceSnapshot(
-      entries: [
-        _entry(),
-        _entry(isDemo: true, id: 'sample-1'),
-      ],
-      projects: ['Real project', 'Sample project'],
-      weeklyGoalHours: 30,
+      entries: [_entry(), _entry(id: 'sample-1')],
+      projects: ['Real project'],
       weekStartsMonday: false,
       remindersEnabled: true,
-      includeDemoData: true,
       isInitialized: true,
     );
 
     final restored = WorkspaceBackup.decode(WorkspaceBackup.encode(snapshot));
 
     expect(restored.entries, hasLength(2));
-    expect(restored.entries!.last.isDemo, isTrue);
-    expect(restored.projects, ['Real project', 'Sample project']);
-    expect(restored.weeklyGoalHours, 30);
+    expect(restored.projects, ['Real project']);
     expect(restored.weekStartsMonday, isFalse);
     expect(restored.remindersEnabled, isTrue);
-    expect(restored.includeDemoData, isTrue);
   });
 
   test('rejects invalid and duplicate-project backups', () {
@@ -111,14 +102,12 @@ void main() {
     );
     expect(
       () => WorkspaceSnapshot.fromJson({
-        'version': 4,
+        'version': 6,
         'initialized': true,
         'entries': [],
         'projects': [],
-        'weeklyGoalHours': 0,
         'weekStartsMonday': true,
-        'remindersEnabled': false,
-        'includeDemoData': false,
+        'remindersEnabled': 'not-a-bool',
       }),
       throwsFormatException,
     );
@@ -131,28 +120,94 @@ void main() {
       addTearDown(database.close);
       final repository = DriftWorkTrackerRepository(database: database);
       final snapshot = WorkspaceSnapshot(
-        entries: [
-          _entry(),
-          _entry(isDemo: true, id: 'sample-1'),
-        ],
-        projects: ['Real project', 'Sample project'],
-        weeklyGoalHours: 35,
+        entries: [_entry(), _entry(id: 'sample-1')],
+        projects: ['Real project'],
         isInitialized: true,
       );
 
       await repository.saveWorkspace(snapshot);
       final restored = await repository.load();
-      final visible = await database.queryEntries(includeDemo: false);
       final categorySearch = await database.queryEntries(search: 'Build');
       final wildcardSearch = await database.queryEntries(search: '%');
 
       expect(restored.entries, hasLength(2));
-      expect(restored.projects, ['Real project', 'Sample project']);
-      expect(restored.weeklyGoalHours, 35);
-      expect(visible, hasLength(1));
-      expect(visible.single.isDemo, isFalse);
+      expect(restored.projects, ['Real project']);
       expect(categorySearch, hasLength(2));
       expect(wildcardSearch, isEmpty);
+    },
+  );
+
+  test(
+    'migrates a schema v2 database by dropping removed columns',
+    () async {
+      final database = WorkTrackerDatabase(
+        NativeDatabase.memory(
+          setup: (raw) async {
+            raw.execute(
+              'CREATE TABLE work_entries ('
+              'id TEXT NOT NULL PRIMARY KEY, '
+              'title TEXT NOT NULL, '
+              'project TEXT NOT NULL, '
+              'duration_seconds INTEGER NOT NULL, '
+              'date INTEGER NOT NULL, '
+              'category TEXT NOT NULL, '
+              'note TEXT NOT NULL, '
+              'is_demo INTEGER NOT NULL DEFAULT 0)',
+            );
+            raw.execute(
+              'CREATE TABLE projects ('
+              'name TEXT NOT NULL PRIMARY KEY, '
+              'sort_order INTEGER NOT NULL)',
+            );
+            raw.execute(
+              'CREATE TABLE workspace_settings ('
+              '`key` INTEGER NOT NULL PRIMARY KEY DEFAULT 1, '
+              'weekly_goal_hours INTEGER NOT NULL, '
+              'week_starts_monday INTEGER NOT NULL, '
+              'reminders_enabled INTEGER NOT NULL, '
+              'include_demo_data INTEGER NOT NULL, '
+              'initialized INTEGER NOT NULL)',
+            );
+            raw.execute(
+              'CREATE TABLE active_sessions ('
+              '`key` INTEGER NOT NULL PRIMARY KEY DEFAULT 1, '
+              'session_id TEXT NOT NULL, '
+              'title TEXT NOT NULL, '
+              'project TEXT NOT NULL, '
+              'category TEXT NOT NULL, '
+              'started_at INTEGER NOT NULL, '
+              'elapsed_seconds INTEGER NOT NULL, '
+              'resumed_at INTEGER)',
+            );
+            raw.execute(
+              "INSERT INTO work_entries VALUES ('legacy-row', 'Legacy title', "
+              "'Real project', 1500, "
+              "strftime('%s','2026-08-12 00:00:00'), 'Build', 'note', 1)",
+            );
+            raw.execute(
+              'INSERT INTO workspace_settings VALUES (1, 40, 1, 0, 1, 1)',
+            );
+            raw.execute("INSERT INTO projects VALUES ('Real project', 0)");
+            raw.execute(
+              "INSERT INTO active_sessions VALUES (1, 's1', 't', 'Real project', "
+              "'Build', strftime('%s','2026-08-12 00:00:00'), 60, NULL)",
+            );
+            raw.execute('PRAGMA user_version = 2');
+          },
+        ),
+      );
+      addTearDown(database.close);
+
+      final repository = DriftWorkTrackerRepository(database: database);
+      final restored = await repository.load();
+
+      expect(restored.entries, hasLength(1));
+      expect(restored.entries!.single.title, 'Legacy title');
+      expect(restored.projects, ['Real project']);
+      final columns = await database.customSelect(
+        'PRAGMA table_info(work_entries)',
+      ).get();
+      expect(columns, isNot(contains('is_demo')));
     },
   );
 
@@ -164,12 +219,14 @@ void main() {
           WorkspaceSnapshot(
               entries: [_entry(id: 'legacy-complete')],
               projects: ['Real project'],
-              weeklyGoalHours: 20,
+              weekStartsMonday: true,
+              remindersEnabled: false,
               isInitialized: true,
             ).toJson()
             ..['version'] = 3
             ..remove('initialized')
-            ..remove('includeDemoData');
+            ..remove('includeDemoData')
+            ..remove('weeklyGoalHours');
       final backend = InMemorySharedPreferencesAsync.withData({
         'work_tracker.weekly_goal_hours': 10,
       });
@@ -191,7 +248,6 @@ void main() {
       final restored = await repository.load();
 
       expect(restored.entries?.single.id, 'legacy-complete');
-      expect(restored.weeklyGoalHours, 20);
     },
   );
 
@@ -203,12 +259,14 @@ void main() {
           WorkspaceSnapshot(
               entries: [_entry(id: 'seed-legacy')],
               projects: ['Real project'],
-              weeklyGoalHours: 25,
+              weekStartsMonday: true,
+              remindersEnabled: false,
               isInitialized: true,
             ).toJson()
             ..['version'] = 3
             ..remove('initialized')
-            ..remove('includeDemoData');
+            ..remove('includeDemoData')
+            ..remove('weeklyGoalHours');
       final backend = InMemorySharedPreferencesAsync.withData({
         legacyKey: jsonEncode(legacy),
       });
@@ -224,9 +282,7 @@ void main() {
 
       final restored = await repository.load();
 
-      expect(restored.entries, hasLength(1));
-      expect(restored.entries!.single.isDemo, isTrue);
-      expect(restored.weeklyGoalHours, 25);
+      expect(restored.entries, isEmpty);
       expect(
         await SharedPreferencesAsync().getKeys(allowList: {legacyKey}),
         isEmpty,
@@ -242,12 +298,14 @@ void main() {
           WorkspaceSnapshot(
               entries: [_entry(id: 'legacy-entry')],
               projects: ['Real project'],
-              weeklyGoalHours: 20,
+              weekStartsMonday: true,
+              remindersEnabled: false,
               isInitialized: true,
             ).toJson()
             ..['version'] = 3
             ..remove('initialized')
-            ..remove('includeDemoData');
+            ..remove('includeDemoData')
+            ..remove('weeklyGoalHours');
       SharedPreferences.setMockInitialValues({legacyKey: jsonEncode(legacy)});
       final legacyPreferences = await SharedPreferences.getInstance();
 
@@ -261,7 +319,6 @@ void main() {
       final restored = await repository.load();
 
       expect(restored.entries, hasLength(1));
-      expect(restored.weeklyGoalHours, 20);
       expect(legacyPreferences.containsKey(legacyKey), isFalse);
     },
   );
@@ -299,9 +356,8 @@ void main() {
     await tester.pumpWidget(WorkTrackerApp(repository: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('Set up your workspace.'), findsOneWidget);
-    expect(find.text('Start with an empty workspace'), findsOneWidget);
-    await tester.tap(find.text('Start with an empty workspace'));
+    expect(find.text('Start your workspace'), findsOneWidget);
+    await tester.tap(find.text('Start your workspace'));
     await tester.pumpAndSettle();
 
     expect(find.text('Make your work visible.'), findsOneWidget);

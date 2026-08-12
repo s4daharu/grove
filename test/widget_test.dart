@@ -27,6 +27,23 @@ class _FakeWorkTrackerRepository implements WorkTrackerRepository {
   }
 }
 
+WorkEntry _entry({
+  required String id,
+  required String title,
+  String project = 'Work Tracker',
+  int daysAgo = 0,
+}) {
+  final now = DateTime.now();
+  return WorkEntry(
+    id: id,
+    title: title,
+    project: project,
+    duration: const Duration(hours: 1),
+    date: DateTime(now.year, now.month, now.day - daysAgo, 9),
+    category: 'Build',
+  );
+}
+
 void main() {
   test('round trips a work entry through JSON', () {
     final original = WorkEntry(
@@ -76,7 +93,6 @@ void main() {
         ),
       ],
       projects: ['Work Tracker'],
-      weeklyGoalHours: 30,
       weekStartsMonday: false,
       remindersEnabled: true,
     );
@@ -85,7 +101,6 @@ void main() {
 
     expect(restored.entries?.single.title, 'Ship the build');
     expect(restored.projects, ['Work Tracker']);
-    expect(restored.weeklyGoalHours, 30);
     expect(restored.weekStartsMonday, isFalse);
     expect(restored.remindersEnabled, isTrue);
   });
@@ -93,11 +108,11 @@ void main() {
   test('rejects an invalid workspace snapshot', () {
     expect(
       () => WorkspaceSnapshot.fromJson({
-        'version': 2,
+        'version': 6,
+        'initialized': true,
         'entries': [],
         'projects': ['Work Tracker'],
-        'weeklyGoalHours': 40.5,
-        'weekStartsMonday': true,
+        'weekStartsMonday': 'not-a-bool',
         'remindersEnabled': false,
       }),
       throwsFormatException,
@@ -105,11 +120,18 @@ void main() {
   });
 
   testWidgets('shows the work dashboard', (tester) async {
-    await tester.pumpWidget(const WorkTrackerApp());
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: WorkspaceSnapshot(
+        entries: [_entry(id: 'saved-1', title: 'Shipped the build')],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
     await tester.pumpAndSettle();
 
     expect(find.text('Make your work visible.'), findsOneWidget);
-    expect(find.text('WEEKLY PULSE'), findsOneWidget);
+    expect(find.text('Shipped the build'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Log work'),
       300,
@@ -135,10 +157,18 @@ void main() {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const WorkTrackerApp());
+    final entry = _entry(id: 'saved-1', title: 'Shipped the build');
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: WorkspaceSnapshot(
+        entries: [entry],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
     await tester.pumpAndSettle();
 
-    final entryTile = find.byKey(const ValueKey('home-entry-seed-1'));
+    final entryTile = find.byKey(const ValueKey('home-entry-saved-1'));
     expect(entryTile, findsOneWidget);
     final actionButton = find.descendant(
       of: entryTile,
@@ -158,7 +188,7 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('home-entry-seed-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-entry-saved-1')), findsOneWidget);
   });
 
   testWidgets('loads a saved workspace and persists entry changes', (
@@ -179,9 +209,9 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: WorkspaceSnapshot(
         entries: [savedEntry],
-        weeklyGoalHours: 30,
         weekStartsMonday: false,
         remindersEnabled: true,
+        isInitialized: true,
       ),
     );
 
@@ -189,7 +219,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Recovered from storage'), findsOneWidget);
-    expect(find.text('30h goal'), findsOneWidget);
 
     final entryTile = find.byKey(const ValueKey('home-entry-saved-entry'));
     final actionButton = find.descendant(
@@ -212,10 +241,18 @@ void main() {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const WorkTrackerApp());
+    final entry = _entry(id: 'saved-1', title: 'Polished onboarding flow');
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: WorkspaceSnapshot(
+        entries: [entry],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
     await tester.pumpAndSettle();
 
-    final entryTile = find.byKey(const ValueKey('home-entry-seed-1'));
+    final entryTile = find.byKey(const ValueKey('home-entry-saved-1'));
     final actionButton = find.descendant(
       of: entryTile,
       matching: find.byType(PopupMenuButton<String>),
@@ -238,7 +275,17 @@ void main() {
   });
 
   testWidgets('can search timeline entries', (tester) async {
-    await tester.pumpWidget(const WorkTrackerApp());
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: WorkspaceSnapshot(
+        entries: [
+          _entry(id: 'saved-1', title: 'Polished onboarding flow'),
+          _entry(id: 'saved-2', title: 'Sprint planning'),
+        ],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.view_agenda_outlined));
@@ -250,8 +297,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('timeline-entry-seed-1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('timeline-entry-seed-2')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('timeline-entry-saved-1')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('timeline-entry-saved-2')),
+      findsNothing,
+    );
   });
 
   testWidgets('can add a project from settings', (tester) async {
@@ -259,7 +312,13 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final repository = _FakeWorkTrackerRepository();
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: WorkspaceSnapshot(
+        entries: [],
+        projects: [],
+        isInitialized: true,
+      ),
+    );
     await tester.pumpWidget(WorkTrackerApp(repository: repository));
     await tester.pumpAndSettle();
 

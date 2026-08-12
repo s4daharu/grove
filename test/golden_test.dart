@@ -93,7 +93,6 @@ void main() {
         HomeScreen(
           entries: entries,
           projects: const ['Work Tracker', 'Product team'],
-          weeklyGoalHours: 40,
           weekStartsMonday: true,
           onAddEntry: (_) {},
           onEditEntry: (_) {},
@@ -119,7 +118,6 @@ void main() {
       _wrap(
         InsightsScreen(
           entries: _goldenEntries(),
-          weeklyGoalHours: 40,
           weekStartsMonday: true,
         ),
       ),

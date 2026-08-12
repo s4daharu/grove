@@ -9,29 +9,21 @@ class WorkspaceSnapshot {
   const WorkspaceSnapshot({
     this.entries,
     this.projects,
-    this.weeklyGoalHours = 40,
     this.weekStartsMonday = true,
     this.remindersEnabled = false,
-    this.includeDemoData = false,
     this.isInitialized = true,
   });
 
   final List<WorkEntry>? entries;
   final List<String>? projects;
-  final int weeklyGoalHours;
   final bool weekStartsMonday;
   final bool remindersEnabled;
-  final bool includeDemoData;
   final bool? isInitialized;
 
   bool get workspaceInitialized =>
       isInitialized ?? (entries != null || projects != null);
 
   void validate() {
-    if (weeklyGoalHours <= 0) {
-      throw const FormatException('Invalid weekly goal');
-    }
-
     final entryIds = <String>{};
     for (final entry in entries ?? const <WorkEntry>[]) {
       if (entry.id.trim().isEmpty ||
@@ -108,19 +100,15 @@ class WorkspaceSnapshot {
   WorkspaceSnapshot copyWith({
     List<WorkEntry>? entries,
     List<String>? projects,
-    int? weeklyGoalHours,
     bool? weekStartsMonday,
     bool? remindersEnabled,
-    bool? includeDemoData,
     bool? isInitialized,
   }) {
     return WorkspaceSnapshot(
       entries: entries ?? this.entries,
       projects: projects ?? this.projects,
-      weeklyGoalHours: weeklyGoalHours ?? this.weeklyGoalHours,
       weekStartsMonday: weekStartsMonday ?? this.weekStartsMonday,
       remindersEnabled: remindersEnabled ?? this.remindersEnabled,
-      includeDemoData: includeDemoData ?? this.includeDemoData,
       isInitialized: isInitialized ?? this.isInitialized,
     );
   }
@@ -129,37 +117,31 @@ class WorkspaceSnapshot {
     final completeSnapshot = withCompleteProjectReferences();
     completeSnapshot.validate();
     return {
-      'version': 5,
+      'version': 6,
       'initialized': completeSnapshot.workspaceInitialized,
       'entries':
           completeSnapshot.entries?.map((entry) => entry.toJson()).toList() ??
           [],
       'projects': completeSnapshot.projects ?? [],
-      'weeklyGoalHours': completeSnapshot.weeklyGoalHours,
       'weekStartsMonday': completeSnapshot.weekStartsMonday,
       'remindersEnabled': completeSnapshot.remindersEnabled,
-      'includeDemoData': completeSnapshot.includeDemoData,
     };
   }
 
   factory WorkspaceSnapshot.fromJson(Map<String, dynamic> json) {
     final version = json['version'];
     final initializedValue = json['initialized'];
-    final includeDemoDataValue = json['includeDemoData'];
     if ((version != 2 &&
             version != 3 &&
             version != 4 &&
-            version != 5) ||
+            version != 5 &&
+            version != 6) ||
         json['entries'] is! List ||
         json['projects'] is! List ||
-        json['weeklyGoalHours'] is! num ||
-        (json['weeklyGoalHours'] as num) !=
-            (json['weeklyGoalHours'] as num).toInt() ||
         json['weekStartsMonday'] is! bool ||
         json['remindersEnabled'] is! bool ||
         version >= 4 && initializedValue is! bool ||
-        initializedValue != null && initializedValue is! bool ||
-        includeDemoDataValue != null && includeDemoDataValue is! bool) {
+        initializedValue != null && initializedValue is! bool) {
       throw const FormatException('Invalid workspace snapshot');
     }
 
@@ -168,13 +150,9 @@ class WorkspaceSnapshot {
           if (value is! Map) {
             throw const FormatException('Invalid work entry');
           }
-          final entry = WorkEntry.fromJson(Map<String, dynamic>.from(value));
-          return version == 2 || version == 3
-              ? entry.copyWith(
-                  isDemo: entry.isDemo || entry.id.startsWith('seed-'),
-                )
-              : entry;
+          return WorkEntry.fromJson(Map<String, dynamic>.from(value));
         })
+        .where((entry) => !entry.id.startsWith('seed-'))
         .toList(growable: false);
 
     final projects = (json['projects'] as List)
@@ -189,10 +167,8 @@ class WorkspaceSnapshot {
     final snapshot = WorkspaceSnapshot(
       entries: entries,
       projects: projects,
-      weeklyGoalHours: (json['weeklyGoalHours'] as num).toInt(),
       weekStartsMonday: json['weekStartsMonday'] as bool,
       remindersEnabled: json['remindersEnabled'] as bool,
-      includeDemoData: includeDemoDataValue as bool? ?? false,
       isInitialized: initializedValue as bool? ?? true,
     );
     final completeSnapshot = snapshot.withCompleteProjectReferences();
@@ -216,7 +192,6 @@ abstract interface class WorkTrackerQueryRepository {
     String? project,
     String? category,
     String? search,
-    bool includeDemo = true,
   });
 }
 
@@ -247,7 +222,6 @@ class _LegacyWorkspaceCandidate {
     this.snapshot,
     this.entries,
     this.projects,
-    this.weeklyGoalHours,
     this.weekStartsMonday,
     this.remindersEnabled,
   });
@@ -258,7 +232,6 @@ class _LegacyWorkspaceCandidate {
   final WorkspaceSnapshot? snapshot;
   final List<WorkEntry>? entries;
   final List<String>? projects;
-  final int? weeklyGoalHours;
   final bool? weekStartsMonday;
   final bool? remindersEnabled;
 
@@ -268,7 +241,6 @@ class _LegacyWorkspaceCandidate {
     return WorkspaceSnapshot(
       entries: entries,
       projects: projects,
-      weeklyGoalHours: weeklyGoalHours ?? 40,
       weekStartsMonday: weekStartsMonday ?? true,
       remindersEnabled: remindersEnabled ?? false,
       isInitialized: true,
@@ -334,10 +306,8 @@ class DriftWorkTrackerRepository
     return WorkspaceSnapshot(
       entries: workspace.entries,
       projects: workspace.projects,
-      weeklyGoalHours: workspace.weeklyGoalHours,
       weekStartsMonday: workspace.weekStartsMonday,
       remindersEnabled: workspace.remindersEnabled,
-      includeDemoData: workspace.includeDemoData,
       isInitialized: workspace.initialized,
     );
   }
@@ -373,7 +343,6 @@ class DriftWorkTrackerRepository
     String? project,
     String? category,
     String? search,
-    bool includeDemo = true,
   }) async {
     await _ensureReady();
     return _database.queryEntries(
@@ -382,7 +351,6 @@ class DriftWorkTrackerRepository
       project: project,
       category: category,
       search: search,
-      includeDemo: includeDemo,
     );
   }
 
@@ -463,16 +431,13 @@ class DriftWorkTrackerRepository
         throw const FormatException('Invalid workspace snapshot');
       }
       return _LegacyWorkspaceCandidate.fromSnapshot(
-        _markLegacyDemoEntries(
-          WorkspaceSnapshot.fromJson(Map<String, dynamic>.from(decoded)),
-        ),
+        WorkspaceSnapshot.fromJson(Map<String, dynamic>.from(decoded)),
       );
     }
 
     return _LegacyWorkspaceCandidate(
       entries: _decodeEntries(await _asyncString(preferences, _entriesKey)),
       projects: await _asyncStringList(preferences, _projectsKey),
-      weeklyGoalHours: await _asyncInt(preferences, _weeklyGoalKey),
       weekStartsMonday: await _asyncBool(preferences, _weekStartsMondayKey),
       remindersEnabled: await _asyncBool(preferences, _remindersEnabledKey),
     );
@@ -488,16 +453,13 @@ class DriftWorkTrackerRepository
         throw const FormatException('Invalid workspace snapshot');
       }
       return _LegacyWorkspaceCandidate.fromSnapshot(
-        _markLegacyDemoEntries(
-          WorkspaceSnapshot.fromJson(Map<String, dynamic>.from(decoded)),
-        ),
+        WorkspaceSnapshot.fromJson(Map<String, dynamic>.from(decoded)),
       );
     }
 
     return _LegacyWorkspaceCandidate(
       entries: _decodeEntries(_legacyString(preferences, _entriesKey)),
       projects: _legacyStringList(preferences, _projectsKey),
-      weeklyGoalHours: _legacyInt(preferences, _weeklyGoalKey),
       weekStartsMonday: _legacyBool(preferences, _weekStartsMondayKey),
       remindersEnabled: _legacyBool(preferences, _remindersEnabledKey),
     );
@@ -519,13 +481,11 @@ class DriftWorkTrackerRepository
 
     List<WorkEntry>? entries;
     List<String>? projects;
-    int? weeklyGoalHours;
     bool? weekStartsMonday;
     bool? remindersEnabled;
     for (final candidate in candidates) {
       entries ??= candidate.entries;
       projects ??= candidate.projects;
-      weeklyGoalHours ??= candidate.weeklyGoalHours;
       weekStartsMonday ??= candidate.weekStartsMonday;
       remindersEnabled ??= candidate.remindersEnabled;
     }
@@ -534,7 +494,6 @@ class DriftWorkTrackerRepository
       WorkspaceSnapshot(
         entries: entries,
         projects: projects,
-        weeklyGoalHours: weeklyGoalHours ?? 40,
         weekStartsMonday: weekStartsMonday ?? true,
         remindersEnabled: remindersEnabled ?? false,
         isInitialized: true,
@@ -543,26 +502,9 @@ class DriftWorkTrackerRepository
   }
 
   WorkspaceSnapshot _validateLegacyWorkspace(WorkspaceSnapshot snapshot) {
-    final normalized = _markLegacyDemoEntries(
-      snapshot.withCompleteProjectReferences(),
-    );
+    final normalized = snapshot.withCompleteProjectReferences();
     normalized.validate();
     return normalized;
-  }
-
-  WorkspaceSnapshot _markLegacyDemoEntries(WorkspaceSnapshot snapshot) {
-    final entries = snapshot.entries;
-    if (entries == null) return snapshot;
-
-    return snapshot.copyWith(
-      entries: entries
-          .map(
-            (entry) => entry.id.startsWith('seed-')
-                ? entry.copyWith(isDemo: true)
-                : entry,
-          )
-          .toList(growable: false),
-    );
   }
 
   Future<void> _clearLegacyWorkspace() async {
@@ -611,10 +553,8 @@ class DriftWorkTrackerRepository
     return DatabaseWorkspace(
       entries: completeSnapshot.entries ?? const [],
       projects: completeSnapshot.projects ?? [],
-      weeklyGoalHours: completeSnapshot.weeklyGoalHours,
       weekStartsMonday: completeSnapshot.weekStartsMonday,
       remindersEnabled: completeSnapshot.remindersEnabled,
-      includeDemoData: completeSnapshot.includeDemoData,
       initialized: completeSnapshot.workspaceInitialized,
     );
   }
@@ -636,14 +576,6 @@ class DriftWorkTrackerRepository
   ) async {
     try {
       return await preferences.getStringList(key);
-    } on TypeError {
-      throw FormatException('Invalid saved preference: $key');
-    }
-  }
-
-  Future<int?> _asyncInt(SharedPreferencesAsync preferences, String key) async {
-    try {
-      return await preferences.getInt(key);
     } on TypeError {
       throw FormatException('Invalid saved preference: $key');
     }
@@ -676,14 +608,6 @@ class DriftWorkTrackerRepository
     }
   }
 
-  int? _legacyInt(SharedPreferences preferences, String key) {
-    try {
-      return preferences.getInt(key);
-    } on TypeError {
-      throw FormatException('Invalid saved preference: $key');
-    }
-  }
-
   bool? _legacyBool(SharedPreferences preferences, String key) {
     try {
       return preferences.getBool(key);
@@ -708,6 +632,7 @@ class DriftWorkTrackerRepository
             }
             return WorkEntry.fromJson(Map<String, dynamic>.from(value));
           })
+          .where((entry) => !entry.id.startsWith('seed-'))
           .toList(growable: false);
       final ids = <String>{};
       if (entries.any((entry) => !ids.add(entry.id))) {

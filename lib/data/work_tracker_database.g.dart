@@ -78,19 +78,6 @@ class $WorkEntriesTable extends WorkEntries
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _isDemoMeta = const VerificationMeta('isDemo');
-  @override
-  late final GeneratedColumn<bool> isDemo = GeneratedColumn<bool>(
-    'is_demo',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("is_demo" IN (0, 1))',
-    ),
-    defaultValue: const Constant(false),
-  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -100,7 +87,6 @@ class $WorkEntriesTable extends WorkEntries
     date,
     category,
     note,
-    isDemo,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -170,12 +156,6 @@ class $WorkEntriesTable extends WorkEntries
     } else if (isInserting) {
       context.missing(_noteMeta);
     }
-    if (data.containsKey('is_demo')) {
-      context.handle(
-        _isDemoMeta,
-        isDemo.isAcceptableOrUnknown(data['is_demo']!, _isDemoMeta),
-      );
-    }
     return context;
   }
 
@@ -213,10 +193,6 @@ class $WorkEntriesTable extends WorkEntries
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       )!,
-      isDemo: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}is_demo'],
-      )!,
     );
   }
 
@@ -234,7 +210,6 @@ class WorkEntryRow extends DataClass implements Insertable<WorkEntryRow> {
   final DateTime date;
   final String category;
   final String note;
-  final bool isDemo;
   const WorkEntryRow({
     required this.id,
     required this.title,
@@ -243,7 +218,6 @@ class WorkEntryRow extends DataClass implements Insertable<WorkEntryRow> {
     required this.date,
     required this.category,
     required this.note,
-    required this.isDemo,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -255,7 +229,6 @@ class WorkEntryRow extends DataClass implements Insertable<WorkEntryRow> {
     map['date'] = Variable<DateTime>(date);
     map['category'] = Variable<String>(category);
     map['note'] = Variable<String>(note);
-    map['is_demo'] = Variable<bool>(isDemo);
     return map;
   }
 
@@ -268,7 +241,6 @@ class WorkEntryRow extends DataClass implements Insertable<WorkEntryRow> {
       date: Value(date),
       category: Value(category),
       note: Value(note),
-      isDemo: Value(isDemo),
     );
   }
 
@@ -285,7 +257,6 @@ class WorkEntryRow extends DataClass implements Insertable<WorkEntryRow> {
       date: serializer.fromJson<DateTime>(json['date']),
       category: serializer.fromJson<String>(json['category']),
       note: serializer.fromJson<String>(json['note']),
-      isDemo: serializer.fromJson<bool>(json['isDemo']),
     );
   }
   @override
@@ -299,7 +270,6 @@ class WorkEntryRow extends DataClass implements Insertable<WorkEntryRow> {
       'date': serializer.toJson<DateTime>(date),
       'category': serializer.toJson<String>(category),
       'note': serializer.toJson<String>(note),
-      'isDemo': serializer.toJson<bool>(isDemo),
     };
   }
 
@@ -311,7 +281,6 @@ class WorkEntryRow extends DataClass implements Insertable<WorkEntryRow> {
     DateTime? date,
     String? category,
     String? note,
-    bool? isDemo,
   }) => WorkEntryRow(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -320,7 +289,6 @@ class WorkEntryRow extends DataClass implements Insertable<WorkEntryRow> {
     date: date ?? this.date,
     category: category ?? this.category,
     note: note ?? this.note,
-    isDemo: isDemo ?? this.isDemo,
   );
   WorkEntryRow copyWithCompanion(WorkEntriesCompanion data) {
     return WorkEntryRow(
@@ -333,7 +301,6 @@ class WorkEntryRow extends DataClass implements Insertable<WorkEntryRow> {
       date: data.date.present ? data.date.value : this.date,
       category: data.category.present ? data.category.value : this.category,
       note: data.note.present ? data.note.value : this.note,
-      isDemo: data.isDemo.present ? data.isDemo.value : this.isDemo,
     );
   }
 
@@ -346,23 +313,14 @@ class WorkEntryRow extends DataClass implements Insertable<WorkEntryRow> {
           ..write('durationSeconds: $durationSeconds, ')
           ..write('date: $date, ')
           ..write('category: $category, ')
-          ..write('note: $note, ')
-          ..write('isDemo: $isDemo')
+          ..write('note: $note')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-    id,
-    title,
-    project,
-    durationSeconds,
-    date,
-    category,
-    note,
-    isDemo,
-  );
+  int get hashCode =>
+      Object.hash(id, title, project, durationSeconds, date, category, note);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -373,8 +331,7 @@ class WorkEntryRow extends DataClass implements Insertable<WorkEntryRow> {
           other.durationSeconds == this.durationSeconds &&
           other.date == this.date &&
           other.category == this.category &&
-          other.note == this.note &&
-          other.isDemo == this.isDemo);
+          other.note == this.note);
 }
 
 class WorkEntriesCompanion extends UpdateCompanion<WorkEntryRow> {
@@ -385,7 +342,6 @@ class WorkEntriesCompanion extends UpdateCompanion<WorkEntryRow> {
   final Value<DateTime> date;
   final Value<String> category;
   final Value<String> note;
-  final Value<bool> isDemo;
   final Value<int> rowid;
   const WorkEntriesCompanion({
     this.id = const Value.absent(),
@@ -395,7 +351,6 @@ class WorkEntriesCompanion extends UpdateCompanion<WorkEntryRow> {
     this.date = const Value.absent(),
     this.category = const Value.absent(),
     this.note = const Value.absent(),
-    this.isDemo = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   WorkEntriesCompanion.insert({
@@ -406,7 +361,6 @@ class WorkEntriesCompanion extends UpdateCompanion<WorkEntryRow> {
     required DateTime date,
     required String category,
     required String note,
-    this.isDemo = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -423,7 +377,6 @@ class WorkEntriesCompanion extends UpdateCompanion<WorkEntryRow> {
     Expression<DateTime>? date,
     Expression<String>? category,
     Expression<String>? note,
-    Expression<bool>? isDemo,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -434,7 +387,6 @@ class WorkEntriesCompanion extends UpdateCompanion<WorkEntryRow> {
       if (date != null) 'date': date,
       if (category != null) 'category': category,
       if (note != null) 'note': note,
-      if (isDemo != null) 'is_demo': isDemo,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -447,7 +399,6 @@ class WorkEntriesCompanion extends UpdateCompanion<WorkEntryRow> {
     Value<DateTime>? date,
     Value<String>? category,
     Value<String>? note,
-    Value<bool>? isDemo,
     Value<int>? rowid,
   }) {
     return WorkEntriesCompanion(
@@ -458,7 +409,6 @@ class WorkEntriesCompanion extends UpdateCompanion<WorkEntryRow> {
       date: date ?? this.date,
       category: category ?? this.category,
       note: note ?? this.note,
-      isDemo: isDemo ?? this.isDemo,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -487,9 +437,6 @@ class WorkEntriesCompanion extends UpdateCompanion<WorkEntryRow> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
-    if (isDemo.present) {
-      map['is_demo'] = Variable<bool>(isDemo.value);
-    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -506,7 +453,6 @@ class WorkEntriesCompanion extends UpdateCompanion<WorkEntryRow> {
           ..write('date: $date, ')
           ..write('category: $category, ')
           ..write('note: $note, ')
-          ..write('isDemo: $isDemo, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -738,17 +684,6 @@ class $WorkspaceSettingsTable extends WorkspaceSettings
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
-  static const VerificationMeta _weeklyGoalHoursMeta = const VerificationMeta(
-    'weeklyGoalHours',
-  );
-  @override
-  late final GeneratedColumn<int> weeklyGoalHours = GeneratedColumn<int>(
-    'weekly_goal_hours',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
   static const VerificationMeta _weekStartsMondayMeta = const VerificationMeta(
     'weekStartsMonday',
   );
@@ -777,20 +712,6 @@ class $WorkspaceSettingsTable extends WorkspaceSettings
       'CHECK ("reminders_enabled" IN (0, 1))',
     ),
   );
-  static const VerificationMeta _includeDemoDataMeta = const VerificationMeta(
-    'includeDemoData',
-  );
-  @override
-  late final GeneratedColumn<bool> includeDemoData = GeneratedColumn<bool>(
-    'include_demo_data',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("include_demo_data" IN (0, 1))',
-    ),
-  );
   static const VerificationMeta _initializedMeta = const VerificationMeta(
     'initialized',
   );
@@ -808,10 +729,8 @@ class $WorkspaceSettingsTable extends WorkspaceSettings
   @override
   List<GeneratedColumn> get $columns => [
     key,
-    weeklyGoalHours,
     weekStartsMonday,
     remindersEnabled,
-    includeDemoData,
     initialized,
   ];
   @override
@@ -831,17 +750,6 @@ class $WorkspaceSettingsTable extends WorkspaceSettings
         _keyMeta,
         key.isAcceptableOrUnknown(data['key']!, _keyMeta),
       );
-    }
-    if (data.containsKey('weekly_goal_hours')) {
-      context.handle(
-        _weeklyGoalHoursMeta,
-        weeklyGoalHours.isAcceptableOrUnknown(
-          data['weekly_goal_hours']!,
-          _weeklyGoalHoursMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_weeklyGoalHoursMeta);
     }
     if (data.containsKey('week_starts_monday')) {
       context.handle(
@@ -864,17 +772,6 @@ class $WorkspaceSettingsTable extends WorkspaceSettings
       );
     } else if (isInserting) {
       context.missing(_remindersEnabledMeta);
-    }
-    if (data.containsKey('include_demo_data')) {
-      context.handle(
-        _includeDemoDataMeta,
-        includeDemoData.isAcceptableOrUnknown(
-          data['include_demo_data']!,
-          _includeDemoDataMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_includeDemoDataMeta);
     }
     if (data.containsKey('initialized')) {
       context.handle(
@@ -900,10 +797,6 @@ class $WorkspaceSettingsTable extends WorkspaceSettings
         DriftSqlType.int,
         data['${effectivePrefix}key'],
       )!,
-      weeklyGoalHours: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}weekly_goal_hours'],
-      )!,
       weekStartsMonday: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}week_starts_monday'],
@@ -911,10 +804,6 @@ class $WorkspaceSettingsTable extends WorkspaceSettings
       remindersEnabled: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}reminders_enabled'],
-      )!,
-      includeDemoData: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}include_demo_data'],
       )!,
       initialized: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
@@ -932,27 +821,21 @@ class $WorkspaceSettingsTable extends WorkspaceSettings
 class WorkspaceSetting extends DataClass
     implements Insertable<WorkspaceSetting> {
   final int key;
-  final int weeklyGoalHours;
   final bool weekStartsMonday;
   final bool remindersEnabled;
-  final bool includeDemoData;
   final bool initialized;
   const WorkspaceSetting({
     required this.key,
-    required this.weeklyGoalHours,
     required this.weekStartsMonday,
     required this.remindersEnabled,
-    required this.includeDemoData,
     required this.initialized,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['key'] = Variable<int>(key);
-    map['weekly_goal_hours'] = Variable<int>(weeklyGoalHours);
     map['week_starts_monday'] = Variable<bool>(weekStartsMonday);
     map['reminders_enabled'] = Variable<bool>(remindersEnabled);
-    map['include_demo_data'] = Variable<bool>(includeDemoData);
     map['initialized'] = Variable<bool>(initialized);
     return map;
   }
@@ -960,10 +843,8 @@ class WorkspaceSetting extends DataClass
   WorkspaceSettingsCompanion toCompanion(bool nullToAbsent) {
     return WorkspaceSettingsCompanion(
       key: Value(key),
-      weeklyGoalHours: Value(weeklyGoalHours),
       weekStartsMonday: Value(weekStartsMonday),
       remindersEnabled: Value(remindersEnabled),
-      includeDemoData: Value(includeDemoData),
       initialized: Value(initialized),
     );
   }
@@ -975,10 +856,8 @@ class WorkspaceSetting extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return WorkspaceSetting(
       key: serializer.fromJson<int>(json['key']),
-      weeklyGoalHours: serializer.fromJson<int>(json['weeklyGoalHours']),
       weekStartsMonday: serializer.fromJson<bool>(json['weekStartsMonday']),
       remindersEnabled: serializer.fromJson<bool>(json['remindersEnabled']),
-      includeDemoData: serializer.fromJson<bool>(json['includeDemoData']),
       initialized: serializer.fromJson<bool>(json['initialized']),
     );
   }
@@ -987,44 +866,32 @@ class WorkspaceSetting extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'key': serializer.toJson<int>(key),
-      'weeklyGoalHours': serializer.toJson<int>(weeklyGoalHours),
       'weekStartsMonday': serializer.toJson<bool>(weekStartsMonday),
       'remindersEnabled': serializer.toJson<bool>(remindersEnabled),
-      'includeDemoData': serializer.toJson<bool>(includeDemoData),
       'initialized': serializer.toJson<bool>(initialized),
     };
   }
 
   WorkspaceSetting copyWith({
     int? key,
-    int? weeklyGoalHours,
     bool? weekStartsMonday,
     bool? remindersEnabled,
-    bool? includeDemoData,
     bool? initialized,
   }) => WorkspaceSetting(
     key: key ?? this.key,
-    weeklyGoalHours: weeklyGoalHours ?? this.weeklyGoalHours,
     weekStartsMonday: weekStartsMonday ?? this.weekStartsMonday,
     remindersEnabled: remindersEnabled ?? this.remindersEnabled,
-    includeDemoData: includeDemoData ?? this.includeDemoData,
     initialized: initialized ?? this.initialized,
   );
   WorkspaceSetting copyWithCompanion(WorkspaceSettingsCompanion data) {
     return WorkspaceSetting(
       key: data.key.present ? data.key.value : this.key,
-      weeklyGoalHours: data.weeklyGoalHours.present
-          ? data.weeklyGoalHours.value
-          : this.weeklyGoalHours,
       weekStartsMonday: data.weekStartsMonday.present
           ? data.weekStartsMonday.value
           : this.weekStartsMonday,
       remindersEnabled: data.remindersEnabled.present
           ? data.remindersEnabled.value
           : this.remindersEnabled,
-      includeDemoData: data.includeDemoData.present
-          ? data.includeDemoData.value
-          : this.includeDemoData,
       initialized: data.initialized.present
           ? data.initialized.value
           : this.initialized,
@@ -1035,95 +902,69 @@ class WorkspaceSetting extends DataClass
   String toString() {
     return (StringBuffer('WorkspaceSetting(')
           ..write('key: $key, ')
-          ..write('weeklyGoalHours: $weeklyGoalHours, ')
           ..write('weekStartsMonday: $weekStartsMonday, ')
           ..write('remindersEnabled: $remindersEnabled, ')
-          ..write('includeDemoData: $includeDemoData, ')
           ..write('initialized: $initialized')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-    key,
-    weeklyGoalHours,
-    weekStartsMonday,
-    remindersEnabled,
-    includeDemoData,
-    initialized,
-  );
+  int get hashCode =>
+      Object.hash(key, weekStartsMonday, remindersEnabled, initialized);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is WorkspaceSetting &&
           other.key == this.key &&
-          other.weeklyGoalHours == this.weeklyGoalHours &&
           other.weekStartsMonday == this.weekStartsMonday &&
           other.remindersEnabled == this.remindersEnabled &&
-          other.includeDemoData == this.includeDemoData &&
           other.initialized == this.initialized);
 }
 
 class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
   final Value<int> key;
-  final Value<int> weeklyGoalHours;
   final Value<bool> weekStartsMonday;
   final Value<bool> remindersEnabled;
-  final Value<bool> includeDemoData;
   final Value<bool> initialized;
   const WorkspaceSettingsCompanion({
     this.key = const Value.absent(),
-    this.weeklyGoalHours = const Value.absent(),
     this.weekStartsMonday = const Value.absent(),
     this.remindersEnabled = const Value.absent(),
-    this.includeDemoData = const Value.absent(),
     this.initialized = const Value.absent(),
   });
   WorkspaceSettingsCompanion.insert({
     this.key = const Value.absent(),
-    required int weeklyGoalHours,
     required bool weekStartsMonday,
     required bool remindersEnabled,
-    required bool includeDemoData,
     required bool initialized,
-  }) : weeklyGoalHours = Value(weeklyGoalHours),
-       weekStartsMonday = Value(weekStartsMonday),
+  }) : weekStartsMonday = Value(weekStartsMonday),
        remindersEnabled = Value(remindersEnabled),
-       includeDemoData = Value(includeDemoData),
        initialized = Value(initialized);
   static Insertable<WorkspaceSetting> custom({
     Expression<int>? key,
-    Expression<int>? weeklyGoalHours,
     Expression<bool>? weekStartsMonday,
     Expression<bool>? remindersEnabled,
-    Expression<bool>? includeDemoData,
     Expression<bool>? initialized,
   }) {
     return RawValuesInsertable({
       if (key != null) 'key': key,
-      if (weeklyGoalHours != null) 'weekly_goal_hours': weeklyGoalHours,
       if (weekStartsMonday != null) 'week_starts_monday': weekStartsMonday,
       if (remindersEnabled != null) 'reminders_enabled': remindersEnabled,
-      if (includeDemoData != null) 'include_demo_data': includeDemoData,
       if (initialized != null) 'initialized': initialized,
     });
   }
 
   WorkspaceSettingsCompanion copyWith({
     Value<int>? key,
-    Value<int>? weeklyGoalHours,
     Value<bool>? weekStartsMonday,
     Value<bool>? remindersEnabled,
-    Value<bool>? includeDemoData,
     Value<bool>? initialized,
   }) {
     return WorkspaceSettingsCompanion(
       key: key ?? this.key,
-      weeklyGoalHours: weeklyGoalHours ?? this.weeklyGoalHours,
       weekStartsMonday: weekStartsMonday ?? this.weekStartsMonday,
       remindersEnabled: remindersEnabled ?? this.remindersEnabled,
-      includeDemoData: includeDemoData ?? this.includeDemoData,
       initialized: initialized ?? this.initialized,
     );
   }
@@ -1134,17 +975,11 @@ class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
     if (key.present) {
       map['key'] = Variable<int>(key.value);
     }
-    if (weeklyGoalHours.present) {
-      map['weekly_goal_hours'] = Variable<int>(weeklyGoalHours.value);
-    }
     if (weekStartsMonday.present) {
       map['week_starts_monday'] = Variable<bool>(weekStartsMonday.value);
     }
     if (remindersEnabled.present) {
       map['reminders_enabled'] = Variable<bool>(remindersEnabled.value);
-    }
-    if (includeDemoData.present) {
-      map['include_demo_data'] = Variable<bool>(includeDemoData.value);
     }
     if (initialized.present) {
       map['initialized'] = Variable<bool>(initialized.value);
@@ -1156,10 +991,8 @@ class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
   String toString() {
     return (StringBuffer('WorkspaceSettingsCompanion(')
           ..write('key: $key, ')
-          ..write('weeklyGoalHours: $weeklyGoalHours, ')
           ..write('weekStartsMonday: $weekStartsMonday, ')
           ..write('remindersEnabled: $remindersEnabled, ')
-          ..write('includeDemoData: $includeDemoData, ')
           ..write('initialized: $initialized')
           ..write(')'))
         .toString();
@@ -1213,7 +1046,6 @@ typedef $$WorkEntriesTableCreateCompanionBuilder =
       required DateTime date,
       required String category,
       required String note,
-      Value<bool> isDemo,
       Value<int> rowid,
     });
 typedef $$WorkEntriesTableUpdateCompanionBuilder =
@@ -1225,7 +1057,6 @@ typedef $$WorkEntriesTableUpdateCompanionBuilder =
       Value<DateTime> date,
       Value<String> category,
       Value<String> note,
-      Value<bool> isDemo,
       Value<int> rowid,
     });
 
@@ -1270,11 +1101,6 @@ class $$WorkEntriesTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get isDemo => $composableBuilder(
-    column: $table.isDemo,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1322,11 +1148,6 @@ class $$WorkEntriesTableOrderingComposer
     column: $table.note,
     builder: (column) => ColumnOrderings(column),
   );
-
-  ColumnOrderings<bool> get isDemo => $composableBuilder(
-    column: $table.isDemo,
-    builder: (column) => ColumnOrderings(column),
-  );
 }
 
 class $$WorkEntriesTableAnnotationComposer
@@ -1360,9 +1181,6 @@ class $$WorkEntriesTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
-
-  GeneratedColumn<bool> get isDemo =>
-      $composableBuilder(column: $table.isDemo, builder: (column) => column);
 }
 
 class $$WorkEntriesTableTableManager
@@ -1409,7 +1227,6 @@ class $$WorkEntriesTableTableManager
                 Value<DateTime> date = const Value.absent(),
                 Value<String> category = const Value.absent(),
                 Value<String> note = const Value.absent(),
-                Value<bool> isDemo = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkEntriesCompanion(
                 id: id,
@@ -1419,7 +1236,6 @@ class $$WorkEntriesTableTableManager
                 date: date,
                 category: category,
                 note: note,
-                isDemo: isDemo,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1431,7 +1247,6 @@ class $$WorkEntriesTableTableManager
                 required DateTime date,
                 required String category,
                 required String note,
-                Value<bool> isDemo = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkEntriesCompanion.insert(
                 id: id,
@@ -1441,7 +1256,6 @@ class $$WorkEntriesTableTableManager
                 date: date,
                 category: category,
                 note: note,
-                isDemo: isDemo,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -1612,19 +1426,15 @@ typedef $$ProjectsTableProcessedTableManager =
 typedef $$WorkspaceSettingsTableCreateCompanionBuilder =
     WorkspaceSettingsCompanion Function({
       Value<int> key,
-      required int weeklyGoalHours,
       required bool weekStartsMonday,
       required bool remindersEnabled,
-      required bool includeDemoData,
       required bool initialized,
     });
 typedef $$WorkspaceSettingsTableUpdateCompanionBuilder =
     WorkspaceSettingsCompanion Function({
       Value<int> key,
-      Value<int> weeklyGoalHours,
       Value<bool> weekStartsMonday,
       Value<bool> remindersEnabled,
-      Value<bool> includeDemoData,
       Value<bool> initialized,
     });
 
@@ -1642,11 +1452,6 @@ class $$WorkspaceSettingsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get weeklyGoalHours => $composableBuilder(
-    column: $table.weeklyGoalHours,
-    builder: (column) => ColumnFilters(column),
-  );
-
   ColumnFilters<bool> get weekStartsMonday => $composableBuilder(
     column: $table.weekStartsMonday,
     builder: (column) => ColumnFilters(column),
@@ -1654,11 +1459,6 @@ class $$WorkspaceSettingsTableFilterComposer
 
   ColumnFilters<bool> get remindersEnabled => $composableBuilder(
     column: $table.remindersEnabled,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get includeDemoData => $composableBuilder(
-    column: $table.includeDemoData,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1682,11 +1482,6 @@ class $$WorkspaceSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get weeklyGoalHours => $composableBuilder(
-    column: $table.weeklyGoalHours,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<bool> get weekStartsMonday => $composableBuilder(
     column: $table.weekStartsMonday,
     builder: (column) => ColumnOrderings(column),
@@ -1694,11 +1489,6 @@ class $$WorkspaceSettingsTableOrderingComposer
 
   ColumnOrderings<bool> get remindersEnabled => $composableBuilder(
     column: $table.remindersEnabled,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<bool> get includeDemoData => $composableBuilder(
-    column: $table.includeDemoData,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -1720,11 +1510,6 @@ class $$WorkspaceSettingsTableAnnotationComposer
   GeneratedColumn<int> get key =>
       $composableBuilder(column: $table.key, builder: (column) => column);
 
-  GeneratedColumn<int> get weeklyGoalHours => $composableBuilder(
-    column: $table.weeklyGoalHours,
-    builder: (column) => column,
-  );
-
   GeneratedColumn<bool> get weekStartsMonday => $composableBuilder(
     column: $table.weekStartsMonday,
     builder: (column) => column,
@@ -1732,11 +1517,6 @@ class $$WorkspaceSettingsTableAnnotationComposer
 
   GeneratedColumn<bool> get remindersEnabled => $composableBuilder(
     column: $table.remindersEnabled,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<bool> get includeDemoData => $composableBuilder(
-    column: $table.includeDemoData,
     builder: (column) => column,
   );
 
@@ -1787,33 +1567,25 @@ class $$WorkspaceSettingsTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> key = const Value.absent(),
-                Value<int> weeklyGoalHours = const Value.absent(),
                 Value<bool> weekStartsMonday = const Value.absent(),
                 Value<bool> remindersEnabled = const Value.absent(),
-                Value<bool> includeDemoData = const Value.absent(),
                 Value<bool> initialized = const Value.absent(),
               }) => WorkspaceSettingsCompanion(
                 key: key,
-                weeklyGoalHours: weeklyGoalHours,
                 weekStartsMonday: weekStartsMonday,
                 remindersEnabled: remindersEnabled,
-                includeDemoData: includeDemoData,
                 initialized: initialized,
               ),
           createCompanionCallback:
               ({
                 Value<int> key = const Value.absent(),
-                required int weeklyGoalHours,
                 required bool weekStartsMonday,
                 required bool remindersEnabled,
-                required bool includeDemoData,
                 required bool initialized,
               }) => WorkspaceSettingsCompanion.insert(
                 key: key,
-                weeklyGoalHours: weeklyGoalHours,
                 weekStartsMonday: weekStartsMonday,
                 remindersEnabled: remindersEnabled,
-                includeDemoData: includeDemoData,
                 initialized: initialized,
               ),
           withReferenceMapper: (p0) => p0

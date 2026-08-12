@@ -19,10 +19,8 @@ class WorkspaceController extends ChangeNotifier {
   bool _isLoading = true;
   String? _loadError;
   bool _needsWorkspaceSetup = false;
-  int _weeklyGoalHours = 40;
   bool _weekStartsMonday = true;
   bool _remindersEnabled = false;
-  bool _includeDemoData = false;
 
   /// Invoked when a background save fails so the shell can surface a snackbar.
   void Function()? onSaveError;
@@ -32,10 +30,8 @@ class WorkspaceController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get loadError => _loadError;
   bool get needsWorkspaceSetup => _needsWorkspaceSetup;
-  int get weeklyGoalHours => _weeklyGoalHours;
   bool get weekStartsMonday => _weekStartsMonday;
   bool get remindersEnabled => _remindersEnabled;
-  bool get includeDemoData => _includeDemoData;
 
   Future<void> load() async {
     try {
@@ -57,10 +53,8 @@ class WorkspaceController extends ChangeNotifier {
           : savedProjects.isEmpty
           ? projectsFromEntries(_entries)
           : savedProjects;
-      _weeklyGoalHours = _validWeeklyGoal(snapshot.weeklyGoalHours);
       _weekStartsMonday = snapshot.weekStartsMonday;
       _remindersEnabled = snapshot.remindersEnabled;
-      _includeDemoData = snapshot.includeDemoData;
       _needsWorkspaceSetup = isUninitialized;
       _loadError = null;
     } catch (error) {
@@ -82,16 +76,14 @@ class WorkspaceController extends ChangeNotifier {
       await _persistenceQueue;
       await _repository.saveWorkspace(completeSnapshot);
       _entries = completeSnapshot.entries ?? const [];
-      _projects = completeSnapshot.projects ?? const [];
-      _weeklyGoalHours = completeSnapshot.weeklyGoalHours;
+      _projects = completeSnapshot.projects ?? [];
       _weekStartsMonday = completeSnapshot.weekStartsMonday;
       _remindersEnabled = completeSnapshot.remindersEnabled;
-      _includeDemoData = completeSnapshot.includeDemoData;
       _needsWorkspaceSetup = false;
       await ReminderScheduler.setEnabled(_remindersEnabled);
       return true;
     } catch (error) {
-      debugPrint('Unable to restore sample workspace: $error');
+      debugPrint('Unable to replace workspace: $error');
       _loadError = 'Local data could not be reset.';
       return false;
     } finally {
@@ -146,12 +138,6 @@ class WorkspaceController extends ChangeNotifier {
     _saveWorkspace();
   }
 
-  void changeWeeklyGoal(int hours) {
-    _weeklyGoalHours = hours;
-    notifyListeners();
-    _saveWorkspace();
-  }
-
   void changeWeekStart(bool startsMonday) {
     _weekStartsMonday = startsMonday;
     notifyListeners();
@@ -165,12 +151,6 @@ class WorkspaceController extends ChangeNotifier {
     ReminderScheduler.setEnabled(enabled);
   }
 
-  void changeIncludeDemoData(bool enabled) {
-    _includeDemoData = enabled;
-    notifyListeners();
-    _saveWorkspace();
-  }
-
   Future<void> clearWorkspace() async {
     _isLoading = true;
     _loadError = null;
@@ -178,21 +158,19 @@ class WorkspaceController extends ChangeNotifier {
     try {
       await _persistenceQueue;
       await _repository.clear();
-      await _repository.saveWorkspace(WorkspaceSnapshot(
-        entries: const [],
-        projects: const [],
-        weeklyGoalHours: 40,
-        weekStartsMonday: true,
-        remindersEnabled: false,
-        includeDemoData: false,
-        isInitialized: true,
-      ));
+      await _repository.saveWorkspace(
+        const WorkspaceSnapshot(
+          entries: [],
+          projects: [],
+          weekStartsMonday: true,
+          remindersEnabled: false,
+          isInitialized: true,
+        ),
+      );
       _entries = const [];
       _projects = const [];
-      _weeklyGoalHours = 40;
       _weekStartsMonday = true;
       _remindersEnabled = false;
-      _includeDemoData = false;
       _needsWorkspaceSetup = false;
       await ReminderScheduler.setEnabled(false);
     } catch (error) {
@@ -256,10 +234,8 @@ class WorkspaceController extends ChangeNotifier {
     return WorkspaceSnapshot(
       entries: List<WorkEntry>.unmodifiable(_entries),
       projects: List<String>.unmodifiable(_projects),
-      weeklyGoalHours: _weeklyGoalHours,
       weekStartsMonday: _weekStartsMonday,
       remindersEnabled: _remindersEnabled,
-      includeDemoData: _includeDemoData,
       isInitialized: true,
     );
   }
@@ -270,7 +246,6 @@ class WorkspaceController extends ChangeNotifier {
     String? project,
     String? category,
     String? search,
-    bool includeDemo = true,
   }) async {
     await _persistenceQueue;
     final repository = _repository;
@@ -281,7 +256,6 @@ class WorkspaceController extends ChangeNotifier {
         project: project,
         category: category,
         search: search,
-        includeDemo: includeDemo,
       );
     }
 
@@ -297,7 +271,6 @@ class WorkspaceController extends ChangeNotifier {
           final matchesProject = project == null || entry.project == project;
           final matchesCategory =
               category == null || entry.category == category;
-          final matchesDemo = includeDemo || !entry.isDemo;
           final matchesSearch =
               normalizedSearch.isEmpty ||
               entry.title.toLowerCase().contains(normalizedSearch) ||
@@ -307,7 +280,6 @@ class WorkspaceController extends ChangeNotifier {
           return matchesDate &&
               matchesProject &&
               matchesCategory &&
-              matchesDemo &&
               matchesSearch;
         })
         .toList(growable: false);
@@ -338,79 +310,6 @@ class WorkspaceController extends ChangeNotifier {
       }
     });
   }
-
-  int _validWeeklyGoal(int value) => value > 0 ? value : 40;
-
-  static List<WorkEntry> seedEntries() {
-    final now = DateTime.now();
-    DateTime at(int daysAgo, int hour, int minute) =>
-        DateTime(now.year, now.month, now.day - daysAgo, hour, minute);
-
-    return [
-      WorkEntry(
-        id: 'seed-1',
-        title: 'Polished onboarding flow',
-        project: 'Work Tracker',
-        duration: const Duration(hours: 2, minutes: 15),
-        date: at(0, 10, 30),
-        category: 'Build',
-        note: 'Simplified the first-run experience and tightened the copy.',
-        isDemo: true,
-      ),
-      WorkEntry(
-        id: 'seed-2',
-        title: 'Sprint planning',
-        project: 'Product team',
-        duration: const Duration(hours: 1),
-        date: at(0, 9, 0),
-        category: 'Planning',
-        isDemo: true,
-      ),
-      WorkEntry(
-        id: 'seed-3',
-        title: 'Mapped the data model',
-        project: 'Work Tracker',
-        duration: const Duration(hours: 3, minutes: 30),
-        date: at(1, 14, 0),
-        category: 'Build',
-        note: 'Outlined entries, projects, and weekly summaries.',
-        isDemo: true,
-      ),
-      WorkEntry(
-        id: 'seed-4',
-        title: 'Design critique',
-        project: 'Product team',
-        duration: const Duration(minutes: 45),
-        date: at(2, 11, 15),
-        category: 'Meetings',
-        isDemo: true,
-      ),
-      WorkEntry(
-        id: 'seed-5',
-        title: 'Read about offline-first sync',
-        project: 'Personal development',
-        duration: const Duration(hours: 1, minutes: 20),
-        date: at(3, 16, 30),
-        category: 'Learning',
-        isDemo: true,
-      ),
-      WorkEntry(
-        id: 'seed-6',
-        title: 'Set up project foundations',
-        project: 'Work Tracker',
-        duration: const Duration(hours: 2, minutes: 40),
-        date: at(5, 13, 0),
-        category: 'Build',
-        isDemo: true,
-      ),
-    ];
-  }
-
-  static List<String> seedProjects() => const [
-    'Work Tracker',
-    'Product team',
-    'Personal development',
-  ];
 
   static List<String> projectsFromEntries(List<WorkEntry> entries) {
     return normalizeProjects(entries.map((entry) => entry.project).toList());

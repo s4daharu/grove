@@ -28,14 +28,7 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     final repository =
-        widget.repository ??
-        InMemoryWorkTrackerRepository(
-          snapshot: WorkspaceSnapshot(
-            entries: WorkspaceController.seedEntries(),
-            projects: WorkspaceController.seedProjects(),
-            isInitialized: true,
-          ),
-        );
+        widget.repository ?? InMemoryWorkTrackerRepository();
     _workspace = WorkspaceController(repository: repository)
       ..onSaveError = _showSaveError
       ..load();
@@ -207,10 +200,8 @@ class _AppShellState extends State<AppShell> {
     return WorkspaceSnapshot(
       entries: normalizedEntries,
       projects: projects,
-      weeklyGoalHours: _workspace.weeklyGoalHours,
       weekStartsMonday: _workspace.weekStartsMonday,
       remindersEnabled: _workspace.remindersEnabled,
-      includeDemoData: _workspace.includeDemoData,
       isInitialized: true,
     );
   }
@@ -221,8 +212,7 @@ class _AppShellState extends State<AppShell> {
         first.duration == second.duration &&
         calendarDate(first.date) == calendarDate(second.date) &&
         first.category == second.category &&
-        first.note == second.note &&
-        first.isDemo == second.isDemo;
+        first.note == second.note;
   }
 
   Future<void> _clearWorkspace() async {
@@ -337,11 +327,6 @@ class _AppShellState extends State<AppShell> {
                         onPressed: _workspace.retryLoad,
                         child: const Text('Try again'),
                       ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () => _confirmRestoreSampleWorkspace(context),
-                        child: const Text('Restore sample workspace'),
-                      ),
                     ],
                   ),
                 ),
@@ -351,19 +336,21 @@ class _AppShellState extends State<AppShell> {
         }
 
         if (_workspace.needsWorkspaceSetup) {
-          return _WorkspaceSetup(
-            onChooseSample: () => _workspace.replaceWorkspace(
-              _sampleWorkspace(),
-            ),
-            onChooseEmpty: () => _workspace.replaceWorkspace(
-              const WorkspaceSnapshot(
-                entries: [],
-                projects: [],
-                weeklyGoalHours: 40,
-                weekStartsMonday: true,
-                remindersEnabled: false,
-                includeDemoData: false,
-                isInitialized: true,
+          return Scaffold(
+            body: SafeArea(
+              child: Center(
+                child: FilledButton(
+                  onPressed: () => _workspace.replaceWorkspace(
+                    const WorkspaceSnapshot(
+                      entries: [],
+                      projects: [],
+                      weekStartsMonday: true,
+                      remindersEnabled: false,
+                      isInitialized: true,
+                    ),
+                  ),
+                  child: const Text('Start your workspace'),
+                ),
               ),
             ),
           );
@@ -388,7 +375,6 @@ class _AppShellState extends State<AppShell> {
                     HomeScreen(
                       entries: _workspace.entries,
                       projects: _workspace.projects,
-                      weeklyGoalHours: _workspace.weeklyGoalHours,
                       weekStartsMonday: _workspace.weekStartsMonday,
                       onAddEntry: _workspace.addEntry,
                       onEditEntry: _workspace.updateEntry,
@@ -403,34 +389,21 @@ class _AppShellState extends State<AppShell> {
                       onDeleteEntry: _removeEntry,
                     ),
                     InsightsScreen(
-                      entries: _workspace.includeDemoData
-                          ? _workspace.entries
-                          : _workspace.entries
-                                .where((entry) => !entry.isDemo)
-                                .toList(),
-                      weeklyGoalHours: _workspace.weeklyGoalHours,
+                      entries: _workspace.entries,
                       weekStartsMonday: _workspace.weekStartsMonday,
-                      includeDemoData: _workspace.includeDemoData,
                       queryEntries: _workspace.queryEntries,
                     ),
                     SettingsScreen(
                       entries: _workspace.entries,
                       projects: _workspace.projects,
-                      weeklyGoalHours: _workspace.weeklyGoalHours,
                       weekStartsMonday: _workspace.weekStartsMonday,
                       remindersEnabled: _workspace.remindersEnabled,
-                      includeDemoData: _workspace.includeDemoData,
-                      onWeeklyGoalChanged: _workspace.changeWeeklyGoal,
                       onWeekStartChanged: _workspace.changeWeekStart,
                       onRemindersChanged: _workspace.changeReminders,
-                      onIncludeDemoDataChanged:
-                          _workspace.changeIncludeDemoData,
                       onBackupWorkspace: () => _backupWorkspace(share: false),
                       onShareBackup: () => _backupWorkspace(share: true),
                       onRestoreBackup: _restoreBackup,
                       onClearWorkspace: _clearWorkspace,
-                      onRestoreSampleWorkspace: () =>
-                          _confirmRestoreSampleWorkspace(context),
                       onAddProject: _addProject,
                       onRenameProject: _renameProject,
                       onDeleteProject: _deleteProject,
@@ -450,125 +423,6 @@ class _AppShellState extends State<AppShell> {
                 ),
         );
       },
-    );
-  }
-
-  WorkspaceSnapshot _sampleWorkspace() {
-    return WorkspaceSnapshot(
-      entries: WorkspaceController.seedEntries(),
-      projects: WorkspaceController.seedProjects(),
-      weeklyGoalHours: 40,
-      weekStartsMonday: true,
-      remindersEnabled: false,
-      includeDemoData: false,
-      isInitialized: true,
-    );
-  }
-
-  Future<void> _confirmRestoreSampleWorkspace(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Restore sample workspace?'),
-        content: const Text(
-          'This clears the saved local workspace and replaces it with sample entries.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Restore'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) {
-      await _workspace.replaceWorkspace(_sampleWorkspace());
-    }
-  }
-}
-
-class _WorkspaceSetup extends StatelessWidget {
-  const _WorkspaceSetup({
-    required this.onChooseSample,
-    required this.onChooseEmpty,
-  });
-
-  final Future<void> Function() onChooseSample;
-  final Future<void> Function() onChooseEmpty;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 58,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      color: AppColors.forest,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: const Icon(
-                      Icons.insights_rounded,
-                      color: AppColors.coral,
-                      size: 30,
-                    ),
-                  ),
-                  const SizedBox(height: 26),
-                  Text(
-                    'Set up your workspace.',
-                    style: Theme.of(context).textTheme.displaySmall,
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Choose how you want to begin. You can restore sample data or import a backup later from Settings.',
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                  const SizedBox(height: 28),
-                  FilledButton.icon(
-                    onPressed: onChooseSample,
-                    icon: const Icon(Icons.auto_awesome_outlined),
-                    label: const Text('Explore sample data'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(56),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Includes example entries marked as sample data.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 20),
-                  OutlinedButton.icon(
-                    onPressed: onChooseEmpty,
-                    icon: const Icon(Icons.edit_note_outlined),
-                    label: const Text('Start with an empty workspace'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(56),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Begin with no entries or projects and add only your own work.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

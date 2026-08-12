@@ -9,19 +9,14 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     required this.entries,
     required this.projects,
-    required this.weeklyGoalHours,
     required this.weekStartsMonday,
     required this.remindersEnabled,
-    required this.includeDemoData,
-    required this.onWeeklyGoalChanged,
     required this.onWeekStartChanged,
     required this.onRemindersChanged,
-    required this.onIncludeDemoDataChanged,
     required this.onBackupWorkspace,
     required this.onShareBackup,
     required this.onRestoreBackup,
     required this.onClearWorkspace,
-    required this.onRestoreSampleWorkspace,
     required this.onAddProject,
     required this.onRenameProject,
     required this.onDeleteProject,
@@ -30,19 +25,14 @@ class SettingsScreen extends StatelessWidget {
 
   final List<WorkEntry> entries;
   final List<String> projects;
-  final int weeklyGoalHours;
   final bool weekStartsMonday;
   final bool remindersEnabled;
-  final bool includeDemoData;
-  final ValueChanged<int> onWeeklyGoalChanged;
   final ValueChanged<bool> onWeekStartChanged;
   final ValueChanged<bool> onRemindersChanged;
-  final ValueChanged<bool> onIncludeDemoDataChanged;
   final VoidCallback onBackupWorkspace;
   final VoidCallback onShareBackup;
   final VoidCallback onRestoreBackup;
   final VoidCallback onClearWorkspace;
-  final VoidCallback onRestoreSampleWorkspace;
   final ValueChanged<String> onAddProject;
   final void Function(String oldName, String newName) onRenameProject;
   final ValueChanged<String> onDeleteProject;
@@ -110,12 +100,6 @@ class SettingsScreen extends StatelessWidget {
                 title: 'Preferences',
                 children: [
                   _SettingsTile(
-                    icon: Icons.flag_outlined,
-                    title: 'Weekly goal',
-                    subtitle: '$weeklyGoalHours hours',
-                    onTap: () => _showWeeklyGoalPicker(context),
-                  ),
-                  _SettingsTile(
                     icon: Icons.calendar_month_outlined,
                     title: 'Week starts on',
                     subtitle: weekStartsMonday ? 'Monday' : 'Sunday',
@@ -132,18 +116,6 @@ class SettingsScreen extends StatelessWidget {
                       onChanged: onRemindersChanged,
                     ),
                     onTap: () => onRemindersChanged(!remindersEnabled),
-                  ),
-                  _SettingsTile(
-                    icon: Icons.science_outlined,
-                    title: 'Include sample data',
-                    subtitle: includeDemoData
-                        ? 'Included in insights and CSV exports'
-                        : 'Hidden from insights and CSV exports',
-                    trailing: Switch.adaptive(
-                      value: includeDemoData,
-                      onChanged: onIncludeDemoDataChanged,
-                    ),
-                    onTap: () => onIncludeDemoDataChanged(!includeDemoData),
                     isLast: true,
                   ),
                 ],
@@ -198,12 +170,6 @@ class SettingsScreen extends StatelessWidget {
                     title: 'Restore workspace',
                     subtitle: 'Replace local data from a JSON backup',
                     onTap: onRestoreBackup,
-                  ),
-                  _SettingsTile(
-                    icon: Icons.auto_awesome_outlined,
-                    title: 'Restore sample workspace',
-                    subtitle: 'Replace local data with examples',
-                    onTap: onRestoreSampleWorkspace,
                   ),
                   _SettingsTile(
                     icon: Icons.delete_sweep_outlined,
@@ -313,22 +279,6 @@ class SettingsScreen extends StatelessWidget {
     onRenameProject(project, renamed);
   }
 
-  Future<void> _showWeeklyGoalPicker(BuildContext context) async {
-    final selectedGoal = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => _OptionSheet<int>(
-        title: 'Weekly goal',
-        options: [20, 30, 40, 50, 60]
-            .map((hours) => _SheetOption(value: hours, label: '$hours hours'))
-            .toList(),
-        selectedValue: weeklyGoalHours,
-      ),
-    );
-    if (!context.mounted || selectedGoal == null) return;
-    onWeeklyGoalChanged(selectedGoal);
-  }
-
   Future<void> _showWeekStartPicker(BuildContext context) async {
     final selectedStart = await showModalBottomSheet<bool>(
       context: context,
@@ -347,12 +297,9 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _exportEntries(BuildContext context) async {
-    final visibleEntries = includeDemoData
-        ? entries
-        : entries.where((entry) => !entry.isDemo).toList(growable: false);
     final rows = [
       'Date,Title,Project,Category,Minutes,Note',
-      ...visibleEntries.map(
+      ...entries.map(
         (entry) => [
           _csvValue(_formatDate(entry.date)),
           _csvValue(entry.title),

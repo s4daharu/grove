@@ -25,7 +25,6 @@ class TimelineScreen extends StatefulWidget {
     String? project,
     String? category,
     String? search,
-    bool includeDemo,
   })?
   queryEntries;
   final ValueChanged<WorkEntry> onEditEntry;

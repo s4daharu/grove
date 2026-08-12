@@ -18,7 +18,6 @@ class WorkEntries extends Table {
   DateTimeColumn get date => dateTime()();
   TextColumn get category => text()();
   TextColumn get note => text()();
-  BoolColumn get isDemo => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -34,10 +33,8 @@ class Projects extends Table {
 
 class WorkspaceSettings extends Table {
   IntColumn get key => integer().withDefault(const Constant(1))();
-  IntColumn get weeklyGoalHours => integer()();
   BoolColumn get weekStartsMonday => boolean()();
   BoolColumn get remindersEnabled => boolean()();
-  BoolColumn get includeDemoData => boolean()();
   BoolColumn get initialized => boolean()();
 
   @override
@@ -48,19 +45,15 @@ class DatabaseWorkspace {
   const DatabaseWorkspace({
     required this.entries,
     required this.projects,
-    required this.weeklyGoalHours,
     required this.weekStartsMonday,
     required this.remindersEnabled,
-    required this.includeDemoData,
     required this.initialized,
   });
 
   final List<WorkEntry> entries;
   final List<String> projects;
-  final int weeklyGoalHours;
   final bool weekStartsMonday;
   final bool remindersEnabled;
-  final bool includeDemoData;
   final bool initialized;
 }
 
@@ -73,7 +66,7 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
   WorkTrackerDatabase.defaults() : super(driftDatabase(name: 'work_tracker'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -86,6 +79,17 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
       }
       if (from < 2) {
         await m.deleteTable('active_sessions');
+      }
+      if (from < 3) {
+        await customStatement(
+          'ALTER TABLE work_entries DROP COLUMN is_demo',
+        );
+        await customStatement(
+          'ALTER TABLE workspace_settings DROP COLUMN weekly_goal_hours',
+        );
+        await customStatement(
+          'ALTER TABLE workspace_settings DROP COLUMN include_demo_data',
+        );
       }
     },
   );
@@ -109,17 +113,14 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
               date: calendarDate(entry.date),
               category: entry.category,
               note: entry.note,
-              isDemo: entry.isDemo,
             ),
           )
           .toList(growable: false),
       projects: projectRows
           .map((project) => project.name)
           .toList(growable: false),
-      weeklyGoalHours: settings?.weeklyGoalHours ?? 40,
       weekStartsMonday: settings?.weekStartsMonday ?? true,
       remindersEnabled: settings?.remindersEnabled ?? false,
-      includeDemoData: settings?.includeDemoData ?? false,
       initialized: settings?.initialized ?? false,
     );
   }
@@ -130,7 +131,6 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
     String? project,
     String? category,
     String? search,
-    bool includeDemo = true,
   }) async {
     final query = select(workEntries);
     query.where((entry) {
@@ -161,12 +161,6 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
         condition = condition == null
             ? categoryCondition
             : condition & categoryCondition;
-      }
-      if (!includeDemo) {
-        final demoCondition = entry.isDemo.equals(false);
-        condition = condition == null
-            ? demoCondition
-            : condition & demoCondition;
       }
       if (search != null && search.trim().isNotEmpty) {
         const escape = '\\';
@@ -199,7 +193,6 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
             date: calendarDate(entry.date),
             category: entry.category,
             note: entry.note,
-            isDemo: entry.isDemo,
           ),
         )
         .toList(growable: false);
@@ -223,7 +216,6 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
                   date: calendarDate(entry.date),
                   category: entry.category,
                   note: entry.note,
-                  isDemo: Value(entry.isDemo),
                 ),
               )
               .toList(growable: false),
@@ -246,10 +238,8 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
       await into(workspaceSettings).insertOnConflictUpdate(
         WorkspaceSettingsCompanion.insert(
           key: const Value(1),
-          weeklyGoalHours: workspace.weeklyGoalHours,
           weekStartsMonday: workspace.weekStartsMonday,
           remindersEnabled: workspace.remindersEnabled,
-          includeDemoData: workspace.includeDemoData,
           initialized: workspace.initialized,
         ),
       );
@@ -268,10 +258,8 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
     await into(workspaceSettings).insertOnConflictUpdate(
       WorkspaceSettingsCompanion.insert(
         key: const Value(1),
-        weeklyGoalHours: workspace.weeklyGoalHours,
         weekStartsMonday: workspace.weekStartsMonday,
         remindersEnabled: workspace.remindersEnabled,
-        includeDemoData: workspace.includeDemoData,
         initialized: true,
       ),
     );
