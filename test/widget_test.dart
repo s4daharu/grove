@@ -140,6 +140,32 @@ void main() {
     expect(find.text('Log work'), findsOneWidget);
   });
 
+  testWidgets('shows entry notes in the log list', (tester) async {
+    final entry = WorkEntry(
+      id: 'noted-entry',
+      title: 'Fixed checkout edge case',
+      project: 'Work Tracker',
+      duration: const Duration(minutes: 45),
+      date: DateTime.now(),
+      category: 'Build',
+      note: 'Refund path was throwing for guest carts.',
+    );
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: WorkspaceSnapshot(
+        entries: [entry],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Refund path was throwing for guest carts.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('can move between the dashboard and timeline', (tester) async {
     await tester.pumpWidget(const WorkTrackerApp());
     await tester.pumpAndSettle();
