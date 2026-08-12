@@ -224,3 +224,20 @@ ThemeMode themeModeFromName(String name) {
       return ThemeMode.system;
   }
 }
+
+/// Theme-aware brand colors for widgets that hardcode [AppColors].
+/// Use these instead of AppColors directly so dark mode renders correctly.
+extension AppThemeColors on ThemeData {
+  Color get appSurface => colorScheme.surface;
+  Color get appPaper => scaffoldBackgroundColor;
+  Color get appForest => colorScheme.primary;
+  Color get appInk => colorScheme.onSurface;
+  Color get appMutedInk => brightness == Brightness.dark
+      ? AppColors.darkMutedInk
+      : AppColors.mutedInk;
+  Color get appForestLight => brightness == Brightness.dark
+      ? AppColors.darkForestLight
+      : AppColors.forestLight;
+  Color get appLine => colorScheme.outline;
+  Color get appOnForest => colorScheme.onPrimary;
+}

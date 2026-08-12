@@ -81,7 +81,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
         data: Theme.of(context).copyWith(
           colorScheme: Theme.of(
             context,
-          ).colorScheme.copyWith(primary: AppColors.forest),
+          ).colorScheme.copyWith(primary: Theme.of(context).appForest),
         ),
         child: child!,
       ),
@@ -138,7 +138,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
                   width: 38,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.line,
+                    color: Theme.of(context).appLine,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -270,8 +270,8 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
               FilledButton(
                 onPressed: _submit,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.forest,
-                  foregroundColor: AppColors.white,
+                  backgroundColor: Theme.of(context).appForest,
+                  foregroundColor: Theme.of(context).appOnForest,
                   minimumSize: const Size.fromHeight(54),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),

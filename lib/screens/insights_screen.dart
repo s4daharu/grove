@@ -167,9 +167,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: AppColors.white,
+                  color: Theme.of(context).appSurface,
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.line),
+                  border: Border.all(color: Theme.of(context).appLine),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,7 +184,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         Text(
                           formatDuration(Duration(minutes: totalMinutes)),
                           style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(color: AppColors.forest),
+                              ?.copyWith(color: Theme.of(context).appForest),
                         ),
                       ],
                     ),
@@ -235,9 +235,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: AppColors.white,
+                  color: Theme.of(context).appSurface,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.line),
+                  border: Border.all(color: Theme.of(context).appLine),
                 ),
                 child: _TrendChart(
                   entries: _queriedEntries ?? widget.entries,
@@ -253,9 +253,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: AppColors.white,
+                  color: Theme.of(context).appSurface,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.line),
+                  border: Border.all(color: Theme.of(context).appLine),
                 ),
                 child: categories.isEmpty
                     ? Text(
@@ -284,22 +284,22 @@ class _InsightsScreenState extends State<InsightsScreen> {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: AppColors.forestLight,
+                  color: Theme.of(context).appForestLight,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.lightbulb_outline_rounded,
-                      color: AppColors.forest,
+                      color: Theme.of(context).appForest,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         _insightText(categories),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.forest,
+                          color: Theme.of(context).appForest,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -355,7 +355,10 @@ class _WeekNavigator extends StatelessWidget {
           onPressed: onNext,
           tooltip: 'Next week',
           icon: isCurrentWeek
-              ? const Icon(Icons.chevron_right_rounded, color: AppColors.line)
+              ? Icon(
+                  Icons.chevron_right_rounded,
+                  color: Theme.of(context).appLine,
+                )
               : const Icon(Icons.chevron_right_rounded),
         ),
       ],
@@ -460,7 +463,7 @@ class _WeeklyChart extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: isToday
                           ? AppColors.coral
-                          : AppColors.forestLight,
+                          : Theme.of(context).appForestLight,
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
@@ -539,7 +542,7 @@ class _TrendChart extends StatelessWidget {
                       formatDuration(Duration(minutes: total)),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontSize: 10,
-                        color: AppColors.forest,
+                        color: Theme.of(context).appForest,
                         fontWeight: FontWeight.w700,
                       ),
                     )
@@ -552,7 +555,7 @@ class _TrendChart extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: isAnchor
                           ? AppColors.coral
-                          : AppColors.forestLight,
+                          : Theme.of(context).appForestLight,
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
@@ -561,7 +564,9 @@ class _TrendChart extends StatelessWidget {
                     _weekLabel(weeks[index], index),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontSize: 10,
-                      color: isAnchor ? AppColors.forest : AppColors.mutedInk,
+                      color: isAnchor
+                          ? Theme.of(context).appForest
+                          : Theme.of(context).appMutedInk,
                       fontWeight: isAnchor ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
@@ -591,23 +596,22 @@ class _InsightMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: theme.appSurface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: theme.appLine),
       ),
       child: Column(
         children: [
-          Text(value, style: Theme.of(context).textTheme.titleLarge),
+          Text(value, style: theme.textTheme.titleLarge),
           const SizedBox(height: 3),
           Text(
             label,
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(fontSize: 12),
+            style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
           ),
         ],
       ),
@@ -642,7 +646,10 @@ class _CategoryRow extends StatelessWidget {
                 width: 10,
                 height: 10,
                 decoration: BoxDecoration(
-                  color: categoryColor(category),
+                  color: categoryColor(
+                    category,
+                    dark: Theme.of(context).brightness == Brightness.dark,
+                  ),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -670,7 +677,12 @@ class _CategoryRow extends StatelessWidget {
               value: percentage,
               minHeight: 7,
               backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-              valueColor: AlwaysStoppedAnimation(categoryColor(category)),
+              valueColor: AlwaysStoppedAnimation(
+                categoryColor(
+                  category,
+                  dark: Theme.of(context).brightness == Brightness.dark,
+                ),
+              ),
             ),
           ),
         ],
@@ -686,6 +698,7 @@ class _InsightsQueryError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -694,7 +707,7 @@ class _InsightsQueryError extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.storage_outlined, color: AppColors.forest),
+          Icon(Icons.storage_outlined, color: theme.appForest),
           const SizedBox(width: 10),
           const Expanded(child: Text('Insights could not refresh.')),
           TextButton(onPressed: onRetry, child: const Text('Retry')),
@@ -717,23 +730,24 @@ class _InsightsSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       decoration: BoxDecoration(
-        color: AppColors.forestLight,
+        color: theme.appForestLight,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
-          const Icon(Icons.insights_outlined, color: AppColors.forest),
+          Icon(Icons.insights_outlined, color: theme.appForest),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               entryCount == 0
                   ? 'Your week is ready for its first entry.'
                   : '$activeDays active ${activeDays == 1 ? 'day' : 'days'}  ·  ${formatDuration(Duration(minutes: totalMinutes))} logged',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.forest,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.appForest,
                 fontWeight: FontWeight.w700,
               ),
             ),

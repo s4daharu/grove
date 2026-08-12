@@ -323,9 +323,9 @@ class _AppShellState extends State<AppShell> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.cloud_off_outlined,
-                        color: AppColors.forest,
+                        color: Theme.of(context).appForest,
                         size: 38,
                       ),
                       const SizedBox(height: 12),
@@ -498,13 +498,14 @@ class _SideNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final extended = MediaQuery.sizeOf(context).width >= 900;
+    final surface = Theme.of(context).appSurface;
 
     return SafeArea(
       child: Container(
         width: extended ? 220 : 86,
-        color: AppColors.white,
+        color: surface,
         child: NavigationRail(
-          backgroundColor: AppColors.white,
+          backgroundColor: surface,
           extended: extended,
           minWidth: 86,
           minExtendedWidth: 220,
@@ -554,7 +555,7 @@ class _RailBrand extends StatelessWidget {
       width: 42,
       height: 42,
       decoration: BoxDecoration(
-        color: AppColors.forest,
+        color: Theme.of(context).appForest,
         borderRadius: BorderRadius.circular(14),
       ),
       child: const Icon(Icons.insights_rounded, color: AppColors.coral),

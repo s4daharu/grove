@@ -66,7 +66,7 @@ class SettingsScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: AppColors.forest,
+                  color: Theme.of(context).appForest,
                   borderRadius: BorderRadius.circular(22),
                 ),
                 child: Row(
@@ -82,7 +82,7 @@ class SettingsScreen extends StatelessWidget {
                       child: Text(
                         'WT',
                         style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(color: AppColors.forest),
+                            ?.copyWith(color: Theme.of(context).appOnForest),
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -92,13 +92,13 @@ class SettingsScreen extends StatelessWidget {
                         Text(
                           'Your workspace',
                           style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(color: AppColors.white),
+                              ?.copyWith(color: Theme.of(context).appOnForest),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           '${entries.length} entries recorded',
                           style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: AppColors.forestLight),
+                              ?.copyWith(color: Theme.of(context).appForestLight),
                         ),
                       ],
                     ),
@@ -220,9 +220,9 @@ class SettingsScreen extends StatelessWidget {
                         context: context,
                         applicationName: 'Work Tracker',
                         applicationVersion: '0.1.0',
-                        applicationIcon: const Icon(
+                        applicationIcon: Icon(
                           Icons.insights_rounded,
-                          color: AppColors.forest,
+                          color: Theme.of(context).appForest,
                         ),
                         children: const [
                           Text(
@@ -331,7 +331,7 @@ class SettingsScreen extends StatelessWidget {
         data: Theme.of(context).copyWith(
           colorScheme: Theme.of(
             context,
-          ).colorScheme.copyWith(primary: AppColors.forest),
+          ).colorScheme.copyWith(primary: Theme.of(context).appForest),
         ),
         child: child!,
       ),
@@ -509,6 +509,7 @@ class _SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -516,8 +517,8 @@ class _SettingsGroup extends StatelessWidget {
           padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: Text(
             title.toUpperCase(),
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: AppColors.mutedInk,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.appMutedInk,
               fontSize: 11,
               letterSpacing: 1.2,
             ),
@@ -525,9 +526,9 @@ class _SettingsGroup extends StatelessWidget {
         ),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.white,
+            color: theme.appSurface,
             borderRadius: BorderRadius.circular(19),
-            border: Border.all(color: AppColors.line),
+            border: Border.all(color: theme.appLine),
           ),
           child: Column(children: children),
         ),
@@ -557,23 +558,22 @@ class _SettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       children: [
         ListTile(
           onTap: onTap,
-          leading: Icon(icon, color: accentColor ?? AppColors.forest),
+          leading: Icon(icon, color: accentColor ?? theme.appForest),
           title: Text(
             title,
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(color: accentColor),
+            style: theme.textTheme.titleMedium?.copyWith(color: accentColor),
           ),
           subtitle: Text(subtitle),
           trailing:
               trailing ??
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
-                color: AppColors.mutedInk,
+                color: theme.appMutedInk,
               ),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
@@ -595,7 +595,10 @@ class _SettingsEmptyRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Row(
         children: [
-          const Icon(Icons.folder_open_outlined, color: AppColors.mutedInk),
+          Icon(
+            Icons.folder_open_outlined,
+            color: Theme.of(context).appMutedInk,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(

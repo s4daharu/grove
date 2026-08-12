@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:work_tracker/models/work_entry.dart';
 import 'package:work_tracker/screens/home_screen.dart';
 import 'package:work_tracker/screens/insights_screen.dart';
+import 'package:work_tracker/screens/settings_screen.dart';
 import 'package:work_tracker/theme/app_theme.dart';
 
 Future<void> _loadTestFonts() async {
@@ -71,10 +72,14 @@ List<WorkEntry> _goldenEntries() {
   ];
 }
 
-Widget _wrap(Widget child) {
+Widget _wrap(Widget child, {Brightness brightness = Brightness.light}) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: buildAppTheme(),
+    darkTheme: buildAppTheme(brightness: Brightness.dark),
+    themeMode: brightness == Brightness.dark
+        ? ThemeMode.dark
+        : ThemeMode.light,
     home: Scaffold(body: child),
   );
 }
@@ -127,6 +132,72 @@ void main() {
     await expectLater(
       find.byType(InsightsScreen),
       matchesGoldenFile('goldens/insights_screen.png'),
+    );
+  });
+
+  testWidgets('home screen dark golden', (tester) async {
+    tester.view.physicalSize = const Size(800, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final entries = _goldenEntries();
+    await tester.pumpWidget(
+      _wrap(
+        HomeScreen(
+          entries: entries,
+          projects: const ['Work Tracker', 'Product team'],
+          weekStartsMonday: true,
+          onAddEntry: (_) {},
+          onEditEntry: (_) {},
+          onOpenTimeline: () {},
+          onDeleteEntry: (_) {},
+        ),
+        brightness: Brightness.dark,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(HomeScreen),
+      matchesGoldenFile('goldens/home_screen_dark.png'),
+    );
+  });
+
+  testWidgets('settings screen dark golden', (tester) async {
+    tester.view.physicalSize = const Size(800, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _wrap(
+        SettingsScreen(
+          entries: _goldenEntries(),
+          projects: const ['Work Tracker', 'Product team'],
+          weekStartsMonday: true,
+          remindersEnabled: true,
+          reminderHour: 18,
+          reminderMinute: 30,
+          themeMode: 'dark',
+          onWeekStartChanged: (_) {},
+          onRemindersChanged: (_) {},
+          onReminderTimeChanged: (_, _) {},
+          onThemeModeChanged: (_) {},
+          onBackupWorkspace: () {},
+          onShareBackup: () {},
+          onRestoreBackup: () {},
+          onClearWorkspace: () {},
+          onAddProject: (_) {},
+          onRenameProject: (_, _) {},
+          onDeleteProject: (_) {},
+        ),
+        brightness: Brightness.dark,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(SettingsScreen),
+      matchesGoldenFile('goldens/settings_screen_dark.png'),
     );
   });
 }

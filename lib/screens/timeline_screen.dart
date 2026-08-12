@@ -236,13 +236,15 @@ class TimelineScreenState extends State<TimelineScreen> {
                                   });
                                   _refreshQuery();
                                 },
-                                selectedColor: AppColors.forest,
-                                backgroundColor: AppColors.white,
-                                side: const BorderSide(color: AppColors.line),
+                                selectedColor: Theme.of(context).appForest,
+                                backgroundColor: Theme.of(context).appSurface,
+                                side: BorderSide(
+                                  color: Theme.of(context).appLine,
+                                ),
                                 labelStyle: TextStyle(
                                   color: _filter == filter
-                                      ? AppColors.white
-                                      : AppColors.ink,
+                                      ? Theme.of(context).appOnForest
+                                      : Theme.of(context).appInk,
                                   fontWeight: FontWeight.w600,
                                 ),
                                 showCheckmark: false,
@@ -259,17 +261,17 @@ class TimelineScreenState extends State<TimelineScreen> {
                     entries.isEmpty
                         ? 'No entries'
                         : '${entries.length} entries',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelLarge?.copyWith(color: AppColors.mutedInk),
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: Theme.of(context).appMutedInk,
+                    ),
                   ),
                   const Spacer(),
                   if (_queryError == null && activeFilterCount > 0)
                     Text(
                       'Filtered view',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelSmall?.copyWith(color: AppColors.forest),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Theme.of(context).appForest,
+                      ),
                     ),
                 ],
               ),
@@ -346,7 +348,7 @@ class TimelineScreenState extends State<TimelineScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.white,
+      backgroundColor: Theme.of(context).appSurface,
       builder: (_) => WorkEntryEditor(entry: entry, projects: widget.projects),
     );
     if (!context.mounted || updated == null) return;
@@ -436,7 +438,7 @@ class TimelineScreenState extends State<TimelineScreen> {
         data: Theme.of(context).copyWith(
           colorScheme: Theme.of(
             context,
-          ).colorScheme.copyWith(primary: AppColors.forest),
+          ).colorScheme.copyWith(primary: Theme.of(context).appForest),
         ),
         child: child!,
       ),
@@ -509,30 +511,27 @@ class _NoResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: theme.appSurface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: theme.appLine),
       ),
       child: Column(
         children: [
-          const Icon(
-            Icons.filter_alt_off_outlined,
-            color: AppColors.forest,
-            size: 32,
-          ),
+          Icon(Icons.filter_alt_off_outlined, color: theme.appForest, size: 32),
           const SizedBox(height: 10),
           Text(
             'No matching entries',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
           Text(
             _description,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: theme.textTheme.bodyMedium,
           ),
         ],
       ),
@@ -559,20 +558,21 @@ class _QueryError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: theme.appSurface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: theme.appLine),
       ),
       child: Column(
         children: [
-          const Icon(Icons.storage_outlined, color: AppColors.forest, size: 32),
+          Icon(Icons.storage_outlined, color: theme.appForest, size: 32),
           const SizedBox(height: 10),
           Text(
             'Entries could not be loaded',
-            style: Theme.of(context).textTheme.titleMedium,
+            style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 12),
           OutlinedButton(onPressed: onRetry, child: const Text('Try again')),

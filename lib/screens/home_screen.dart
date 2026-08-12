@@ -259,13 +259,14 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Row(
       children: [
         Container(
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: AppColors.forest,
+            color: theme.appForest,
             borderRadius: BorderRadius.circular(14),
           ),
           child: const Icon(Icons.insights_rounded, color: AppColors.coral),
@@ -276,16 +277,13 @@ class _Header extends StatelessWidget {
           children: [
             Text(
               'WORK TRACKER',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              style: theme.textTheme.labelLarge?.copyWith(
                 letterSpacing: 1.4,
                 fontSize: 12,
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              _formatDate(date),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+            Text(_formatDate(date), style: theme.textTheme.bodyMedium),
           ],
         ),
         const Spacer(),
@@ -293,15 +291,15 @@ class _Header extends StatelessWidget {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: AppColors.forestLight,
+            color: theme.appForestLight,
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.white, width: 2),
+            border: Border.all(color: theme.appSurface, width: 2),
           ),
           alignment: Alignment.center,
           child: Text(
             'WT',
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: AppColors.forest,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.appForest,
               fontSize: 12,
             ),
           ),
@@ -346,14 +344,15 @@ class _QuickLogButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     if (compact) {
       return IconButton(
         onPressed: onPressed,
         tooltip: 'Log work',
         icon: const Icon(Icons.add_rounded),
         style: IconButton.styleFrom(
-          backgroundColor: AppColors.forest,
-          foregroundColor: AppColors.white,
+          backgroundColor: theme.appForest,
+          foregroundColor: theme.appOnForest,
           minimumSize: const Size(46, 46),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -391,8 +390,9 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final surface = Theme.of(context).colorScheme.surface;
-    final borderColor = Theme.of(context).colorScheme.outline;
+    final theme = Theme.of(context);
+    final surface = theme.colorScheme.surface;
+    final borderColor = theme.colorScheme.outline;
 
     return Material(
       color: surface,
@@ -413,7 +413,7 @@ class _MetricCard extends StatelessWidget {
                 width: 30,
                 height: 30,
                 decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                child: Icon(icon, size: 17, color: AppColors.ink),
+                child: Icon(icon, size: 17, color: theme.appInk),
               ),
               const SizedBox(height: 12),
               Text(value, style: Theme.of(context).textTheme.titleLarge),
@@ -447,7 +447,7 @@ class _SectionHeader extends StatelessWidget {
         TextButton(
           onPressed: onPressed,
           style: TextButton.styleFrom(
-            foregroundColor: AppColors.forest,
+            foregroundColor: Theme.of(context).appForest,
             padding: EdgeInsets.zero,
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,

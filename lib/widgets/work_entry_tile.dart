@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
 
-Color categoryColor(String category) {
+Color categoryColor(String category, {bool dark = false}) {
   switch (category) {
     case 'Build':
       return AppColors.coral;
@@ -14,7 +14,7 @@ Color categoryColor(String category) {
     case 'Learning':
       return AppColors.lavender;
     default:
-      return AppColors.forestLight;
+      return dark ? AppColors.darkForestLight : AppColors.forestLight;
   }
 }
 
@@ -61,7 +61,10 @@ class WorkEntryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = categoryColor(entry.category);
+    final color = categoryColor(
+      entry.category,
+      dark: Theme.of(context).brightness == Brightness.dark,
+    );
     final surface = Theme.of(context).colorScheme.surface;
     final borderColor = Theme.of(context).colorScheme.outline;
 
@@ -86,7 +89,10 @@ class WorkEntryTile extends StatelessWidget {
                   color: color.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(categoryIcon(entry.category), color: AppColors.ink),
+                child: Icon(
+                  categoryIcon(entry.category),
+                  color: Theme.of(context).appInk,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -189,7 +195,10 @@ Future<void> showEntryDetailSheet(
     showDragHandle: true,
     useSafeArea: true,
     builder: (context) {
-      final color = categoryColor(entry.category);
+      final color = categoryColor(
+        entry.category,
+        dark: Theme.of(context).brightness == Brightness.dark,
+      );
       return Padding(
         padding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
         child: Column(
@@ -205,7 +214,10 @@ Future<void> showEntryDetailSheet(
                     color: color.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(categoryIcon(entry.category), color: AppColors.ink),
+                  child: Icon(
+                    categoryIcon(entry.category),
+                    color: Theme.of(context).appInk,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
