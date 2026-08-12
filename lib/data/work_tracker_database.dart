@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
-import '../models/active_work_session.dart';
 import '../models/work_entry.dart';
 
 part 'work_tracker_database.g.dart';
@@ -45,25 +44,10 @@ class WorkspaceSettings extends Table {
   Set<Column<Object>> get primaryKey => {key};
 }
 
-class ActiveSessions extends Table {
-  IntColumn get key => integer().withDefault(const Constant(1))();
-  TextColumn get sessionId => text()();
-  TextColumn get title => text()();
-  TextColumn get project => text()();
-  TextColumn get category => text()();
-  DateTimeColumn get startedAt => dateTime()();
-  IntColumn get elapsedSeconds => integer()();
-  DateTimeColumn get resumedAt => dateTime().nullable()();
-
-  @override
-  Set<Column<Object>> get primaryKey => {key};
-}
-
 class DatabaseWorkspace {
   const DatabaseWorkspace({
     required this.entries,
     required this.projects,
-    required this.activeSession,
     required this.weeklyGoalHours,
     required this.weekStartsMonday,
     required this.remindersEnabled,
@@ -73,7 +57,6 @@ class DatabaseWorkspace {
 
   final List<WorkEntry> entries;
   final List<String> projects;
-  final ActiveWorkSession? activeSession;
   final int weeklyGoalHours;
   final bool weekStartsMonday;
   final bool remindersEnabled;
@@ -82,7 +65,7 @@ class DatabaseWorkspace {
 }
 
 @DriftDatabase(
-  tables: [WorkEntries, Projects, WorkspaceSettings, ActiveSessions],
+  tables: [WorkEntries, Projects, WorkspaceSettings],
 )
 class WorkTrackerDatabase extends _$WorkTrackerDatabase {
   WorkTrackerDatabase(super.e);
@@ -90,7 +73,7 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
   WorkTrackerDatabase.defaults() : super(driftDatabase(name: 'work_tracker'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -100,6 +83,9 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
     onUpgrade: (m, from, to) async {
       if (from < 1 && to >= 1) {
         await m.createAll();
+      }
+      if (from < 2) {
+        await m.deleteTable('active_sessions');
       }
     },
   );
@@ -111,8 +97,6 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
     )..orderBy([(project) => OrderingTerm.asc(project.sortOrder)])).get();
     final settingsRows = await select(workspaceSettings).get();
     final settings = settingsRows.isEmpty ? null : settingsRows.first;
-    final sessionRows = await select(activeSessions).get();
-    final session = sessionRows.isEmpty ? null : sessionRows.first;
 
     return DatabaseWorkspace(
       entries: entryRows
@@ -132,17 +116,6 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
       projects: projectRows
           .map((project) => project.name)
           .toList(growable: false),
-      activeSession: session == null
-          ? null
-          : ActiveWorkSession(
-              id: session.sessionId,
-              title: session.title,
-              project: session.project,
-              category: session.category,
-              startedAt: session.startedAt,
-              elapsed: Duration(seconds: session.elapsedSeconds),
-              resumedAt: session.resumedAt,
-            ),
       weeklyGoalHours: settings?.weeklyGoalHours ?? 40,
       weekStartsMonday: settings?.weekStartsMonday ?? true,
       remindersEnabled: settings?.remindersEnabled ?? false,
@@ -236,7 +209,6 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
     await transaction(() async {
       await delete(workEntries).go();
       await delete(projects).go();
-      await delete(activeSessions).go();
 
       await batch((batch) {
         batch.insertAll(
@@ -281,22 +253,6 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
           initialized: workspace.initialized,
         ),
       );
-
-      final session = workspace.activeSession;
-      if (session != null) {
-        await into(activeSessions).insert(
-          ActiveSessionsCompanion.insert(
-            key: const Value(1),
-            sessionId: session.id,
-            title: session.title,
-            project: session.project,
-            category: session.category,
-            startedAt: session.startedAt,
-            elapsedSeconds: session.elapsed.inSeconds,
-            resumedAt: Value(session.resumedAt),
-          ),
-        );
-      }
     });
   }
 
@@ -304,7 +260,6 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
     await transaction(() async {
       await delete(workEntries).go();
       await delete(projects).go();
-      await delete(activeSessions).go();
       await delete(workspaceSettings).go();
     });
   }

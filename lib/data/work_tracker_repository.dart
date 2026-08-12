@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../models/active_work_session.dart';
 import '../models/work_entry.dart';
 import 'work_tracker_database.dart';
 
@@ -10,7 +9,6 @@ class WorkspaceSnapshot {
   const WorkspaceSnapshot({
     this.entries,
     this.projects,
-    this.activeSession,
     this.weeklyGoalHours = 40,
     this.weekStartsMonday = true,
     this.remindersEnabled = false,
@@ -20,7 +18,6 @@ class WorkspaceSnapshot {
 
   final List<WorkEntry>? entries;
   final List<String>? projects;
-  final ActiveWorkSession? activeSession;
   final int weeklyGoalHours;
   final bool weekStartsMonday;
   final bool remindersEnabled;
@@ -55,16 +52,6 @@ class WorkspaceSnapshot {
       }
     }
 
-    final session = activeSession;
-    if (session != null &&
-        (session.id.trim().isEmpty ||
-            session.title.trim().isEmpty ||
-            session.project.trim().isEmpty ||
-            session.category.trim().isEmpty ||
-            session.elapsed.isNegative)) {
-      throw const FormatException('Invalid active work session');
-    }
-
     if (projects != null) {
       for (final entry in entries ?? const <WorkEntry>[]) {
         if (!projectKeys.contains(entry.project.trim().toLowerCase())) {
@@ -72,12 +59,6 @@ class WorkspaceSnapshot {
             'Work entry references an unknown project',
           );
         }
-      }
-      if (session != null &&
-          !projectKeys.contains(session.project.trim().toLowerCase())) {
-        throw const FormatException(
-          'Active work session references an unknown project',
-        );
       }
     }
   }
@@ -103,8 +84,6 @@ class WorkspaceSnapshot {
     for (final entry in entries ?? const <WorkEntry>[]) {
       addProject(entry.project);
     }
-    final session = activeSession;
-    if (session != null) addProject(session.project);
 
     String canonicalProject(String project) {
       final trimmed = project.trim();
@@ -119,22 +98,16 @@ class WorkspaceSnapshot {
           (entry) => entry.copyWith(project: canonicalProject(entry.project)),
         )
         .toList(growable: false);
-    final normalizedSession = session?.copyWith(
-      project: canonicalProject(session.project),
-    );
 
     return copyWith(
       entries: normalizedEntries,
       projects: completeProjects,
-      activeSession: normalizedSession,
     );
   }
 
   WorkspaceSnapshot copyWith({
     List<WorkEntry>? entries,
     List<String>? projects,
-    ActiveWorkSession? activeSession,
-    bool clearActiveSession = false,
     int? weeklyGoalHours,
     bool? weekStartsMonday,
     bool? remindersEnabled,
@@ -144,9 +117,6 @@ class WorkspaceSnapshot {
     return WorkspaceSnapshot(
       entries: entries ?? this.entries,
       projects: projects ?? this.projects,
-      activeSession: clearActiveSession
-          ? null
-          : activeSession ?? this.activeSession,
       weeklyGoalHours: weeklyGoalHours ?? this.weeklyGoalHours,
       weekStartsMonday: weekStartsMonday ?? this.weekStartsMonday,
       remindersEnabled: remindersEnabled ?? this.remindersEnabled,
@@ -159,13 +129,12 @@ class WorkspaceSnapshot {
     final completeSnapshot = withCompleteProjectReferences();
     completeSnapshot.validate();
     return {
-      'version': 4,
+      'version': 5,
       'initialized': completeSnapshot.workspaceInitialized,
       'entries':
           completeSnapshot.entries?.map((entry) => entry.toJson()).toList() ??
           [],
       'projects': completeSnapshot.projects ?? [],
-      'activeSession': completeSnapshot.activeSession?.toJson(),
       'weeklyGoalHours': completeSnapshot.weeklyGoalHours,
       'weekStartsMonday': completeSnapshot.weekStartsMonday,
       'remindersEnabled': completeSnapshot.remindersEnabled,
@@ -177,7 +146,10 @@ class WorkspaceSnapshot {
     final version = json['version'];
     final initializedValue = json['initialized'];
     final includeDemoDataValue = json['includeDemoData'];
-    if ((version != 2 && version != 3 && version != 4) ||
+    if ((version != 2 &&
+            version != 3 &&
+            version != 4 &&
+            version != 5) ||
         json['entries'] is! List ||
         json['projects'] is! List ||
         json['weeklyGoalHours'] is! num ||
@@ -185,7 +157,7 @@ class WorkspaceSnapshot {
             (json['weeklyGoalHours'] as num).toInt() ||
         json['weekStartsMonday'] is! bool ||
         json['remindersEnabled'] is! bool ||
-        version == 4 && initializedValue is! bool ||
+        version >= 4 && initializedValue is! bool ||
         initializedValue != null && initializedValue is! bool ||
         includeDemoDataValue != null && includeDemoDataValue is! bool) {
       throw const FormatException('Invalid workspace snapshot');
@@ -214,22 +186,9 @@ class WorkspaceSnapshot {
         })
         .toList(growable: false);
 
-    final activeSessionValue = json['activeSession'];
-    if (version == 2 && activeSessionValue != null) {
-      throw const FormatException('Invalid v2 active work session');
-    }
-    final activeSession = activeSessionValue == null
-        ? null
-        : activeSessionValue is Map
-        ? ActiveWorkSession.fromJson(
-            Map<String, dynamic>.from(activeSessionValue),
-          )
-        : throw const FormatException('Invalid active work session');
-
     final snapshot = WorkspaceSnapshot(
       entries: entries,
       projects: projects,
-      activeSession: activeSession,
       weeklyGoalHours: (json['weeklyGoalHours'] as num).toInt(),
       weekStartsMonday: json['weekStartsMonday'] as bool,
       remindersEnabled: json['remindersEnabled'] as bool,
@@ -375,7 +334,6 @@ class DriftWorkTrackerRepository
     return WorkspaceSnapshot(
       entries: workspace.entries,
       projects: workspace.projects,
-      activeSession: workspace.activeSession,
       weeklyGoalHours: workspace.weeklyGoalHours,
       weekStartsMonday: workspace.weekStartsMonday,
       remindersEnabled: workspace.remindersEnabled,
@@ -435,9 +393,7 @@ class DriftWorkTrackerRepository
       return;
     }
 
-    if (current.entries.isNotEmpty ||
-        current.projects.isNotEmpty ||
-        current.activeSession != null) {
+    if (current.entries.isNotEmpty || current.projects.isNotEmpty) {
       await _database.markInitialized(current);
       await _clearLegacyWorkspaceBestEffort();
       return;
@@ -654,8 +610,7 @@ class DriftWorkTrackerRepository
     completeSnapshot.validate();
     return DatabaseWorkspace(
       entries: completeSnapshot.entries ?? const [],
-      projects: completeSnapshot.projects ?? const [],
-      activeSession: completeSnapshot.activeSession,
+      projects: completeSnapshot.projects ?? [],
       weeklyGoalHours: completeSnapshot.weeklyGoalHours,
       weekStartsMonday: completeSnapshot.weekStartsMonday,
       remindersEnabled: completeSnapshot.remindersEnabled,

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:work_tracker/data/work_tracker_repository.dart';
-import 'package:work_tracker/models/active_work_session.dart';
 import 'package:work_tracker/models/work_entry.dart';
 import 'package:work_tracker/main.dart';
 
@@ -91,32 +90,6 @@ void main() {
     expect(restored.remindersEnabled, isTrue);
   });
 
-  test('tracks, pauses, resumes, and serializes a timer session', () {
-    final resumedAt = DateTime(2026, 8, 12, 10);
-    final session = ActiveWorkSession(
-      id: 'timer-1',
-      title: 'Implement timer',
-      project: 'Work Tracker',
-      category: 'Build',
-      startedAt: resumedAt,
-      elapsed: const Duration(minutes: 4),
-      resumedAt: resumedAt,
-    );
-
-    expect(
-      session.elapsedAt(resumedAt.add(const Duration(minutes: 6))),
-      const Duration(minutes: 10),
-    );
-
-    final paused = session.pause(resumedAt.add(const Duration(minutes: 6)));
-    expect(paused.isRunning, isFalse);
-    expect(paused.elapsed, const Duration(minutes: 10));
-
-    final restored = ActiveWorkSession.fromJson(paused.toJson());
-    expect(restored.elapsed, const Duration(minutes: 10));
-    expect(restored.isRunning, isFalse);
-  });
-
   test('rejects an invalid workspace snapshot', () {
     expect(
       () => WorkspaceSnapshot.fromJson({
@@ -143,45 +116,6 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Log work'), findsOneWidget);
-  });
-
-  testWidgets('can start, pause, resume, and discard a timer', (tester) async {
-    tester.view.physicalSize = const Size(800, 1000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(const WorkTrackerApp());
-    await tester.pumpAndSettle();
-
-    await tester.enterText(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField &&
-            widget.decoration?.hintText == 'What are you working on?',
-      ),
-      'Write release notes',
-    );
-    await tester.tap(find.text('Start timer'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('TIMER RUNNING'), findsOneWidget);
-    expect(find.text('Pause'), findsOneWidget);
-
-    await tester.tap(find.text('Pause'));
-    await tester.pumpAndSettle();
-    expect(find.text('TIMER PAUSED'), findsOneWidget);
-
-    await tester.tap(find.text('Resume'));
-    await tester.pumpAndSettle();
-    expect(find.text('TIMER RUNNING'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Timer actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Discard timer'));
-    await tester.pumpAndSettle();
-    expect(find.text('Discard this timer?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
-    await tester.pumpAndSettle();
-    expect(find.text('Track a session'), findsOneWidget);
   });
 
   testWidgets('can move between the dashboard and timeline', (tester) async {

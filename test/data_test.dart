@@ -13,7 +13,6 @@ import 'package:work_tracker/data/work_tracker_database.dart';
 import 'package:work_tracker/data/work_tracker_repository.dart';
 import 'package:work_tracker/data/workspace_backup.dart';
 import 'package:work_tracker/main.dart';
-import 'package:work_tracker/models/active_work_session.dart';
 import 'package:work_tracker/models/work_entry.dart';
 
 class _SetupRepository implements WorkTrackerRepository {
@@ -56,22 +55,12 @@ void main() {
   }
 
   test('round trips a complete JSON backup', () {
-    final session = ActiveWorkSession(
-      id: 'timer-1',
-      title: 'Continue migration',
-      project: 'Real project',
-      category: 'Build',
-      startedAt: DateTime(2026, 8, 12, 9),
-      elapsed: const Duration(minutes: 12),
-      resumedAt: DateTime(2026, 8, 12, 9, 10),
-    );
     final snapshot = WorkspaceSnapshot(
       entries: [
         _entry(),
         _entry(isDemo: true, id: 'sample-1'),
       ],
       projects: ['Real project', 'Sample project'],
-      activeSession: session,
       weeklyGoalHours: 30,
       weekStartsMonday: false,
       remindersEnabled: true,
@@ -84,12 +73,10 @@ void main() {
     expect(restored.entries, hasLength(2));
     expect(restored.entries!.last.isDemo, isTrue);
     expect(restored.projects, ['Real project', 'Sample project']);
-    expect(restored.activeSession?.elapsed, const Duration(minutes: 12));
     expect(restored.weeklyGoalHours, 30);
     expect(restored.weekStartsMonday, isFalse);
     expect(restored.remindersEnabled, isTrue);
     expect(restored.includeDemoData, isTrue);
-    expect(restored.activeSession?.toJson()['startedAt'], endsWith('Z'));
   });
 
   test('rejects invalid and duplicate-project backups', () {

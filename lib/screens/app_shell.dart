@@ -3,7 +3,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/work_tracker_repository.dart';
 import '../data/workspace_backup.dart';
-import '../models/active_work_session.dart';
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
 import 'home_screen.dart';
@@ -23,7 +22,6 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   late List<WorkEntry> _entries;
   late List<String> _projects;
-  ActiveWorkSession? _activeSession;
   late final WorkTrackerRepository _repository;
   Future<void> _persistenceQueue = Future<void>.value();
   bool _isLoading = true;
@@ -34,7 +32,6 @@ class _AppShellState extends State<AppShell> {
   bool _remindersEnabled = false;
   bool _includeDemoData = false;
   bool _needsWorkspaceSetup = false;
-  bool _activeSessionAddedProject = false;
 
   @override
   void initState() {
@@ -80,8 +77,6 @@ class _AppShellState extends State<AppShell> {
         _weekStartsMonday = snapshot.weekStartsMonday;
         _remindersEnabled = snapshot.remindersEnabled;
         _includeDemoData = snapshot.includeDemoData;
-        _activeSession = snapshot.activeSession;
-        _activeSessionAddedProject = false;
         _needsWorkspaceSetup = isUninitialized;
         _loadError = null;
       });
@@ -121,8 +116,6 @@ class _AppShellState extends State<AppShell> {
         _weekStartsMonday = completeSnapshot.weekStartsMonday;
         _remindersEnabled = completeSnapshot.remindersEnabled;
         _includeDemoData = completeSnapshot.includeDemoData;
-        _activeSession = completeSnapshot.activeSession;
-        _activeSessionAddedProject = false;
         _needsWorkspaceSetup = false;
       });
       return true;
@@ -217,118 +210,6 @@ class _AppShellState extends State<AppShell> {
     _saveWorkspace();
   }
 
-  void _startTimer(TimerStartRequest request) {
-    if (_activeSession != null) return;
-
-    final project = _canonicalProject(request.project);
-    final hadProject = _projects.any(
-      (existing) => existing.toLowerCase() == project.toLowerCase(),
-    );
-    final projects = _withProject(_projects, project);
-    setState(() {
-      _projects = projects;
-      _activeSessionAddedProject = !hadProject;
-      _activeSession = ActiveWorkSession(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        title: request.title.trim(),
-        project: project,
-        category: request.category,
-        startedAt: DateTime.now(),
-        elapsed: Duration.zero,
-        resumedAt: DateTime.now(),
-      );
-    });
-    _saveWorkspace();
-  }
-
-  void _pauseTimer() {
-    final session = _activeSession;
-    if (session == null) return;
-    setState(() => _activeSession = session.pause(DateTime.now()));
-    _saveWorkspace();
-  }
-
-  void _resumeTimer() {
-    final session = _activeSession;
-    if (session == null || session.isRunning) return;
-    setState(() => _activeSession = session.resume(DateTime.now()));
-    _saveWorkspace();
-  }
-
-  void _discardTimer() {
-    final session = _activeSession;
-    if (session == null) return;
-    final projectWasAdded = _activeSessionAddedProject;
-    setState(() {
-      _activeSession = null;
-      if (projectWasAdded &&
-          !_entries.any((entry) => entry.project == session.project)) {
-        _projects = _projects
-            .where((project) => project != session.project)
-            .toList(growable: false);
-      }
-      _activeSessionAddedProject = false;
-    });
-    _saveWorkspace();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: const Text('Timer discarded'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () {
-              if (!mounted || _activeSession != null) return;
-              setState(() {
-                _projects = _withProject(_projects, session.project);
-                _activeSession = session;
-                _activeSessionAddedProject = projectWasAdded;
-              });
-              _saveWorkspace();
-            },
-          ),
-        ),
-      );
-  }
-
-  void _adjustTimer(Duration duration) {
-    final session = _activeSession;
-    if (session == null) return;
-    setState(
-      () => _activeSession = session.adjustElapsed(duration, DateTime.now()),
-    );
-    _saveWorkspace();
-  }
-
-  void _finishTimer() {
-    final session = _activeSession;
-    if (session == null) return;
-    final duration = session.elapsedAt(DateTime.now());
-    if (duration.inSeconds < 60) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Log at least one minute of work')),
-      );
-      return;
-    }
-
-    final entry = WorkEntry(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      title: session.title,
-      project: session.project,
-      duration: Duration(minutes: (duration.inSeconds / 60).round()),
-      date: calendarDate(DateTime.now()),
-      category: session.category,
-    );
-    setState(() {
-      _entries = [entry, ..._entries];
-      _projects = _withProject(_projects, session.project);
-      _activeSession = null;
-      _activeSessionAddedProject = false;
-      _selectedIndex = 0;
-    });
-    _saveWorkspace();
-  }
-
   void _retryLoad() {
     setState(() {
       _isLoading = true;
@@ -342,23 +223,13 @@ class _AppShellState extends State<AppShell> {
       await _persistenceQueue;
       if (!mounted) return;
       final snapshot = _workspaceSnapshot();
-      final activeSession = snapshot.activeSession;
-      final exportTime = DateTime.now();
-      final backupSnapshot = activeSession == null || !activeSession.isRunning
-          ? snapshot
-          : snapshot.copyWith(
-              activeSession: activeSession.copyWith(
-                elapsed: activeSession.elapsedAt(exportTime),
-                resumedAt: exportTime,
-              ),
-            );
       if (share) {
         await SharePlus.instance.share(
           ShareParams(
             title: 'Work Tracker backup',
             files: [
               XFile.fromData(
-                WorkspaceBackup.bytes(backupSnapshot),
+                WorkspaceBackup.bytes(snapshot),
                 name: 'work_tracker_backup.json',
                 mimeType: 'application/json',
               ),
@@ -372,7 +243,7 @@ class _AppShellState extends State<AppShell> {
           );
         }
       } else {
-        final saved = await WorkspaceBackup.saveToDevice(backupSnapshot);
+        final saved = await WorkspaceBackup.saveToDevice(snapshot);
         if (!mounted || !saved) return;
         ScaffoldMessenger.of(
           context,
@@ -399,7 +270,7 @@ class _AppShellState extends State<AppShell> {
         builder: (context) => AlertDialog(
           title: const Text('Restore workspace backup?'),
           content: Text(
-            'The backup contains ${imported.entries?.length ?? 0} entries and ${imported.projects?.length ?? 0} projects. Replace the current workspace or merge entries into it. Merge keeps current preferences and the current active timer.',
+            'The backup contains ${imported.entries?.length ?? 0} entries and ${imported.projects?.length ?? 0} projects. Replace the current workspace or merge entries into it. Merge keeps current preferences.',
           ),
           actions: [
             TextButton(
@@ -492,7 +363,6 @@ class _AppShellState extends State<AppShell> {
     return WorkspaceSnapshot(
       entries: normalizedEntries,
       projects: projects,
-      activeSession: _activeSession,
       weeklyGoalHours: _weeklyGoalHours,
       weekStartsMonday: _weekStartsMonday,
       remindersEnabled: _remindersEnabled,
@@ -517,7 +387,7 @@ class _AppShellState extends State<AppShell> {
       builder: (context) => AlertDialog(
         title: const Text('Clear workspace?'),
         content: const Text(
-          'This permanently removes all entries, projects, and the active timer from this device.',
+          'This permanently removes all entries and projects from this device.',
         ),
         actions: [
           TextButton(
@@ -548,8 +418,6 @@ class _AppShellState extends State<AppShell> {
           _weekStartsMonday = true;
           _remindersEnabled = false;
           _includeDemoData = false;
-          _activeSession = null;
-          _activeSessionAddedProject = false;
           _needsWorkspaceSetup = false;
         });
       } catch (error) {
@@ -605,9 +473,6 @@ class _AppShellState extends State<AppShell> {
                 : entry,
           )
           .toList(growable: false);
-      if (_activeSession?.project == oldName) {
-        _activeSession = _activeSession!.copyWith(project: trimmedName);
-      }
     });
     _saveWorkspace();
   }
@@ -615,7 +480,7 @@ class _AppShellState extends State<AppShell> {
   void _deleteProject(String project) {
     if (_projects.length <= 1) return;
     final hasEntries = _entries.any((entry) => entry.project == project);
-    if (hasEntries || _activeSession?.project == project) {
+    if (hasEntries) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -762,7 +627,6 @@ class _AppShellState extends State<AppShell> {
     return WorkspaceSnapshot(
       entries: List<WorkEntry>.unmodifiable(_entries),
       projects: List<String>.unmodifiable(_projects),
-      activeSession: _activeSession,
       weeklyGoalHours: _weeklyGoalHours,
       weekStartsMonday: _weekStartsMonday,
       remindersEnabled: _remindersEnabled,
@@ -924,13 +788,6 @@ class _AppShellState extends State<AppShell> {
                   onEditEntry: _updateEntry,
                   onOpenTimeline: _openTimeline,
                   onDeleteEntry: _removeEntry,
-                  activeSession: _activeSession,
-                  onStartTimer: _startTimer,
-                  onPauseTimer: _pauseTimer,
-                  onResumeTimer: _resumeTimer,
-                  onFinishTimer: _finishTimer,
-                  onDiscardTimer: _discardTimer,
-                  onAdjustTimer: _adjustTimer,
                 ),
                 TimelineScreen(
                   entries: _entries,
@@ -1040,7 +897,7 @@ class _WorkspaceSetup extends StatelessWidget {
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: const Icon(
-                      Icons.timer_outlined,
+                      Icons.insights_rounded,
                       color: AppColors.coral,
                       size: 30,
                     ),
@@ -1204,7 +1061,7 @@ class _RailBrand extends StatelessWidget {
         color: AppColors.forest,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: const Icon(Icons.timer_outlined, color: AppColors.coral),
+      child: const Icon(Icons.insights_rounded, color: AppColors.coral),
     );
 
     if (!extended) return mark;

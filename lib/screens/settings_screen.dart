@@ -206,7 +206,7 @@ class SettingsScreen extends StatelessWidget {
                   _SettingsTile(
                     icon: Icons.delete_sweep_outlined,
                     title: 'Clear all workspace data',
-                    subtitle: 'Remove entries, projects, and active timer',
+                    subtitle: 'Remove entries and projects',
                     onTap: onClearWorkspace,
                     accentColor: AppColors.danger,
                     isLast: true,
@@ -227,7 +227,7 @@ class SettingsScreen extends StatelessWidget {
                         applicationName: 'Work Tracker',
                         applicationVersion: '0.1.0',
                         applicationIcon: const Icon(
-                          Icons.timer_outlined,
+                          Icons.insights_rounded,
                           color: AppColors.forest,
                         ),
                         children: const [
