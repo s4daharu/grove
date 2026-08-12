@@ -40,7 +40,10 @@ android {
                 signingConfigs.create("release") {
                     keyAlias = keyProperties["keyAlias"] as String?
                     keyPassword = keyProperties["keyPassword"] as String?
-                    storeFile = (keyProperties["storeFile"] as String?)?.let { file(it) }
+                    storeFile =
+                        (keyProperties["storeFile"] as String?)?.let {
+                            rootProject.file(it)
+                        }
                     storePassword = keyProperties["storePassword"] as String?
                 }
                 signingConfig = signingConfigs.getByName("release")
