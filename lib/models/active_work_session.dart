@@ -89,9 +89,9 @@ class ActiveWorkSession {
     'title': title,
     'project': project,
     'category': category,
-    'startedAt': startedAt.toIso8601String(),
+    'startedAt': startedAt.toUtc().toIso8601String(),
     'elapsedSeconds': elapsed.inSeconds,
-    'resumedAt': resumedAt?.toIso8601String(),
+    'resumedAt': resumedAt?.toUtc().toIso8601String(),
   };
 
   factory ActiveWorkSession.fromJson(Map<String, dynamic> json) {
@@ -123,7 +123,8 @@ class ActiveWorkSession {
         elapsedSeconds is! num ||
         elapsedSeconds < 0 ||
         elapsedSeconds != elapsedSeconds.toInt() ||
-        resumedAtValue != null && resumedAt == null) {
+        resumedAtValue != null && resumedAt == null ||
+        resumedAt != null && resumedAt.isBefore(startedAt)) {
       throw const FormatException('Invalid active work session');
     }
 

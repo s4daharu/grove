@@ -12,9 +12,16 @@ class SettingsScreen extends StatelessWidget {
     required this.weeklyGoalHours,
     required this.weekStartsMonday,
     required this.remindersEnabled,
+    required this.includeDemoData,
     required this.onWeeklyGoalChanged,
     required this.onWeekStartChanged,
     required this.onRemindersChanged,
+    required this.onIncludeDemoDataChanged,
+    required this.onBackupWorkspace,
+    required this.onShareBackup,
+    required this.onRestoreBackup,
+    required this.onClearWorkspace,
+    required this.onRestoreSampleWorkspace,
     required this.onAddProject,
     required this.onRenameProject,
     required this.onDeleteProject,
@@ -26,9 +33,16 @@ class SettingsScreen extends StatelessWidget {
   final int weeklyGoalHours;
   final bool weekStartsMonday;
   final bool remindersEnabled;
+  final bool includeDemoData;
   final ValueChanged<int> onWeeklyGoalChanged;
   final ValueChanged<bool> onWeekStartChanged;
   final ValueChanged<bool> onRemindersChanged;
+  final ValueChanged<bool> onIncludeDemoDataChanged;
+  final VoidCallback onBackupWorkspace;
+  final VoidCallback onShareBackup;
+  final VoidCallback onRestoreBackup;
+  final VoidCallback onClearWorkspace;
+  final VoidCallback onRestoreSampleWorkspace;
   final ValueChanged<String> onAddProject;
   final void Function(String oldName, String newName) onRenameProject;
   final ValueChanged<String> onDeleteProject;
@@ -116,7 +130,6 @@ class SettingsScreen extends StatelessWidget {
                       onChanged: onRemindersChanged,
                     ),
                     onTap: () => onRemindersChanged(!remindersEnabled),
-                    isLast: true,
                   ),
                 ],
               ),
@@ -150,6 +163,48 @@ class SettingsScreen extends StatelessWidget {
                     title: 'Export entries',
                     subtitle: 'Copy a CSV summary',
                     onTap: () => _exportEntries(context),
+                  ),
+                  _SettingsTile(
+                    icon: Icons.save_alt_outlined,
+                    title: 'Back up workspace',
+                    subtitle: 'Save all local data as JSON',
+                    onTap: onBackupWorkspace,
+                  ),
+                  _SettingsTile(
+                    icon: Icons.ios_share_outlined,
+                    title: 'Share workspace backup',
+                    subtitle: 'Send a JSON backup to another app',
+                    onTap: onShareBackup,
+                  ),
+                  _SettingsTile(
+                    icon: Icons.upload_file_outlined,
+                    title: 'Restore workspace',
+                    subtitle: 'Replace local data from a JSON backup',
+                    onTap: onRestoreBackup,
+                  ),
+                  _SettingsTile(
+                    icon: Icons.auto_awesome_outlined,
+                    title: 'Restore sample workspace',
+                    subtitle: 'Replace local data with examples',
+                    onTap: onRestoreSampleWorkspace,
+                  ),
+                  _SettingsTile(
+                    icon: Icons.delete_sweep_outlined,
+                    title: 'Clear all workspace data',
+                    subtitle: 'Remove entries, projects, and active timer',
+                    onTap: onClearWorkspace,
+                  ),
+                  _SettingsTile(
+                    icon: Icons.science_outlined,
+                    title: 'Include sample data',
+                    subtitle: includeDemoData
+                        ? 'Included in insights and CSV exports'
+                        : 'Hidden from insights and CSV exports',
+                    trailing: Switch.adaptive(
+                      value: includeDemoData,
+                      onChanged: onIncludeDemoDataChanged,
+                    ),
+                    onTap: () => onIncludeDemoDataChanged(!includeDemoData),
                   ),
                   _SettingsTile(
                     icon: Icons.info_outline_rounded,
@@ -279,9 +334,12 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _exportEntries(BuildContext context) async {
+    final visibleEntries = includeDemoData
+        ? entries
+        : entries.where((entry) => !entry.isDemo).toList(growable: false);
     final rows = [
       'Date,Title,Project,Category,Minutes,Note',
-      ...entries.map(
+      ...visibleEntries.map(
         (entry) => [
           _csvValue(_formatDate(entry.date)),
           _csvValue(entry.title),

@@ -6,28 +6,49 @@ import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
 import '../widgets/work_entry_tile.dart';
 
-class InsightsScreen extends StatelessWidget {
+class InsightsScreen extends StatefulWidget {
   const InsightsScreen({
     required this.entries,
     required this.weeklyGoalHours,
     required this.weekStartsMonday,
+    this.includeDemoData = false,
+    this.queryEntries,
     super.key,
   });
 
   final List<WorkEntry> entries;
   final int weeklyGoalHours;
   final bool weekStartsMonday;
+  final bool includeDemoData;
+  final Future<List<WorkEntry>> Function({
+    DateTime? from,
+    DateTime? through,
+    String? project,
+    String? category,
+    String? search,
+    bool includeDemo,
+  })?
+  queryEntries;
+
+  @override
+  State<InsightsScreen> createState() => _InsightsScreenState();
+}
+
+class _InsightsScreenState extends State<InsightsScreen> {
+  List<WorkEntry>? _queriedEntries;
+  Object? _queryError;
+  int _queryVersion = 0;
 
   DateTime get _weekStart {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final daysFromStart = weekStartsMonday
+    final daysFromStart = widget.weekStartsMonday
         ? today.weekday - 1
         : today.weekday % 7;
     return DateTime(today.year, today.month, today.day - daysFromStart);
   }
 
-  List<WorkEntry> get _thisWeek => entries
+  List<WorkEntry> get _thisWeek => (_queriedEntries ?? widget.entries)
       .where(
         (entry) =>
             !calendarDate(entry.date).isBefore(_weekStart) &&
@@ -37,6 +58,47 @@ class InsightsScreen extends StatelessWidget {
             !calendarDate(entry.date).isAfter(calendarDate(DateTime.now())),
       )
       .toList();
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshQuery();
+  }
+
+  @override
+  void didUpdateWidget(covariant InsightsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entries != widget.entries ||
+        oldWidget.weekStartsMonday != widget.weekStartsMonday ||
+        oldWidget.includeDemoData != widget.includeDemoData ||
+        oldWidget.queryEntries != widget.queryEntries) {
+      _queriedEntries = null;
+      _queryError = null;
+      _refreshQuery();
+    }
+  }
+
+  void _refreshQuery() {
+    final queryEntries = widget.queryEntries;
+    if (queryEntries == null) return;
+    final version = ++_queryVersion;
+    queryEntries(
+          from: _weekStart,
+          through: calendarDate(DateTime.now()),
+          includeDemo: widget.includeDemoData,
+        )
+        .then((entries) {
+          if (!mounted || version != _queryVersion) return;
+          setState(() {
+            _queriedEntries = entries;
+            _queryError = null;
+          });
+        })
+        .catchError((error) {
+          if (!mounted || version != _queryVersion) return;
+          setState(() => _queryError = error);
+        });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,6 +132,10 @@ class InsightsScreen extends StatelessWidget {
                 'Patterns from the time you chose to record.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
+              if (_queryError != null) ...[
+                const SizedBox(height: 12),
+                _InsightsQueryError(onRetry: _refreshQuery),
+              ],
               const SizedBox(height: 22),
               Container(
                 padding: const EdgeInsets.all(20),
@@ -97,7 +163,7 @@ class InsightsScreen extends StatelessWidget {
                                   ?.copyWith(color: AppColors.forest),
                             ),
                             Text(
-                              'of ${weeklyGoalHours}h goal',
+                              'of ${widget.weeklyGoalHours}h goal',
                               style: Theme.of(
                                 context,
                               ).textTheme.bodyMedium?.copyWith(fontSize: 11),
@@ -109,7 +175,7 @@ class InsightsScreen extends StatelessWidget {
                     const SizedBox(height: 20),
                     _WeeklyChart(
                       entries: weekEntries,
-                      weekStartsMonday: weekStartsMonday,
+                      weekStartsMonday: widget.weekStartsMonday,
                     ),
                   ],
                 ),
@@ -389,6 +455,31 @@ class _CategoryRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _InsightsQueryError extends StatelessWidget {
+  const _InsightsQueryError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.yellow.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.storage_outlined, color: AppColors.forest),
+          const SizedBox(width: 10),
+          const Expanded(child: Text('Insights could not refresh.')),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
+      ),
     );
   }
 }

@@ -1,7 +1,15 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val keyProperties = Properties()
+val keyPropertiesFile = rootProject.file("key.properties")
+if (keyPropertiesFile.exists()) {
+    keyPropertiesFile.inputStream().use { keyProperties.load(it) }
 }
 
 android {
@@ -28,7 +36,15 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            if (keyPropertiesFile.exists()) {
+                signingConfigs.create("release") {
+                    keyAlias = keyProperties["keyAlias"] as String?
+                    keyPassword = keyProperties["keyPassword"] as String?
+                    storeFile = (keyProperties["storeFile"] as String?)?.let { file(it) }
+                    storePassword = keyProperties["storePassword"] as String?
+                }
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 }

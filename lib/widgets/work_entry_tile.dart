@@ -123,6 +123,14 @@ class WorkEntryTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
+                if (entry.isDemo)
+                  Text(
+                    'SAMPLE DATA',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: AppColors.mutedInk,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
               ],
             ),
           ),

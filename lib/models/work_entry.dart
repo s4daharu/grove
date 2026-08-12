@@ -20,6 +20,7 @@ class WorkEntry {
     required this.date,
     required this.category,
     this.note = '',
+    this.isDemo = false,
   });
 
   final String id;
@@ -29,6 +30,7 @@ class WorkEntry {
   final DateTime date;
   final String category;
   final String note;
+  final bool isDemo;
 
   int get minutes => duration.inMinutes;
 
@@ -40,6 +42,7 @@ class WorkEntry {
     DateTime? date,
     String? category,
     String? note,
+    bool? isDemo,
   }) {
     return WorkEntry(
       id: id ?? this.id,
@@ -49,6 +52,7 @@ class WorkEntry {
       date: date ?? this.date,
       category: category ?? this.category,
       note: note ?? this.note,
+      isDemo: isDemo ?? this.isDemo,
     );
   }
 
@@ -60,6 +64,8 @@ class WorkEntry {
     final durationMinutes = json['durationMinutes'];
     final dateValue = json['date'];
     final category = json['category'];
+    final noteValue = json['note'];
+    final isDemo = json['isDemo'];
     final date = dateValue is String ? DateTime.tryParse(dateValue) : null;
 
     if (id is! String ||
@@ -71,12 +77,26 @@ class WorkEntry {
         durationSeconds == null && durationMinutes == null ||
         date == null ||
         category is! String ||
-        category.trim().isEmpty) {
+        category.trim().isEmpty ||
+        noteValue != null && noteValue is! String ||
+        isDemo != null && isDemo is! bool) {
       throw const FormatException('Invalid work entry data');
     }
 
-    final seconds = durationSeconds ?? (durationMinutes as num) * 60;
+    final seconds =
+        durationSeconds ??
+        (durationMinutes is num ? durationMinutes * 60 : null);
     if (seconds is! num || seconds <= 0 || seconds != seconds.toInt()) {
+      throw const FormatException('Invalid work entry duration');
+    }
+    if ((durationSeconds != null && durationSeconds is! num) ||
+        (durationMinutes != null && durationMinutes is! num) ||
+        (durationMinutes is num &&
+            (durationMinutes < 0 ||
+                durationMinutes != durationMinutes.toInt())) ||
+        (durationSeconds is num &&
+            durationMinutes is num &&
+            durationMinutes.toInt() != durationSeconds.toInt() ~/ 60)) {
       throw const FormatException('Invalid work entry duration');
     }
 
@@ -87,7 +107,8 @@ class WorkEntry {
       duration: Duration(seconds: seconds.toInt()),
       date: calendarDate(date),
       category: workCategories.contains(category) ? category : 'Other',
-      note: json['note'] is String ? json['note'] as String : '',
+      note: noteValue as String? ?? '',
+      isDemo: isDemo as bool? ?? false,
     );
   }
 
@@ -100,5 +121,6 @@ class WorkEntry {
     'date': date.toIso8601String(),
     'category': category,
     'note': note,
+    'isDemo': isDemo,
   };
 }

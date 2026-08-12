@@ -8,6 +8,7 @@ class TimelineScreen extends StatefulWidget {
   const TimelineScreen({
     required this.entries,
     required this.projects,
+    this.queryEntries,
     required this.onEditEntry,
     required this.onDeleteEntry,
     super.key,
@@ -15,6 +16,15 @@ class TimelineScreen extends StatefulWidget {
 
   final List<WorkEntry> entries;
   final List<String> projects;
+  final Future<List<WorkEntry>> Function({
+    DateTime? from,
+    DateTime? through,
+    String? project,
+    String? category,
+    String? search,
+    bool includeDemo,
+  })?
+  queryEntries;
   final ValueChanged<WorkEntry> onEditEntry;
   final ValueChanged<WorkEntry> onDeleteEntry;
 
@@ -27,11 +37,26 @@ class _TimelineScreenState extends State<TimelineScreen> {
   String _filter = 'All';
   String _searchQuery = '';
   DateTimeRange? _dateRange;
+  List<WorkEntry>? _queriedEntries;
+  Object? _queryError;
+  int _queryVersion = 0;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
+    _refreshQuery();
+  }
+
+  @override
+  void didUpdateWidget(covariant TimelineScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entries != widget.entries ||
+        oldWidget.queryEntries != widget.queryEntries) {
+      _queriedEntries = null;
+      _queryError = null;
+      _refreshQuery();
+    }
   }
 
   @override
@@ -41,6 +66,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
   }
 
   List<WorkEntry> get _filteredEntries {
+    if (_queriedEntries != null) return _queriedEntries!;
     final filtered = widget.entries.where((entry) {
       final matchesCategory = _filter == 'All' || entry.category == _filter;
       final query = _searchQuery.trim().toLowerCase();
@@ -48,6 +74,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
           query.isEmpty ||
           entry.title.toLowerCase().contains(query) ||
           entry.project.toLowerCase().contains(query) ||
+          entry.category.toLowerCase().contains(query) ||
           entry.note.toLowerCase().contains(query);
       final range = _dateRange;
       final day = calendarDate(entry.date);
@@ -82,7 +109,14 @@ class _TimelineScreenState extends State<TimelineScreen> {
               TextField(
                 key: const ValueKey('timeline-search'),
                 controller: _searchController,
-                onChanged: (value) => setState(() => _searchQuery = value),
+                onChanged: (value) {
+                  setState(() {
+                    _searchQuery = value;
+                    _queriedEntries = null;
+                    _queryError = null;
+                  });
+                  _refreshQuery();
+                },
                 decoration: InputDecoration(
                   hintText: 'Search work, projects, or notes',
                   prefixIcon: const Icon(Icons.search_rounded),
@@ -92,7 +126,12 @@ class _TimelineScreenState extends State<TimelineScreen> {
                           tooltip: 'Clear search',
                           onPressed: () {
                             _searchController.clear();
-                            setState(() => _searchQuery = '');
+                            setState(() {
+                              _searchQuery = '';
+                              _queriedEntries = null;
+                              _queryError = null;
+                            });
+                            _refreshQuery();
                           },
                           icon: const Icon(Icons.close_rounded),
                         ),
@@ -109,7 +148,14 @@ class _TimelineScreenState extends State<TimelineScreen> {
                   if (_dateRange != null) ...[
                     const SizedBox(width: 8),
                     TextButton(
-                      onPressed: () => setState(() => _dateRange = null),
+                      onPressed: () {
+                        setState(() {
+                          _dateRange = null;
+                          _queriedEntries = null;
+                          _queryError = null;
+                        });
+                        _refreshQuery();
+                      },
                       child: const Text('Clear'),
                     ),
                   ],
@@ -134,8 +180,14 @@ class _TimelineScreenState extends State<TimelineScreen> {
                               child: ChoiceChip(
                                 label: Text(filter),
                                 selected: _filter == filter,
-                                onSelected: (_) =>
-                                    setState(() => _filter = filter),
+                                onSelected: (_) {
+                                  setState(() {
+                                    _filter = filter;
+                                    _queriedEntries = null;
+                                    _queryError = null;
+                                  });
+                                  _refreshQuery();
+                                },
                                 selectedColor: AppColors.forest,
                                 backgroundColor: AppColors.white,
                                 side: const BorderSide(color: AppColors.line),
@@ -153,7 +205,9 @@ class _TimelineScreenState extends State<TimelineScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              if (entries.isEmpty)
+              if (_queryError != null)
+                _QueryError(onRetry: _refreshQuery)
+              else if (entries.isEmpty)
                 _NoResults(
                   hasSearch: _searchQuery.trim().isNotEmpty,
                   hasDateRange: _dateRange != null,
@@ -191,6 +245,29 @@ class _TimelineScreenState extends State<TimelineScreen> {
     widget.onEditEntry(updated);
   }
 
+  void _refreshQuery() {
+    final queryEntries = widget.queryEntries;
+    if (queryEntries == null) return;
+    final version = ++_queryVersion;
+    queryEntries(
+          from: _dateRange?.start,
+          through: _dateRange?.end,
+          category: _filter == 'All' ? null : _filter,
+          search: _searchQuery,
+        )
+        .then((entries) {
+          if (!mounted || version != _queryVersion) return;
+          setState(() {
+            _queriedEntries = entries;
+            _queryError = null;
+          });
+        })
+        .catchError((error) {
+          if (!mounted || version != _queryVersion) return;
+          setState(() => _queryError = error);
+        });
+  }
+
   Future<void> _selectDateRange() async {
     final selected = await showDateRangePicker(
       context: context,
@@ -207,7 +284,12 @@ class _TimelineScreenState extends State<TimelineScreen> {
       ),
     );
     if (!mounted || selected == null) return;
-    setState(() => _dateRange = selected);
+    setState(() {
+      _dateRange = selected;
+      _queriedEntries = null;
+      _queryError = null;
+    });
+    _refreshQuery();
   }
 
   String get _dateRangeLabel {
@@ -498,5 +580,35 @@ class _NoResults extends StatelessWidget {
       return 'Try another category to see more of your work.';
     }
     return 'Log your first entry to start building a work history.';
+  }
+}
+
+class _QueryError extends StatelessWidget {
+  const _QueryError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.storage_outlined, color: AppColors.forest, size: 32),
+          const SizedBox(height: 10),
+          Text(
+            'Entries could not be loaded',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+        ],
+      ),
+    );
   }
 }

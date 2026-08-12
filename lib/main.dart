@@ -6,7 +6,7 @@ import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(WorkTrackerApp(repository: SharedPreferencesWorkTrackerRepository()));
+  runApp(WorkTrackerApp(repository: DriftWorkTrackerRepository()));
 }
 
 class WorkTrackerApp extends StatelessWidget {

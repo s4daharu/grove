@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../data/work_tracker_repository.dart';
+import '../data/workspace_backup.dart';
 import '../models/active_work_session.dart';
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
@@ -30,13 +32,24 @@ class _AppShellState extends State<AppShell> {
   int _weeklyGoalHours = 40;
   bool _weekStartsMonday = true;
   bool _remindersEnabled = false;
+  bool _includeDemoData = false;
+  bool _needsWorkspaceSetup = false;
+  bool _activeSessionAddedProject = false;
 
   @override
   void initState() {
     super.initState();
     _entries = _seedEntries();
     _projects = _seedProjects();
-    _repository = widget.repository ?? InMemoryWorkTrackerRepository();
+    _repository =
+        widget.repository ??
+        InMemoryWorkTrackerRepository(
+          snapshot: WorkspaceSnapshot(
+            entries: _seedEntries(),
+            projects: _seedProjects(),
+            isInitialized: true,
+          ),
+        );
     _loadWorkspace();
   }
 
@@ -45,18 +58,31 @@ class _AppShellState extends State<AppShell> {
       final snapshot = await _repository.load();
       if (!mounted) return;
 
+      final isUninitialized =
+          snapshot.isInitialized == false ||
+          snapshot.isInitialized == null &&
+              snapshot.entries == null &&
+              snapshot.projects == null;
+      final loadedEntries = isUninitialized
+          ? <WorkEntry>[]
+          : snapshot.entries ?? _entries;
+      final savedProjects = snapshot.projects == null
+          ? <String>[]
+          : _normalizeProjects(snapshot.projects!);
       setState(() {
-        if (snapshot.entries != null) _entries = snapshot.entries!;
-        final savedProjects = snapshot.projects == null
-            ? <String>[]
-            : _normalizeProjects(snapshot.projects!);
-        _projects = savedProjects.isEmpty
+        _entries = loadedEntries;
+        _projects = isUninitialized
+            ? savedProjects
+            : savedProjects.isEmpty
             ? _projectsFromEntries(_entries)
             : savedProjects;
         _weeklyGoalHours = _validWeeklyGoal(snapshot.weeklyGoalHours);
         _weekStartsMonday = snapshot.weekStartsMonday;
         _remindersEnabled = snapshot.remindersEnabled;
+        _includeDemoData = snapshot.includeDemoData;
         _activeSession = snapshot.activeSession;
+        _activeSessionAddedProject = false;
+        _needsWorkspaceSetup = isUninitialized;
         _loadError = null;
       });
     } catch (error) {
@@ -70,37 +96,42 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _restoreSampleWorkspace() async {
+    await _replaceWorkspace(_sampleWorkspace());
+  }
+
+  Future<void> _startEmptyWorkspace() async {
+    await _replaceWorkspace(_emptyWorkspace());
+  }
+
+  Future<bool> _replaceWorkspace(WorkspaceSnapshot snapshot) async {
+    final completeSnapshot = snapshot.withCompleteProjectReferences();
     setState(() {
       _isLoading = true;
       _loadError = null;
     });
 
-    final snapshot = WorkspaceSnapshot(
-      entries: _seedEntries(),
-      projects: _seedProjects(),
-      activeSession: null,
-      weeklyGoalHours: 40,
-      weekStartsMonday: true,
-      remindersEnabled: false,
-    );
-
     try {
-      await _repository.clear();
-      await _repository.saveWorkspace(snapshot);
-      if (!mounted) return;
+      await _persistenceQueue;
+      await _repository.saveWorkspace(completeSnapshot);
+      if (!mounted) return true;
       setState(() {
-        _entries = snapshot.entries!;
-        _projects = snapshot.projects!;
-        _weeklyGoalHours = snapshot.weeklyGoalHours;
-        _weekStartsMonday = snapshot.weekStartsMonday;
-        _remindersEnabled = snapshot.remindersEnabled;
-        _activeSession = snapshot.activeSession;
+        _entries = completeSnapshot.entries ?? const [];
+        _projects = completeSnapshot.projects ?? const [];
+        _weeklyGoalHours = completeSnapshot.weeklyGoalHours;
+        _weekStartsMonday = completeSnapshot.weekStartsMonday;
+        _remindersEnabled = completeSnapshot.remindersEnabled;
+        _includeDemoData = completeSnapshot.includeDemoData;
+        _activeSession = completeSnapshot.activeSession;
+        _activeSessionAddedProject = false;
+        _needsWorkspaceSetup = false;
       });
+      return true;
     } catch (error) {
       debugPrint('Unable to restore sample workspace: $error');
       if (mounted) {
         setState(() => _loadError = 'Local data could not be reset.');
       }
+      return false;
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -181,13 +212,22 @@ class _AppShellState extends State<AppShell> {
     _saveWorkspace();
   }
 
+  void _changeIncludeDemoData(bool enabled) {
+    setState(() => _includeDemoData = enabled);
+    _saveWorkspace();
+  }
+
   void _startTimer(TimerStartRequest request) {
     if (_activeSession != null) return;
 
     final project = _canonicalProject(request.project);
+    final hadProject = _projects.any(
+      (existing) => existing.toLowerCase() == project.toLowerCase(),
+    );
     final projects = _withProject(_projects, project);
     setState(() {
       _projects = projects;
+      _activeSessionAddedProject = !hadProject;
       _activeSession = ActiveWorkSession(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         title: request.title.trim(),
@@ -216,8 +256,18 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _discardTimer() {
-    if (_activeSession == null) return;
-    setState(() => _activeSession = null);
+    final session = _activeSession;
+    if (session == null) return;
+    setState(() {
+      _activeSession = null;
+      if (_activeSessionAddedProject &&
+          !_entries.any((entry) => entry.project == session.project)) {
+        _projects = _projects
+            .where((project) => project != session.project)
+            .toList(growable: false);
+      }
+      _activeSessionAddedProject = false;
+    });
     _saveWorkspace();
   }
 
@@ -251,7 +301,9 @@ class _AppShellState extends State<AppShell> {
     );
     setState(() {
       _entries = [entry, ..._entries];
+      _projects = _withProject(_projects, session.project);
       _activeSession = null;
+      _activeSessionAddedProject = false;
       _selectedIndex = 0;
     });
     _saveWorkspace();
@@ -263,6 +315,237 @@ class _AppShellState extends State<AppShell> {
       _loadError = null;
     });
     _loadWorkspace();
+  }
+
+  Future<void> _backupWorkspace({required bool share}) async {
+    try {
+      await _persistenceQueue;
+      if (!mounted) return;
+      final snapshot = _workspaceSnapshot();
+      final activeSession = snapshot.activeSession;
+      final exportTime = DateTime.now();
+      final backupSnapshot = activeSession == null || !activeSession.isRunning
+          ? snapshot
+          : snapshot.copyWith(
+              activeSession: activeSession.copyWith(
+                elapsed: activeSession.elapsedAt(exportTime),
+                resumedAt: exportTime,
+              ),
+            );
+      if (share) {
+        await SharePlus.instance.share(
+          ShareParams(
+            title: 'Work Tracker backup',
+            files: [
+              XFile.fromData(
+                WorkspaceBackup.bytes(backupSnapshot),
+                name: 'work_tracker_backup.json',
+                mimeType: 'application/json',
+              ),
+            ],
+            fileNameOverrides: const ['work_tracker_backup.json'],
+          ),
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Workspace backup ready to share')),
+          );
+        }
+      } else {
+        final saved = await WorkspaceBackup.saveToDevice(backupSnapshot);
+        if (!mounted || !saved) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Workspace backup saved')));
+      }
+    } catch (error) {
+      debugPrint('Unable to create workspace backup: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Workspace backup could not be created.'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _restoreBackup() async {
+    try {
+      final imported = await WorkspaceBackup.pickFromDevice();
+      if (!mounted || imported == null) return;
+      final action = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Restore workspace backup?'),
+          content: Text(
+            'The backup contains ${imported.entries?.length ?? 0} entries and ${imported.projects?.length ?? 0} projects. Replace the current workspace or merge entries into it. Merge keeps current preferences and the current active timer.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(context, 'merge'),
+              child: const Text('Merge entries'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'replace'),
+              child: const Text('Replace'),
+            ),
+          ],
+        ),
+      );
+      if (action != null && mounted) {
+        final restored = action == 'merge'
+            ? _mergeWorkspace(imported)
+            : imported.copyWith(isInitialized: true);
+        final restoredSuccessfully = await _replaceWorkspace(restored);
+        if (restoredSuccessfully && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                action == 'merge'
+                    ? 'Workspace backup merged'
+                    : 'Workspace backup restored',
+              ),
+            ),
+          );
+        }
+      }
+    } on FormatException catch (error) {
+      debugPrint('Invalid workspace backup: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('That backup file is invalid.')),
+        );
+      }
+    } catch (error) {
+      debugPrint('Unable to restore workspace backup: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Workspace backup could not be restored.'),
+          ),
+        );
+      }
+    }
+  }
+
+  WorkspaceSnapshot _mergeWorkspace(WorkspaceSnapshot imported) {
+    final entriesById = <String, WorkEntry>{
+      for (final entry in _entries) entry.id: entry,
+    };
+    for (final entry in imported.entries ?? const <WorkEntry>[]) {
+      final existing = entriesById[entry.id];
+      if (existing == null || _entriesMatch(existing, entry)) {
+        entriesById[entry.id] = entry;
+        continue;
+      }
+
+      var importedId = '${entry.id}-imported';
+      var suffix = 2;
+      while (entriesById.containsKey(importedId)) {
+        importedId = '${entry.id}-imported-$suffix';
+        suffix++;
+      }
+      entriesById[importedId] = entry.copyWith(id: importedId);
+    }
+
+    final projects = _normalizeProjects([
+      ..._projects,
+      ...?imported.projects,
+      ...entriesById.values.map((entry) => entry.project),
+    ]);
+    final normalizedEntries = entriesById.values
+        .map(
+          (entry) => entry.copyWith(
+            project: projects.firstWhere(
+              (project) => project.toLowerCase() == entry.project.toLowerCase(),
+              orElse: () => entry.project.trim(),
+            ),
+          ),
+        )
+        .toList(growable: false);
+
+    return WorkspaceSnapshot(
+      entries: normalizedEntries,
+      projects: projects,
+      activeSession: _activeSession,
+      weeklyGoalHours: _weeklyGoalHours,
+      weekStartsMonday: _weekStartsMonday,
+      remindersEnabled: _remindersEnabled,
+      includeDemoData: _includeDemoData,
+      isInitialized: true,
+    );
+  }
+
+  bool _entriesMatch(WorkEntry first, WorkEntry second) {
+    return first.title == second.title &&
+        first.project == second.project &&
+        first.duration == second.duration &&
+        calendarDate(first.date) == calendarDate(second.date) &&
+        first.category == second.category &&
+        first.note == second.note &&
+        first.isDemo == second.isDemo;
+  }
+
+  Future<void> _clearWorkspace() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear workspace?'),
+        content: const Text(
+          'This permanently removes all entries, projects, and the active timer from this device.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear all data'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      setState(() {
+        _isLoading = true;
+        _loadError = null;
+      });
+      try {
+        await _persistenceQueue;
+        await _repository.clear();
+        await _repository.saveWorkspace(_emptyWorkspace());
+        if (!mounted) return;
+        setState(() {
+          _entries = const [];
+          _projects = const [];
+          _weeklyGoalHours = 40;
+          _weekStartsMonday = true;
+          _remindersEnabled = false;
+          _includeDemoData = false;
+          _activeSession = null;
+          _activeSessionAddedProject = false;
+          _needsWorkspaceSetup = false;
+        });
+      } catch (error) {
+        debugPrint('Unable to clear workspace: $error');
+        if (mounted) {
+          setState(() => _loadError = 'Local data could not be cleared.');
+        }
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
+      }
+      if (_loadError == null && mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Workspace cleared')));
+      }
+    }
   }
 
   void _addProject(String project) {
@@ -302,6 +585,9 @@ class _AppShellState extends State<AppShell> {
                 : entry,
           )
           .toList(growable: false);
+      if (_activeSession?.project == oldName) {
+        _activeSession = _activeSession!.copyWith(project: trimmedName);
+      }
     });
     _saveWorkspace();
   }
@@ -309,7 +595,7 @@ class _AppShellState extends State<AppShell> {
   void _deleteProject(String project) {
     if (_projects.length <= 1) return;
     final hasEntries = _entries.any((entry) => entry.project == project);
-    if (hasEntries) {
+    if (hasEntries || _activeSession?.project == project) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -328,14 +614,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _saveWorkspace() {
-    final snapshot = WorkspaceSnapshot(
-      entries: List<WorkEntry>.unmodifiable(_entries),
-      projects: List<String>.unmodifiable(_projects),
-      activeSession: _activeSession,
-      weeklyGoalHours: _weeklyGoalHours,
-      weekStartsMonday: _weekStartsMonday,
-      remindersEnabled: _remindersEnabled,
-    );
+    final snapshot = _workspaceSnapshot();
     _queuePersistence(() => _repository.saveWorkspace(snapshot));
   }
 
@@ -372,6 +651,7 @@ class _AppShellState extends State<AppShell> {
         date: at(0, 10, 30),
         category: 'Build',
         note: 'Simplified the first-run experience and tightened the copy.',
+        isDemo: true,
       ),
       WorkEntry(
         id: 'seed-2',
@@ -380,6 +660,7 @@ class _AppShellState extends State<AppShell> {
         duration: const Duration(hours: 1),
         date: at(0, 9, 0),
         category: 'Planning',
+        isDemo: true,
       ),
       WorkEntry(
         id: 'seed-3',
@@ -389,6 +670,7 @@ class _AppShellState extends State<AppShell> {
         date: at(1, 14, 0),
         category: 'Build',
         note: 'Outlined entries, projects, and weekly summaries.',
+        isDemo: true,
       ),
       WorkEntry(
         id: 'seed-4',
@@ -397,6 +679,7 @@ class _AppShellState extends State<AppShell> {
         duration: const Duration(minutes: 45),
         date: at(2, 11, 15),
         category: 'Meetings',
+        isDemo: true,
       ),
       WorkEntry(
         id: 'seed-5',
@@ -405,6 +688,7 @@ class _AppShellState extends State<AppShell> {
         duration: const Duration(hours: 1, minutes: 20),
         date: at(3, 16, 30),
         category: 'Learning',
+        isDemo: true,
       ),
       WorkEntry(
         id: 'seed-6',
@@ -413,6 +697,7 @@ class _AppShellState extends State<AppShell> {
         duration: const Duration(hours: 2, minutes: 40),
         date: at(5, 13, 0),
         category: 'Build',
+        isDemo: true,
       ),
     ];
   }
@@ -452,6 +737,94 @@ class _AppShellState extends State<AppShell> {
   }
 
   int _validWeeklyGoal(int value) => value > 0 ? value : 40;
+
+  WorkspaceSnapshot _workspaceSnapshot() {
+    return WorkspaceSnapshot(
+      entries: List<WorkEntry>.unmodifiable(_entries),
+      projects: List<String>.unmodifiable(_projects),
+      activeSession: _activeSession,
+      weeklyGoalHours: _weeklyGoalHours,
+      weekStartsMonday: _weekStartsMonday,
+      remindersEnabled: _remindersEnabled,
+      includeDemoData: _includeDemoData,
+      isInitialized: true,
+    );
+  }
+
+  WorkspaceSnapshot _emptyWorkspace() {
+    return const WorkspaceSnapshot(
+      entries: [],
+      projects: [],
+      weeklyGoalHours: 40,
+      weekStartsMonday: true,
+      remindersEnabled: false,
+      includeDemoData: false,
+      isInitialized: true,
+    );
+  }
+
+  WorkspaceSnapshot _sampleWorkspace() {
+    return WorkspaceSnapshot(
+      entries: _seedEntries(),
+      projects: _seedProjects(),
+      weeklyGoalHours: 40,
+      weekStartsMonday: true,
+      remindersEnabled: false,
+      includeDemoData: false,
+      isInitialized: true,
+    );
+  }
+
+  Future<List<WorkEntry>> _queryEntries({
+    DateTime? from,
+    DateTime? through,
+    String? project,
+    String? category,
+    String? search,
+    bool includeDemo = true,
+  }) async {
+    await _persistenceQueue;
+    final repository = _repository;
+    if (repository case final WorkTrackerQueryRepository queryRepository) {
+      return queryRepository.queryEntries(
+        from: from,
+        through: through,
+        project: project,
+        category: category,
+        search: search,
+        includeDemo: includeDemo,
+      );
+    }
+
+    final normalizedSearch = search?.trim().toLowerCase() ?? '';
+    final start = from == null ? null : calendarDate(from);
+    final end = through == null ? null : calendarDate(through);
+    final filtered = _entries
+        .where((entry) {
+          final day = calendarDate(entry.date);
+          final matchesDate =
+              (start == null || !day.isBefore(start)) &&
+              (end == null || !day.isAfter(end));
+          final matchesProject = project == null || entry.project == project;
+          final matchesCategory =
+              category == null || entry.category == category;
+          final matchesDemo = includeDemo || !entry.isDemo;
+          final matchesSearch =
+              normalizedSearch.isEmpty ||
+              entry.title.toLowerCase().contains(normalizedSearch) ||
+              entry.project.toLowerCase().contains(normalizedSearch) ||
+              entry.category.toLowerCase().contains(normalizedSearch) ||
+              entry.note.toLowerCase().contains(normalizedSearch);
+          return matchesDate &&
+              matchesProject &&
+              matchesCategory &&
+              matchesDemo &&
+              matchesSearch;
+        })
+        .toList(growable: false);
+    filtered.sort((a, b) => b.date.compareTo(a.date));
+    return filtered;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -499,6 +872,13 @@ class _AppShellState extends State<AppShell> {
       );
     }
 
+    if (_needsWorkspaceSetup) {
+      return _WorkspaceSetup(
+        onChooseSample: _restoreSampleWorkspace,
+        onChooseEmpty: _startEmptyWorkspace,
+      );
+    }
+
     final useRail = MediaQuery.sizeOf(context).width >= 600;
 
     return Scaffold(
@@ -535,13 +915,18 @@ class _AppShellState extends State<AppShell> {
                 TimelineScreen(
                   entries: _entries,
                   projects: _projects,
+                  queryEntries: _queryEntries,
                   onEditEntry: _updateEntry,
                   onDeleteEntry: _removeEntry,
                 ),
                 InsightsScreen(
-                  entries: _entries,
+                  entries: _includeDemoData
+                      ? _entries
+                      : _entries.where((entry) => !entry.isDemo).toList(),
                   weeklyGoalHours: _weeklyGoalHours,
                   weekStartsMonday: _weekStartsMonday,
+                  includeDemoData: _includeDemoData,
+                  queryEntries: _queryEntries,
                 ),
                 SettingsScreen(
                   entries: _entries,
@@ -549,9 +934,17 @@ class _AppShellState extends State<AppShell> {
                   weeklyGoalHours: _weeklyGoalHours,
                   weekStartsMonday: _weekStartsMonday,
                   remindersEnabled: _remindersEnabled,
+                  includeDemoData: _includeDemoData,
                   onWeeklyGoalChanged: _changeWeeklyGoal,
                   onWeekStartChanged: _changeWeekStart,
                   onRemindersChanged: _changeReminders,
+                  onIncludeDemoDataChanged: _changeIncludeDemoData,
+                  onBackupWorkspace: () => _backupWorkspace(share: false),
+                  onShareBackup: () => _backupWorkspace(share: true),
+                  onRestoreBackup: _restoreBackup,
+                  onClearWorkspace: _clearWorkspace,
+                  onRestoreSampleWorkspace: () =>
+                      _confirmRestoreSampleWorkspace(context),
                   onAddProject: _addProject,
                   onRenameProject: _renameProject,
                   onDeleteProject: _deleteProject,
@@ -595,6 +988,88 @@ class _AppShellState extends State<AppShell> {
     if (confirmed == true && mounted) {
       await _restoreSampleWorkspace();
     }
+  }
+}
+
+class _WorkspaceSetup extends StatelessWidget {
+  const _WorkspaceSetup({
+    required this.onChooseSample,
+    required this.onChooseEmpty,
+  });
+
+  final Future<void> Function() onChooseSample;
+  final Future<void> Function() onChooseEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(28),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      color: AppColors.forest,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: const Icon(
+                      Icons.timer_outlined,
+                      color: AppColors.coral,
+                      size: 30,
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  Text(
+                    'Set up your workspace.',
+                    style: Theme.of(context).textTheme.displaySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Choose how you want to begin. You can restore sample data or import a backup later from Settings.',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  const SizedBox(height: 28),
+                  FilledButton.icon(
+                    onPressed: onChooseSample,
+                    icon: const Icon(Icons.auto_awesome_outlined),
+                    label: const Text('Explore sample data'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(56),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Includes example entries marked as sample data.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 20),
+                  OutlinedButton.icon(
+                    onPressed: onChooseEmpty,
+                    icon: const Icon(Icons.edit_note_outlined),
+                    label: const Text('Start with an empty workspace'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(56),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Begin with no entries or projects and add only your own work.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

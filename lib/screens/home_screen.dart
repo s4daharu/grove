@@ -505,7 +505,9 @@ class _TimerCardState extends State<_TimerCard> {
   void didUpdateWidget(covariant _TimerCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.session?.id != widget.session?.id ||
-        oldWidget.session?.isRunning != widget.session?.isRunning) {
+        oldWidget.session?.isRunning != widget.session?.isRunning ||
+        oldWidget.session?.elapsed != widget.session?.elapsed ||
+        oldWidget.session?.resumedAt != widget.session?.resumedAt) {
       _syncTimer();
     }
   }
@@ -752,6 +754,14 @@ class _TimerStartCardState extends State<_TimerStartCard> {
     super.initState();
     _titleController = TextEditingController();
     _project = _availableProjects.first;
+  }
+
+  @override
+  void didUpdateWidget(covariant _TimerStartCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_availableProjects.contains(_project)) {
+      _project = _availableProjects.first;
+    }
   }
 
   @override
