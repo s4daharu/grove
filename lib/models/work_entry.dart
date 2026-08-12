@@ -26,6 +26,44 @@ int activeDaysIn(List<WorkEntry> entries) {
   return days.length;
 }
 
+const _monthNames = <String>[
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String shortMonth(int month) => _monthNames[month - 1];
+
+String shortDayLabel(DateTime value, {DateTime? now}) {
+  final today = calendarDate(now ?? DateTime.now());
+  final day = calendarDate(value);
+  final difference = today.difference(day).inDays;
+  if (difference == 0) return 'Today';
+  if (difference == 1) return 'Yesterday';
+  return '${shortMonth(day.month)} ${day.day}';
+}
+
+const _weekdayNames = <String>[
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+];
+
+String shortWeekday(int weekday) => _weekdayNames[weekday - 1];
+
 class WorkEntry {
   const WorkEntry({
     required this.id,

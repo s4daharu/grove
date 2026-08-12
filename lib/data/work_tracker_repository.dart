@@ -11,6 +11,9 @@ class WorkspaceSnapshot {
     this.projects,
     this.weekStartsMonday = true,
     this.remindersEnabled = false,
+    this.reminderHour = 18,
+    this.reminderMinute = 30,
+    this.themeMode = 'system',
     this.isInitialized = true,
   });
 
@@ -18,6 +21,9 @@ class WorkspaceSnapshot {
   final List<String>? projects;
   final bool weekStartsMonday;
   final bool remindersEnabled;
+  final int reminderHour;
+  final int reminderMinute;
+  final String themeMode;
   final bool? isInitialized;
 
   bool get workspaceInitialized =>
@@ -102,6 +108,9 @@ class WorkspaceSnapshot {
     List<String>? projects,
     bool? weekStartsMonday,
     bool? remindersEnabled,
+    int? reminderHour,
+    int? reminderMinute,
+    String? themeMode,
     bool? isInitialized,
   }) {
     return WorkspaceSnapshot(
@@ -109,6 +118,9 @@ class WorkspaceSnapshot {
       projects: projects ?? this.projects,
       weekStartsMonday: weekStartsMonday ?? this.weekStartsMonday,
       remindersEnabled: remindersEnabled ?? this.remindersEnabled,
+      reminderHour: reminderHour ?? this.reminderHour,
+      reminderMinute: reminderMinute ?? this.reminderMinute,
+      themeMode: themeMode ?? this.themeMode,
       isInitialized: isInitialized ?? this.isInitialized,
     );
   }
@@ -117,7 +129,7 @@ class WorkspaceSnapshot {
     final completeSnapshot = withCompleteProjectReferences();
     completeSnapshot.validate();
     return {
-      'version': 6,
+      'version': 7,
       'initialized': completeSnapshot.workspaceInitialized,
       'entries':
           completeSnapshot.entries?.map((entry) => entry.toJson()).toList() ??
@@ -125,23 +137,41 @@ class WorkspaceSnapshot {
       'projects': completeSnapshot.projects ?? [],
       'weekStartsMonday': completeSnapshot.weekStartsMonday,
       'remindersEnabled': completeSnapshot.remindersEnabled,
+      'reminderHour': completeSnapshot.reminderHour,
+      'reminderMinute': completeSnapshot.reminderMinute,
+      'themeMode': completeSnapshot.themeMode,
     };
   }
 
   factory WorkspaceSnapshot.fromJson(Map<String, dynamic> json) {
     final version = json['version'];
     final initializedValue = json['initialized'];
+    final reminderHour = json['reminderHour'];
+    final reminderMinute = json['reminderMinute'];
+    final themeModeValue = json['themeMode'];
     if ((version != 2 &&
             version != 3 &&
             version != 4 &&
             version != 5 &&
-            version != 6) ||
+            version != 6 &&
+            version != 7) ||
         json['entries'] is! List ||
         json['projects'] is! List ||
         json['weekStartsMonday'] is! bool ||
         json['remindersEnabled'] is! bool ||
         version >= 4 && initializedValue is! bool ||
-        initializedValue != null && initializedValue is! bool) {
+        initializedValue != null && initializedValue is! bool ||
+        reminderHour != null &&
+            (reminderHour is! num ||
+                reminderHour != reminderHour.toInt() ||
+                reminderHour < 0 ||
+                reminderHour > 23) ||
+        reminderMinute != null &&
+            (reminderMinute is! num ||
+                reminderMinute != reminderMinute.toInt() ||
+                reminderMinute < 0 ||
+                reminderMinute > 59) ||
+        themeModeValue != null && themeModeValue is! String) {
       throw const FormatException('Invalid workspace snapshot');
     }
 
@@ -169,6 +199,9 @@ class WorkspaceSnapshot {
       projects: projects,
       weekStartsMonday: json['weekStartsMonday'] as bool,
       remindersEnabled: json['remindersEnabled'] as bool,
+      reminderHour: (reminderHour as num?)?.toInt() ?? 18,
+      reminderMinute: (reminderMinute as num?)?.toInt() ?? 30,
+      themeMode: themeModeValue as String? ?? 'system',
       isInitialized: initializedValue as bool? ?? true,
     );
     final completeSnapshot = snapshot.withCompleteProjectReferences();
@@ -308,6 +341,9 @@ class DriftWorkTrackerRepository
       projects: workspace.projects,
       weekStartsMonday: workspace.weekStartsMonday,
       remindersEnabled: workspace.remindersEnabled,
+      reminderHour: workspace.reminderHour,
+      reminderMinute: workspace.reminderMinute,
+      themeMode: workspace.themeMode,
       isInitialized: workspace.initialized,
     );
   }
@@ -555,6 +591,9 @@ class DriftWorkTrackerRepository
       projects: completeSnapshot.projects ?? [],
       weekStartsMonday: completeSnapshot.weekStartsMonday,
       remindersEnabled: completeSnapshot.remindersEnabled,
+      reminderHour: completeSnapshot.reminderHour,
+      reminderMinute: completeSnapshot.reminderMinute,
+      themeMode: completeSnapshot.themeMode,
       initialized: completeSnapshot.workspaceInitialized,
     );
   }

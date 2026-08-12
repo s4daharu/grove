@@ -11,6 +11,7 @@ class InsightsScreen extends StatefulWidget {
     required this.entries,
     required this.weekStartsMonday,
     this.queryEntries,
+    this.onOpenTimelineFiltered,
     super.key,
   });
 
@@ -24,6 +25,8 @@ class InsightsScreen extends StatefulWidget {
     String? search,
   })?
   queryEntries;
+  final void Function({String? category, DateTime? from, DateTime? through})?
+  onOpenTimelineFiltered;
 
   @override
   State<InsightsScreen> createState() => _InsightsScreenState();
@@ -190,6 +193,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       entries: weekEntries,
                       weekStartsMonday: widget.weekStartsMonday,
                       weekStart: _weekStart,
+                      onTapDay: (day) => widget.onOpenTimelineFiltered?.call(
+                        from: day,
+                        through: day,
+                      ),
                     ),
                   ],
                 ),
@@ -264,6 +271,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
                                   category: item.key,
                                   minutes: item.value,
                                   totalMinutes: totalMinutes,
+                                  onTap: () => widget
+                                      .onOpenTimelineFiltered
+                                      ?.call(category: item.key),
                                 ),
                               ),
                             )
@@ -378,11 +388,13 @@ class _WeeklyChart extends StatelessWidget {
     required this.entries,
     required this.weekStartsMonday,
     required this.weekStart,
+    this.onTapDay,
   });
 
   final List<WorkEntry> entries;
   final bool weekStartsMonday;
   final DateTime weekStart;
+  final ValueChanged<DateTime>? onTapDay;
 
   @override
   Widget build(BuildContext context) {
@@ -421,39 +433,49 @@ class _WeeklyChart extends StatelessWidget {
               ? 8.0
               : (18.0 + (96 * minutes / maxMinutes)).toDouble();
           return Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (minutes > 0)
-                  Text(
-                    formatDuration(Duration(minutes: minutes)),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontSize: 11,
-                      color: AppColors.forest,
-                      fontWeight: FontWeight.w700,
+            child: InkWell(
+              onTap: minutes > 0 && onTapDay != null
+                  ? () => onTapDay!(start.add(Duration(days: index)))
+                  : null,
+              borderRadius: BorderRadius.circular(8),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (minutes > 0)
+                    Text(
+                      formatDuration(Duration(minutes: minutes)),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 15),
+                  const SizedBox(height: 7),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 350),
+                    width: 24,
+                    height: height,
+                    decoration: BoxDecoration(
+                      color: isToday
+                          ? AppColors.coral
+                          : AppColors.forestLight,
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                  )
-                else
-                  const SizedBox(height: 15),
-                const SizedBox(height: 7),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 350),
-                  width: 24,
-                  height: height,
-                  decoration: BoxDecoration(
-                    color: isToday ? AppColors.coral : AppColors.forestLight,
-                    borderRadius: BorderRadius.circular(8),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  labels[index],
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: isToday ? AppColors.forest : AppColors.mutedInk,
-                    fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                  const SizedBox(height: 8),
+                  Text(
+                    labels[index],
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: isToday
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         }),
@@ -598,47 +620,61 @@ class _CategoryRow extends StatelessWidget {
     required this.category,
     required this.minutes,
     required this.totalMinutes,
+    this.onTap,
   });
 
   final String category;
   final int minutes;
   final int totalMinutes;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final percentage = totalMinutes == 0 ? 0.0 : minutes / totalMinutes;
-    return Column(
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                color: categoryColor(category),
-                shape: BoxShape.circle,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: categoryColor(category),
+                  shape: BoxShape.circle,
+                ),
               ),
-            ),
-            const SizedBox(width: 9),
-            Text(category, style: Theme.of(context).textTheme.titleMedium),
-            const Spacer(),
-            Text(
-              '${(percentage * 100).round()}%  ·  ${formatDuration(Duration(minutes: minutes))}',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(5),
-          child: LinearProgressIndicator(
-            value: percentage,
-            minHeight: 7,
-            backgroundColor: AppColors.paper,
-            valueColor: AlwaysStoppedAnimation(categoryColor(category)),
+              const SizedBox(width: 9),
+              Text(category, style: Theme.of(context).textTheme.titleMedium),
+              const Spacer(),
+              Text(
+                '${(percentage * 100).round()}%  ·  ${formatDuration(Duration(minutes: minutes))}',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              if (onTap != null) ...[
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ],
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(5),
+            child: LinearProgressIndicator(
+              value: percentage,
+              minHeight: 7,
+              backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+              valueColor: AlwaysStoppedAnimation(categoryColor(category)),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

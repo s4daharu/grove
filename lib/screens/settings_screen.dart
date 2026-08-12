@@ -11,8 +11,13 @@ class SettingsScreen extends StatelessWidget {
     required this.projects,
     required this.weekStartsMonday,
     required this.remindersEnabled,
+    required this.reminderHour,
+    required this.reminderMinute,
+    required this.themeMode,
     required this.onWeekStartChanged,
     required this.onRemindersChanged,
+    required this.onReminderTimeChanged,
+    required this.onThemeModeChanged,
     required this.onBackupWorkspace,
     required this.onShareBackup,
     required this.onRestoreBackup,
@@ -27,8 +32,13 @@ class SettingsScreen extends StatelessWidget {
   final List<String> projects;
   final bool weekStartsMonday;
   final bool remindersEnabled;
+  final int reminderHour;
+  final int reminderMinute;
+  final String themeMode;
   final ValueChanged<bool> onWeekStartChanged;
   final ValueChanged<bool> onRemindersChanged;
+  final void Function(int hour, int minute) onReminderTimeChanged;
+  final ValueChanged<String> onThemeModeChanged;
   final VoidCallback onBackupWorkspace;
   final VoidCallback onShareBackup;
   final VoidCallback onRestoreBackup;
@@ -100,6 +110,16 @@ class SettingsScreen extends StatelessWidget {
                 title: 'Preferences',
                 children: [
                   _SettingsTile(
+                    icon: Icons.brightness_6_outlined,
+                    title: 'Theme',
+                    subtitle: switch (themeMode) {
+                      'light' => 'Light',
+                      'dark' => 'Dark',
+                      _ => 'Follow system',
+                    },
+                    onTap: () => _showThemeModePicker(context),
+                  ),
+                  _SettingsTile(
                     icon: Icons.calendar_month_outlined,
                     title: 'Week starts on',
                     subtitle: weekStartsMonday ? 'Monday' : 'Sunday',
@@ -109,13 +129,19 @@ class SettingsScreen extends StatelessWidget {
                     icon: Icons.notifications_none_rounded,
                     title: 'Reminders',
                     subtitle: remindersEnabled
-                        ? 'Daily at 6:30 PM'
+                        ? 'Daily at ${_formatReminderTime()}'
                         : 'Off',
                     trailing: Switch.adaptive(
                       value: remindersEnabled,
                       onChanged: onRemindersChanged,
                     ),
                     onTap: () => onRemindersChanged(!remindersEnabled),
+                  ),
+                  _SettingsTile(
+                    icon: Icons.schedule_rounded,
+                    title: 'Reminder time',
+                    subtitle: _formatReminderTime(),
+                    onTap: () => _showReminderTimePicker(context),
                     isLast: true,
                   ),
                 ],
@@ -277,6 +303,48 @@ class SettingsScreen extends StatelessWidget {
     );
     if (!context.mounted || renamed == null || renamed.isEmpty) return;
     onRenameProject(project, renamed);
+  }
+
+  Future<void> _showThemeModePicker(BuildContext context) async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => _OptionSheet<String>(
+        title: 'Theme',
+        options: const [
+          _SheetOption(value: 'system', label: 'Follow system'),
+          _SheetOption(value: 'light', label: 'Light'),
+          _SheetOption(value: 'dark', label: 'Dark'),
+        ],
+        selectedValue: themeMode,
+      ),
+    );
+    if (!context.mounted || selected == null) return;
+    onThemeModeChanged(selected);
+  }
+
+  Future<void> _showReminderTimePicker(BuildContext context) async {
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: reminderHour, minute: reminderMinute),
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: Theme.of(
+            context,
+          ).colorScheme.copyWith(primary: AppColors.forest),
+        ),
+        child: child!,
+      ),
+    );
+    if (!context.mounted || time == null) return;
+    onReminderTimeChanged(time.hour, time.minute);
+  }
+
+  String _formatReminderTime() {
+    final hour12 = reminderHour % 12 == 0 ? 12 : reminderHour % 12;
+    final period = reminderHour < 12 ? 'AM' : 'PM';
+    final minute = reminderMinute.toString().padLeft(2, '0');
+    return '$hour12:$minute $period';
   }
 
   Future<void> _showWeekStartPicker(BuildContext context) async {

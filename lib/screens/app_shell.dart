@@ -12,31 +12,30 @@ import 'timeline_screen.dart';
 import 'workspace_controller.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({this.repository, super.key});
+  const AppShell({required this.workspace, super.key});
 
-  final WorkTrackerRepository? repository;
+  final WorkspaceController workspace;
 
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
 class _AppShellState extends State<AppShell> {
-  late final WorkspaceController _workspace;
+  WorkspaceController get _workspace => widget.workspace;
   int _selectedIndex = 0;
+  final GlobalKey<TimelineScreenState> _timelineKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
-    final repository =
-        widget.repository ?? InMemoryWorkTrackerRepository();
-    _workspace = WorkspaceController(repository: repository)
-      ..onSaveError = _showSaveError
-      ..load();
+    _workspace.onSaveError = _showSaveError;
   }
 
   @override
   void dispose() {
-    _workspace.dispose();
+    if (_workspace.onSaveError == _showSaveError) {
+      _workspace.onSaveError = null;
+    }
     super.dispose();
   }
 
@@ -51,6 +50,19 @@ class _AppShellState extends State<AppShell> {
 
   void _openTimeline() {
     setState(() => _selectedIndex = 1);
+  }
+
+  void _openTimelineFiltered({
+    String? category,
+    DateTime? from,
+    DateTime? through,
+  }) {
+    setState(() => _selectedIndex = 1);
+    _timelineKey.currentState?.applyFilter(
+      category: category,
+      from: from,
+      through: through,
+    );
   }
 
   Future<void> _backupWorkspace({required bool share}) async {
@@ -382,6 +394,7 @@ class _AppShellState extends State<AppShell> {
                       onDeleteEntry: _removeEntry,
                     ),
                     TimelineScreen(
+                      key: _timelineKey,
                       entries: _workspace.entries,
                       projects: _workspace.projects,
                       queryEntries: _workspace.queryEntries,
@@ -392,14 +405,20 @@ class _AppShellState extends State<AppShell> {
                       entries: _workspace.entries,
                       weekStartsMonday: _workspace.weekStartsMonday,
                       queryEntries: _workspace.queryEntries,
+                      onOpenTimelineFiltered: _openTimelineFiltered,
                     ),
                     SettingsScreen(
                       entries: _workspace.entries,
                       projects: _workspace.projects,
                       weekStartsMonday: _workspace.weekStartsMonday,
                       remindersEnabled: _workspace.remindersEnabled,
+                      reminderHour: _workspace.reminderHour,
+                      reminderMinute: _workspace.reminderMinute,
+                      themeMode: _workspace.themeMode,
                       onWeekStartChanged: _workspace.changeWeekStart,
                       onRemindersChanged: _workspace.changeReminders,
+                      onReminderTimeChanged: _workspace.changeReminderTime,
+                      onThemeModeChanged: _workspace.changeThemeMode,
                       onBackupWorkspace: () => _backupWorkspace(share: false),
                       onShareBackup: () => _backupWorkspace(share: true),
                       onRestoreBackup: _restoreBackup,

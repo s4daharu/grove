@@ -59,6 +59,9 @@ void main() {
       projects: ['Real project'],
       weekStartsMonday: false,
       remindersEnabled: true,
+      reminderHour: 7,
+      reminderMinute: 15,
+      themeMode: 'dark',
       isInitialized: true,
     );
 
@@ -68,6 +71,9 @@ void main() {
     expect(restored.projects, ['Real project']);
     expect(restored.weekStartsMonday, isFalse);
     expect(restored.remindersEnabled, isTrue);
+    expect(restored.reminderHour, 7);
+    expect(restored.reminderMinute, 15);
+    expect(restored.themeMode, 'dark');
   });
 
   test('rejects invalid and duplicate-project backups', () {

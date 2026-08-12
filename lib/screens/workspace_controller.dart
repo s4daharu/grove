@@ -21,6 +21,9 @@ class WorkspaceController extends ChangeNotifier {
   bool _needsWorkspaceSetup = false;
   bool _weekStartsMonday = true;
   bool _remindersEnabled = false;
+  int _reminderHour = 18;
+  int _reminderMinute = 30;
+  String _themeMode = 'system';
 
   /// Invoked when a background save fails so the shell can surface a snackbar.
   void Function()? onSaveError;
@@ -32,6 +35,9 @@ class WorkspaceController extends ChangeNotifier {
   bool get needsWorkspaceSetup => _needsWorkspaceSetup;
   bool get weekStartsMonday => _weekStartsMonday;
   bool get remindersEnabled => _remindersEnabled;
+  int get reminderHour => _reminderHour;
+  int get reminderMinute => _reminderMinute;
+  String get themeMode => _themeMode;
 
   Future<void> load() async {
     try {
@@ -55,6 +61,9 @@ class WorkspaceController extends ChangeNotifier {
           : savedProjects;
       _weekStartsMonday = snapshot.weekStartsMonday;
       _remindersEnabled = snapshot.remindersEnabled;
+      _reminderHour = snapshot.reminderHour;
+      _reminderMinute = snapshot.reminderMinute;
+      _themeMode = snapshot.themeMode;
       _needsWorkspaceSetup = isUninitialized;
       _loadError = null;
     } catch (error) {
@@ -79,8 +88,15 @@ class WorkspaceController extends ChangeNotifier {
       _projects = completeSnapshot.projects ?? [];
       _weekStartsMonday = completeSnapshot.weekStartsMonday;
       _remindersEnabled = completeSnapshot.remindersEnabled;
+      _reminderHour = completeSnapshot.reminderHour;
+      _reminderMinute = completeSnapshot.reminderMinute;
+      _themeMode = completeSnapshot.themeMode;
       _needsWorkspaceSetup = false;
-      await ReminderScheduler.setEnabled(_remindersEnabled);
+      await ReminderScheduler.schedule(
+        enabled: _remindersEnabled,
+        hour: _reminderHour,
+        minute: _reminderMinute,
+      );
       return true;
     } catch (error) {
       debugPrint('Unable to replace workspace: $error');
@@ -148,7 +164,31 @@ class WorkspaceController extends ChangeNotifier {
     _remindersEnabled = enabled;
     notifyListeners();
     _saveWorkspace();
-    ReminderScheduler.setEnabled(enabled);
+    ReminderScheduler.schedule(
+      enabled: enabled,
+      hour: _reminderHour,
+      minute: _reminderMinute,
+    );
+  }
+
+  void changeReminderTime(int hour, int minute) {
+    _reminderHour = hour;
+    _reminderMinute = minute;
+    notifyListeners();
+    _saveWorkspace();
+    if (_remindersEnabled) {
+      ReminderScheduler.schedule(
+        enabled: true,
+        hour: hour,
+        minute: minute,
+      );
+    }
+  }
+
+  void changeThemeMode(String mode) {
+    _themeMode = mode;
+    notifyListeners();
+    _saveWorkspace();
   }
 
   Future<void> clearWorkspace() async {
@@ -164,6 +204,9 @@ class WorkspaceController extends ChangeNotifier {
           projects: [],
           weekStartsMonday: true,
           remindersEnabled: false,
+          reminderHour: 18,
+          reminderMinute: 30,
+          themeMode: 'system',
           isInitialized: true,
         ),
       );
@@ -171,8 +214,11 @@ class WorkspaceController extends ChangeNotifier {
       _projects = const [];
       _weekStartsMonday = true;
       _remindersEnabled = false;
+      _reminderHour = 18;
+      _reminderMinute = 30;
+      _themeMode = 'system';
       _needsWorkspaceSetup = false;
-      await ReminderScheduler.setEnabled(false);
+      await ReminderScheduler.schedule(enabled: false, hour: 18, minute: 30);
     } catch (error) {
       debugPrint('Unable to clear workspace: $error');
       _loadError = 'Local data could not be cleared.';
@@ -236,6 +282,9 @@ class WorkspaceController extends ChangeNotifier {
       projects: List<String>.unmodifiable(_projects),
       weekStartsMonday: _weekStartsMonday,
       remindersEnabled: _remindersEnabled,
+      reminderHour: _reminderHour,
+      reminderMinute: _reminderMinute,
+      themeMode: _themeMode,
       isInitialized: true,
     );
   }

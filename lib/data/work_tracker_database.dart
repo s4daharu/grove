@@ -35,6 +35,9 @@ class WorkspaceSettings extends Table {
   IntColumn get key => integer().withDefault(const Constant(1))();
   BoolColumn get weekStartsMonday => boolean()();
   BoolColumn get remindersEnabled => boolean()();
+  IntColumn get reminderHour => integer().withDefault(const Constant(18))();
+  IntColumn get reminderMinute => integer().withDefault(const Constant(30))();
+  TextColumn get themeMode => text().withDefault(const Constant('system'))();
   BoolColumn get initialized => boolean()();
 
   @override
@@ -47,6 +50,9 @@ class DatabaseWorkspace {
     required this.projects,
     required this.weekStartsMonday,
     required this.remindersEnabled,
+    required this.reminderHour,
+    required this.reminderMinute,
+    required this.themeMode,
     required this.initialized,
   });
 
@@ -54,6 +60,9 @@ class DatabaseWorkspace {
   final List<String> projects;
   final bool weekStartsMonday;
   final bool remindersEnabled;
+  final int reminderHour;
+  final int reminderMinute;
+  final String themeMode;
   final bool initialized;
 }
 
@@ -66,7 +75,7 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
   WorkTrackerDatabase.defaults() : super(driftDatabase(name: 'work_tracker'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -89,6 +98,17 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
         );
         await customStatement(
           'ALTER TABLE workspace_settings DROP COLUMN include_demo_data',
+        );
+      }
+      if (from < 4) {
+        await customStatement(
+          'ALTER TABLE workspace_settings ADD COLUMN reminder_hour INTEGER NOT NULL DEFAULT 18',
+        );
+        await customStatement(
+          'ALTER TABLE workspace_settings ADD COLUMN reminder_minute INTEGER NOT NULL DEFAULT 30',
+        );
+        await customStatement(
+          "ALTER TABLE workspace_settings ADD COLUMN theme_mode TEXT NOT NULL DEFAULT 'system'",
         );
       }
     },
@@ -121,6 +141,9 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
           .toList(growable: false),
       weekStartsMonday: settings?.weekStartsMonday ?? true,
       remindersEnabled: settings?.remindersEnabled ?? false,
+      reminderHour: settings?.reminderHour ?? 18,
+      reminderMinute: settings?.reminderMinute ?? 30,
+      themeMode: settings?.themeMode ?? 'system',
       initialized: settings?.initialized ?? false,
     );
   }
@@ -240,6 +263,9 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
           key: const Value(1),
           weekStartsMonday: workspace.weekStartsMonday,
           remindersEnabled: workspace.remindersEnabled,
+          reminderHour: Value(workspace.reminderHour),
+          reminderMinute: Value(workspace.reminderMinute),
+          themeMode: Value(workspace.themeMode),
           initialized: workspace.initialized,
         ),
       );
@@ -260,6 +286,9 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
         key: const Value(1),
         weekStartsMonday: workspace.weekStartsMonday,
         remindersEnabled: workspace.remindersEnabled,
+        reminderHour: Value(workspace.reminderHour),
+        reminderMinute: Value(workspace.reminderMinute),
+        themeMode: Value(workspace.themeMode),
         initialized: true,
       ),
     );

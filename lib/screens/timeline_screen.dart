@@ -16,7 +16,6 @@ class TimelineScreen extends StatefulWidget {
     required this.onDeleteEntry,
     super.key,
   });
-
   final List<WorkEntry> entries;
   final List<String> projects;
   final Future<List<WorkEntry>> Function({
@@ -31,10 +30,10 @@ class TimelineScreen extends StatefulWidget {
   final ValueChanged<WorkEntry> onDeleteEntry;
 
   @override
-  State<TimelineScreen> createState() => _TimelineScreenState();
+  State<TimelineScreen> createState() => TimelineScreenState();
 }
 
-class _TimelineScreenState extends State<TimelineScreen> {
+class TimelineScreenState extends State<TimelineScreen> {
   late final TextEditingController _searchController;
   Timer? _searchDebounce;
   String _filter = 'All';
@@ -69,6 +68,22 @@ class _TimelineScreenState extends State<TimelineScreen> {
     _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void applyFilter({String? category, DateTime? from, DateTime? through}) {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _filter = category ?? 'All';
+      _projectFilter = null;
+      _dateRange = from == null || through == null
+          ? null
+          : DateTimeRange(start: from, end: through);
+      _queriedEntries = null;
+      _queryError = null;
+    });
+    _refreshQuery();
   }
 
   List<WorkEntry> get _filteredEntries {
@@ -268,22 +283,62 @@ class _TimelineScreenState extends State<TimelineScreen> {
                   hasCategoryFilter: _filter != 'All',
                 )
               else
-                ...entries.map(
-                  (entry) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: WorkEntryTile(
-                      key: ValueKey('timeline-entry-${entry.id}'),
-                      entry: entry,
-                      onEdit: () => _editEntry(context, entry),
-                      onDelete: () => _deleteEntry(entry),
-                    ),
-                  ),
-                ),
+                ..._buildGroupedEntries(context, entries),
             ],
           ),
         ),
       ),
     );
+  }
+
+  List<Widget> _buildGroupedEntries(
+    BuildContext context,
+    List<WorkEntry> entries,
+  ) {
+    final widgets = <Widget>[];
+    final groups = <DateTime, List<WorkEntry>>{};
+    for (final entry in entries) {
+      final day = calendarDate(entry.date);
+      groups.putIfAbsent(day, () => []).add(entry);
+    }
+    final days = groups.keys.toList()..sort((a, b) => b.compareTo(a));
+    for (final day in days) {
+      final dayEntries = groups[day]!;
+      final totalMinutes = dayEntries.fold(
+        0,
+        (sum, entry) => sum + entry.minutes,
+      );
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 8),
+          child: _DayHeader(
+            day: day,
+            totalMinutes: totalMinutes,
+            showTotal: true,
+          ),
+        ),
+      );
+      for (final entry in dayEntries) {
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: WorkEntryTile(
+              key: ValueKey('timeline-entry-${entry.id}'),
+              entry: entry,
+              onTap: () => showEntryDetailSheet(
+                context,
+                entry: entry,
+                onEdit: () => _editEntry(context, entry),
+                onDelete: () => _deleteEntry(entry),
+              ),
+              onEdit: () => _editEntry(context, entry),
+              onDelete: () => _deleteEntry(entry),
+            ),
+          ),
+        );
+      }
+    }
+    return widgets;
   }
 
   Future<void> _editEntry(BuildContext context, WorkEntry entry) async {
@@ -406,6 +461,39 @@ class _TimelineScreenState extends State<TimelineScreen> {
 
   String _shortDate(DateTime value) =>
       '${value.month}/${value.day}/${value.year}';
+}
+
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({
+    required this.day,
+    required this.totalMinutes,
+    required this.showTotal,
+  });
+
+  final DateTime day;
+  final int? totalMinutes;
+  final bool showTotal;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = totalMinutes ?? 0;
+    return Row(
+      children: [
+        Text(
+          shortDayLabel(day),
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+        const Spacer(),
+        if (showTotal && total > 0)
+          Text(
+            formatDuration(Duration(minutes: total)),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _NoResults extends StatelessWidget {

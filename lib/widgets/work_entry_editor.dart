@@ -1,13 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
 
 class WorkEntryEditor extends StatefulWidget {
-  const WorkEntryEditor({required this.projects, this.entry, super.key});
+  const WorkEntryEditor({
+    required this.projects,
+    this.entry,
+    this.suggestedProject,
+    this.suggestedCategory,
+    super.key,
+  });
 
   final List<String> projects;
   final WorkEntry? entry;
+  final String? suggestedProject;
+  final String? suggestedCategory;
 
   @override
   State<WorkEntryEditor> createState() => _WorkEntryEditorState();
@@ -33,6 +42,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     _projectController = TextEditingController(
       text:
           entry?.project ??
+          widget.suggestedProject ??
           (widget.projects.isEmpty ? 'Work Tracker' : widget.projects.first),
     );
     _hoursController = TextEditingController(
@@ -44,6 +54,9 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     _noteController = TextEditingController(text: entry?.note ?? '');
     _category = workCategories.contains(entry?.category)
         ? entry!.category
+        : widget.suggestedCategory != null &&
+              workCategories.contains(widget.suggestedCategory)
+        ? widget.suggestedCategory!
         : workCategories.first;
     _date = calendarDate(entry?.date ?? DateTime.now());
   }
@@ -80,6 +93,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
+    HapticFeedback.selectionClick();
     final hours = int.parse(_hoursController.text);
     final minutes = int.parse(_minutesController.text);
     Navigator.of(context).pop(
@@ -207,6 +221,18 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
                   ),
                 ],
               ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _DurationChip(label: '15m', onTap: () => _setDuration(0, 15)),
+                  _DurationChip(label: '30m', onTap: () => _setDuration(0, 30)),
+                  _DurationChip(label: '1h', onTap: () => _setDuration(1, 0)),
+                  _DurationChip(label: '2h', onTap: () => _setDuration(2, 0)),
+                  _DurationChip(label: '4h', onTap: () => _setDuration(4, 0)),
+                ],
+              ),
               const SizedBox(height: 14),
               Text('Date', style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: 7),
@@ -267,6 +293,13 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
       return 'Add some time';
     }
     return null;
+  }
+
+  void _setDuration(int hours, int minutes) {
+    setState(() {
+      _hoursController.text = '$hours';
+      _minutesController.text = '$minutes'.padLeft(2, '0');
+    });
   }
 
   Widget _projectField() {
@@ -342,6 +375,23 @@ class _FieldLabel extends StatelessWidget {
         const SizedBox(height: 7),
         child,
       ],
+    );
+  }
+}
+
+class _DurationChip extends StatelessWidget {
+  const _DurationChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ActionChip(
+      label: Text(label),
+      onPressed: onTap,
+      side: BorderSide(color: Theme.of(context).colorScheme.outline),
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
     );
   }
 }

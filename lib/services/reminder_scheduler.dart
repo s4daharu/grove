@@ -11,7 +11,11 @@ class ReminderScheduler {
   static const _notificationId = 1001;
   static bool _initialized = false;
 
-  static Future<void> setEnabled(bool enabled) async {
+  static Future<void> schedule({
+    required bool enabled,
+    required int hour,
+    required int minute,
+  }) async {
     try {
       final plugin = FlutterLocalNotificationsPlugin();
       await plugin.cancel(id: _notificationId);
@@ -32,7 +36,7 @@ class ReminderScheduler {
         id: _notificationId,
         title: 'What did you work on today?',
         body: 'Take a minute to log the work you moved forward.',
-        scheduledDate: _nextOccurrence(),
+        scheduledDate: _nextOccurrence(hour, minute),
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             'work_tracker.reminders',
@@ -50,16 +54,9 @@ class ReminderScheduler {
     }
   }
 
-  static tz.TZDateTime _nextOccurrence() {
+  static tz.TZDateTime _nextOccurrence(int hour, int minute) {
     final now = tz.TZDateTime.now(tz.local);
-    var scheduled = tz.TZDateTime(
-      tz.local,
-      now.year,
-      now.month,
-      now.day,
-      18,
-      30,
-    );
+    var scheduled = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
     if (!scheduled.isAfter(now)) {
       scheduled = scheduled.add(const Duration(days: 1));
     }
