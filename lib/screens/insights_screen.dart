@@ -365,7 +365,9 @@ class _WeekNavigator extends StatelessWidget {
         IconButton(
           onPressed: onNext,
           tooltip: 'Next week',
-          icon: const Icon(Icons.chevron_right_rounded),
+          icon: isCurrentWeek
+              ? const Icon(Icons.chevron_right_rounded, color: AppColors.line)
+              : const Icon(Icons.chevron_right_rounded),
         ),
       ],
     );

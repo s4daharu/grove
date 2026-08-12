@@ -16,6 +16,9 @@ class ReminderScheduler {
       final plugin = FlutterLocalNotificationsPlugin();
       await plugin.cancel(id: _notificationId);
       if (!enabled) return;
+      final android = plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await android?.requestNotificationsPermission();
       if (!_initialized) {
         tzdata.initializeTimeZones();
         await plugin.initialize(
