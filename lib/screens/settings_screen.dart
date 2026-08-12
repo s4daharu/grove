@@ -131,17 +131,32 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     onTap: () => onRemindersChanged(!remindersEnabled),
                   ),
+                  _SettingsTile(
+                    icon: Icons.science_outlined,
+                    title: 'Include sample data',
+                    subtitle: includeDemoData
+                        ? 'Included in insights and CSV exports'
+                        : 'Hidden from insights and CSV exports',
+                    trailing: Switch.adaptive(
+                      value: includeDemoData,
+                      onChanged: onIncludeDemoDataChanged,
+                    ),
+                    onTap: () => onIncludeDemoDataChanged(!includeDemoData),
+                    isLast: true,
+                  ),
                 ],
               ),
               const SizedBox(height: 16),
               _SettingsGroup(
                 title: 'Projects',
                 children: [
+                  if (projects.isEmpty) const _SettingsEmptyRow(),
                   _SettingsTile(
                     icon: Icons.add_business_outlined,
                     title: 'Add project',
                     subtitle: 'Create a project for new work',
                     onTap: () => _showAddProject(context),
+                    isLast: projects.isEmpty,
                   ),
                   ...projects.asMap().entries.map(
                     (item) => _SettingsTile(
@@ -193,19 +208,15 @@ class SettingsScreen extends StatelessWidget {
                     title: 'Clear all workspace data',
                     subtitle: 'Remove entries, projects, and active timer',
                     onTap: onClearWorkspace,
+                    accentColor: AppColors.danger,
+                    isLast: true,
                   ),
-                  _SettingsTile(
-                    icon: Icons.science_outlined,
-                    title: 'Include sample data',
-                    subtitle: includeDemoData
-                        ? 'Included in insights and CSV exports'
-                        : 'Hidden from insights and CSV exports',
-                    trailing: Switch.adaptive(
-                      value: includeDemoData,
-                      onChanged: onIncludeDemoDataChanged,
-                    ),
-                    onTap: () => onIncludeDemoDataChanged(!includeDemoData),
-                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _SettingsGroup(
+                title: 'About',
+                children: [
                   _SettingsTile(
                     icon: Icons.info_outline_rounded,
                     title: 'About Work Tracker',
@@ -516,6 +527,7 @@ class _SettingsTile extends StatelessWidget {
     required this.onTap,
     this.trailing,
     this.isLast = false,
+    this.accentColor,
   });
 
   final IconData icon;
@@ -524,6 +536,7 @@ class _SettingsTile extends StatelessWidget {
   final VoidCallback onTap;
   final Widget? trailing;
   final bool isLast;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -531,8 +544,13 @@ class _SettingsTile extends StatelessWidget {
       children: [
         ListTile(
           onTap: onTap,
-          leading: Icon(icon, color: AppColors.forest),
-          title: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          leading: Icon(icon, color: accentColor ?? AppColors.forest),
+          title: Text(
+            title,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(color: accentColor),
+          ),
           subtitle: Text(subtitle),
           trailing:
               trailing ??
@@ -547,6 +565,29 @@ class _SettingsTile extends StatelessWidget {
         ),
         if (!isLast) const Divider(height: 1, indent: 68, endIndent: 16),
       ],
+    );
+  }
+}
+
+class _SettingsEmptyRow extends StatelessWidget {
+  const _SettingsEmptyRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Row(
+        children: [
+          const Icon(Icons.folder_open_outlined, color: AppColors.mutedInk),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'No projects yet. Add one to organize future entries.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

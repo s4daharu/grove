@@ -87,6 +87,7 @@ class HomeScreen extends StatelessWidget {
     final targetMinutes = weeklyGoalHours * 60;
     final progress = math.min(weekMinutes / targetMinutes, 1.0).toDouble();
     final remaining = math.max(targetMinutes - weekMinutes, 0).toInt();
+    final compact = MediaQuery.sizeOf(context).width < 390;
 
     return SafeArea(
       child: Center(
@@ -96,17 +97,34 @@ class HomeScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
             children: [
               _Header(date: DateTime.now()),
-              const SizedBox(height: 26),
-              Text(
-                'Good morning',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Make your work visible.',
-                style: Theme.of(context).textTheme.displaySmall,
-              ),
               const SizedBox(height: 22),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _greeting,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Make your work visible.',
+                          style: Theme.of(context).textTheme.displaySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  _QuickLogButton(
+                    compact: compact,
+                    onPressed: () => _showEntrySheet(context),
+                  ),
+                ],
+              ),
+              SizedBox(height: compact ? 18 : 22),
               _WeeklyPulseCard(
                 loggedMinutes: weekMinutes,
                 remainingMinutes: remaining,
@@ -126,6 +144,7 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: _MetricCard(
@@ -178,17 +197,12 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 8),
-              FilledButton.icon(
+              OutlinedButton.icon(
                 onPressed: () => _showEntrySheet(context),
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Log work'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.forest,
-                  foregroundColor: AppColors.white,
-                  minimumSize: const Size.fromHeight(54),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                label: const Text('Log another entry'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
                 ),
               ),
             ],
@@ -217,6 +231,13 @@ class HomeScreen extends StatelessWidget {
     return count;
   }
 
+  String get _greeting {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   Future<void> _showEntrySheet(
     BuildContext context, {
     WorkEntry? initialEntry,
@@ -225,7 +246,6 @@ class HomeScreen extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.white,
       builder: (_) => _AddWorkSheet(projects: projects, entry: initialEntry),
     );
     if (!context.mounted || result == null) return;
@@ -320,6 +340,42 @@ class _Header extends StatelessWidget {
       'December',
     ];
     return '${weekdays[value.weekday - 1]}, ${months[value.month - 1]} ${value.day}';
+  }
+}
+
+class _QuickLogButton extends StatelessWidget {
+  const _QuickLogButton({required this.onPressed, this.compact = false});
+
+  final VoidCallback onPressed;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    if (compact) {
+      return IconButton(
+        onPressed: onPressed,
+        tooltip: 'Log work',
+        icon: const Icon(Icons.add_rounded),
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.forest,
+          foregroundColor: AppColors.white,
+          minimumSize: const Size(46, 46),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      );
+    }
+
+    return FilledButton.icon(
+      onPressed: onPressed,
+      icon: const Icon(Icons.add_rounded, size: 19),
+      label: const Text('Log work'),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+      ),
+    );
   }
 }
 
@@ -604,7 +660,7 @@ class _TimerCardState extends State<_TimerCard> {
               PopupMenuButton<String>(
                 tooltip: 'Timer actions',
                 onSelected: (value) {
-                  if (value == 'discard') widget.onDiscard();
+                  if (value == 'discard') _confirmDiscard();
                   if (value == 'adjust') _showAdjustDuration(context);
                 },
                 itemBuilder: (context) => const [
@@ -638,6 +694,30 @@ class _TimerCardState extends State<_TimerCard> {
         });
       });
     }
+  }
+
+  Future<void> _confirmDiscard() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard this timer?'),
+        content: const Text(
+          'The current session will be removed. You can undo this immediately after discarding.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep timer'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && confirmed == true) widget.onDiscard();
   }
 
   Future<void> _showAdjustDuration(BuildContext context) async {
@@ -1048,6 +1128,7 @@ class _AddWorkSheetState extends State<_AddWorkSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 500;
     return Padding(
       padding: EdgeInsets.only(
         left: 20,
@@ -1103,77 +1184,28 @@ class _AddWorkSheetState extends State<_AddWorkSheet> {
                     : null,
               ),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _FieldLabel(
-                      label: 'Project',
-                      child: TextFormField(
-                        controller: _projectController,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: InputDecoration(
-                          hintText: 'Project name',
-                          suffixIcon: widget.projects.isEmpty
-                              ? null
-                              : PopupMenuButton<String>(
-                                  icon: const Icon(Icons.expand_more_rounded),
-                                  tooltip: 'Choose project',
-                                  onSelected: (project) =>
-                                      _projectController.text = project,
-                                  itemBuilder: (context) => widget.projects
-                                      .map(
-                                        (project) => PopupMenuItem<String>(
-                                          value: project,
-                                          child: Text(project),
-                                        ),
-                                      )
-                                      .toList(),
-                                ),
-                        ),
-                        validator: (value) =>
-                            value == null || value.trim().isEmpty
-                            ? 'Required'
-                            : null,
+              if (narrow) ...[
+                _FieldLabel(label: 'Project', child: _projectField()),
+                const SizedBox(height: 14),
+                _FieldLabel(label: 'Category', child: _categoryField()),
+              ] else
+                Row(
+                  children: [
+                    Expanded(
+                      child: _FieldLabel(
+                        label: 'Project',
+                        child: _projectField(),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _FieldLabel(
-                      label: 'Category',
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _category,
-                        decoration: const InputDecoration(),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'Build',
-                            child: Text('Build'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Meetings',
-                            child: Text('Meetings'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Planning',
-                            child: Text('Planning'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Learning',
-                            child: Text('Learning'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Other',
-                            child: Text('Other'),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) setState(() => _category = value);
-                        },
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _FieldLabel(
+                        label: 'Category',
+                        child: _categoryField(),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               const SizedBox(height: 14),
               Text('Time spent', style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: 7),
@@ -1258,6 +1290,50 @@ class _AddWorkSheetState extends State<_AddWorkSheet> {
       return 'Add some time';
     }
     return null;
+  }
+
+  Widget _projectField() {
+    return TextFormField(
+      controller: _projectController,
+      textCapitalization: TextCapitalization.words,
+      decoration: InputDecoration(
+        hintText: 'Project name',
+        suffixIcon: widget.projects.isEmpty
+            ? null
+            : PopupMenuButton<String>(
+                icon: const Icon(Icons.expand_more_rounded),
+                tooltip: 'Choose project',
+                onSelected: (project) => _projectController.text = project,
+                itemBuilder: (context) => widget.projects
+                    .map(
+                      (project) => PopupMenuItem<String>(
+                        value: project,
+                        child: Text(project),
+                      ),
+                    )
+                    .toList(),
+              ),
+      ),
+      validator: (value) =>
+          value == null || value.trim().isEmpty ? 'Required' : null,
+    );
+  }
+
+  Widget _categoryField() {
+    return DropdownButtonFormField<String>(
+      initialValue: _category,
+      decoration: const InputDecoration(),
+      items: const [
+        DropdownMenuItem(value: 'Build', child: Text('Build')),
+        DropdownMenuItem(value: 'Meetings', child: Text('Meetings')),
+        DropdownMenuItem(value: 'Planning', child: Text('Planning')),
+        DropdownMenuItem(value: 'Learning', child: Text('Learning')),
+        DropdownMenuItem(value: 'Other', child: Text('Other')),
+      ],
+      onChanged: (value) {
+        if (value != null) setState(() => _category = value);
+      },
+    );
   }
 
   String? _minutesValidator(String? value) {

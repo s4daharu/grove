@@ -107,7 +107,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
       0,
       (sum, entry) => sum + entry.minutes,
     );
-    final average = weekEntries.isEmpty ? 0 : totalMinutes ~/ 5;
+    final average = weekEntries.isEmpty
+        ? 0
+        : totalMinutes ~/ math.max(_activeDays(weekEntries), 1);
     final categoryTotals = <String, int>{};
     for (final entry in weekEntries) {
       categoryTotals.update(
@@ -131,6 +133,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
               Text(
                 'Patterns from the time you chose to record.',
                 style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              _InsightsSummary(
+                totalMinutes: totalMinutes,
+                entryCount: weekEntries.length,
+                activeDays: _activeDays(weekEntries),
               ),
               if (_queryError != null) ...[
                 const SizedBox(height: 12),
@@ -478,6 +486,46 @@ class _InsightsQueryError extends StatelessWidget {
           const SizedBox(width: 10),
           const Expanded(child: Text('Insights could not refresh.')),
           TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
+      ),
+    );
+  }
+}
+
+class _InsightsSummary extends StatelessWidget {
+  const _InsightsSummary({
+    required this.totalMinutes,
+    required this.entryCount,
+    required this.activeDays,
+  });
+
+  final int totalMinutes;
+  final int entryCount;
+  final int activeDays;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      decoration: BoxDecoration(
+        color: AppColors.forestLight,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.insights_outlined, color: AppColors.forest),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              entryCount == 0
+                  ? 'Your week is ready for its first entry.'
+                  : '$activeDays active ${activeDays == 1 ? 'day' : 'days'}  ·  ${formatDuration(Duration(minutes: totalMinutes))} logged',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.forest,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
         ],
       ),
     );

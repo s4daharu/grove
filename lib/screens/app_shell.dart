@@ -258,9 +258,10 @@ class _AppShellState extends State<AppShell> {
   void _discardTimer() {
     final session = _activeSession;
     if (session == null) return;
+    final projectWasAdded = _activeSessionAddedProject;
     setState(() {
       _activeSession = null;
-      if (_activeSessionAddedProject &&
+      if (projectWasAdded &&
           !_entries.any((entry) => entry.project == session.project)) {
         _projects = _projects
             .where((project) => project != session.project)
@@ -269,6 +270,25 @@ class _AppShellState extends State<AppShell> {
       _activeSessionAddedProject = false;
     });
     _saveWorkspace();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Timer discarded'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () {
+              if (!mounted || _activeSession != null) return;
+              setState(() {
+                _projects = _withProject(_projects, session.project);
+                _activeSession = session;
+                _activeSessionAddedProject = projectWasAdded;
+              });
+              _saveWorkspace();
+            },
+          ),
+        ),
+      );
   }
 
   void _adjustTimer(Duration duration) {

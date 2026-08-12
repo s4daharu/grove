@@ -178,6 +178,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Discard timer'));
     await tester.pumpAndSettle();
+    expect(find.text('Discard this timer?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+    await tester.pumpAndSettle();
     expect(find.text('Track a session'), findsOneWidget);
   });
 
@@ -313,13 +316,26 @@ void main() {
   });
 
   testWidgets('can add a project from settings', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
     final repository = _FakeWorkTrackerRepository();
     await tester.pumpWidget(WorkTrackerApp(repository: repository));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.tune_outlined));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add project'));
+    final addProjectTile = find.ancestor(
+      of: find.text('Add project'),
+      matching: find.byType(ListTile),
+    );
+    await tester.scrollUntilVisible(
+      addProjectTile,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(addProjectTile);
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'Client work');

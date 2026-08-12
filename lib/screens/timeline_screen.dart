@@ -91,6 +91,10 @@ class _TimelineScreenState extends State<TimelineScreen> {
   @override
   Widget build(BuildContext context) {
     final entries = _filteredEntries;
+    final activeFilterCount =
+        (_filter == 'All' ? 0 : 1) +
+        (_dateRange == null ? 0 : 1) +
+        (_searchQuery.trim().isEmpty ? 0 : 1);
 
     return SafeArea(
       child: Center(
@@ -118,7 +122,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
                   _refreshQuery();
                 },
                 decoration: InputDecoration(
-                  hintText: 'Search work, projects, or notes',
+                  hintText: 'Search entries',
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _searchQuery.isEmpty
                       ? null
@@ -138,7 +142,9 @@ class _TimelineScreenState extends State<TimelineScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   OutlinedButton.icon(
                     onPressed: _selectDateRange,
@@ -146,7 +152,6 @@ class _TimelineScreenState extends State<TimelineScreen> {
                     label: Text(_dateRangeLabel),
                   ),
                   if (_dateRange != null) ...[
-                    const SizedBox(width: 8),
                     TextButton(
                       onPressed: () {
                         setState(() {
@@ -159,9 +164,15 @@ class _TimelineScreenState extends State<TimelineScreen> {
                       child: const Text('Clear'),
                     ),
                   ],
+                  if (activeFilterCount > 0)
+                    TextButton.icon(
+                      onPressed: _clearFilters,
+                      icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                      label: Text('Clear filters ($activeFilterCount)'),
+                    ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -205,6 +216,27 @@ class _TimelineScreenState extends State<TimelineScreen> {
                 ),
               ),
               const SizedBox(height: 20),
+              Row(
+                children: [
+                  Text(
+                    entries.isEmpty
+                        ? 'No entries'
+                        : '${entries.length} entries',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelLarge?.copyWith(color: AppColors.mutedInk),
+                  ),
+                  const Spacer(),
+                  if (_queryError == null && activeFilterCount > 0)
+                    Text(
+                      'Filtered view',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelSmall?.copyWith(color: AppColors.forest),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
               if (_queryError != null)
                 _QueryError(onRetry: _refreshQuery)
               else if (entries.isEmpty)
@@ -266,6 +298,18 @@ class _TimelineScreenState extends State<TimelineScreen> {
           if (!mounted || version != _queryVersion) return;
           setState(() => _queryError = error);
         });
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _filter = 'All';
+      _dateRange = null;
+      _queriedEntries = null;
+      _queryError = null;
+    });
+    _refreshQuery();
   }
 
   Future<void> _selectDateRange() async {
