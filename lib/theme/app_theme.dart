@@ -33,7 +33,7 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
         brightness: brightness,
       ).copyWith(
         primary: dark ? AppColors.darkForest : AppColors.forest,
-        onPrimary: dark ? AppColors.darkInk : AppColors.white,
+        onPrimary: dark ? AppColors.darkPaper : AppColors.white,
         secondary: dark ? AppColors.darkCoral : AppColors.coral,
         onSecondary: dark ? AppColors.darkPaper : AppColors.ink,
         surface: dark ? AppColors.darkSurface : AppColors.white,

@@ -213,7 +213,10 @@ class HomeScreen extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Delete'),
           ),
         ],
@@ -413,7 +416,13 @@ class _MetricCard extends StatelessWidget {
                 width: 30,
                 height: 30,
                 decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                child: Icon(icon, size: 17, color: theme.appInk),
+                child: Icon(
+                  icon,
+                  size: 17,
+                  color: theme.brightness == Brightness.dark
+                      ? AppColors.darkPaper
+                      : AppColors.ink,
+                ),
               ),
               const SizedBox(height: 12),
               Text(value, style: Theme.of(context).textTheme.titleLarge),
