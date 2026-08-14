@@ -50,6 +50,7 @@ class WorkEntryTile extends StatelessWidget {
     this.onTap,
     this.onEdit,
     this.onDelete,
+    this.onDuplicate,
     super.key,
   });
 
@@ -58,6 +59,7 @@ class WorkEntryTile extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final VoidCallback? onDuplicate;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +70,7 @@ class WorkEntryTile extends StatelessWidget {
     final surface = Theme.of(context).colorScheme.surface;
     final borderColor = Theme.of(context).colorScheme.outline;
 
-    return Material(
+    final tileContent = Material(
       color: surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
@@ -136,7 +138,7 @@ class WorkEntryTile extends StatelessWidget {
                     formatDuration(entry.duration),
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
-                  if (onEdit != null || onDelete != null)
+                  if (onEdit != null || onDelete != null || onDuplicate != null)
                     PopupMenuButton<String>(
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(
@@ -147,6 +149,7 @@ class WorkEntryTile extends StatelessWidget {
                       tooltip: 'Entry actions',
                       onSelected: (value) {
                         if (value == 'edit') onEdit?.call();
+                        if (value == 'duplicate') onDuplicate?.call();
                         if (value == 'delete') onDelete?.call();
                       },
                       itemBuilder: (context) => [
@@ -158,6 +161,17 @@ class WorkEntryTile extends StatelessWidget {
                                 Icon(Icons.edit_outlined),
                                 SizedBox(width: 12),
                                 Text('Edit entry'),
+                              ],
+                            ),
+                          ),
+                        if (onDuplicate != null)
+                          const PopupMenuItem(
+                            value: 'duplicate',
+                            child: Row(
+                              children: [
+                                Icon(Icons.copy_rounded),
+                                SizedBox(width: 12),
+                                Text('Log again today'),
                               ],
                             ),
                           ),
@@ -181,6 +195,48 @@ class WorkEntryTile extends StatelessWidget {
         ),
       ),
     );
+
+    if (onEdit == null && onDelete == null) {
+      return tileContent;
+    }
+
+    return Dismissible(
+      key: ValueKey('swipe-entry-${entry.id}'),
+      background: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        alignment: Alignment.centerLeft,
+        decoration: BoxDecoration(
+          color: Theme.of(context).appForestLight,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Icon(
+          Icons.edit_outlined,
+          color: Theme.of(context).appForest,
+        ),
+      ),
+      secondaryBackground: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        alignment: Alignment.centerRight,
+        decoration: BoxDecoration(
+          color: AppColors.danger.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: const Icon(
+          Icons.delete_outline_rounded,
+          color: AppColors.danger,
+        ),
+      ),
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          onEdit?.call();
+          return false;
+        } else {
+          onDelete?.call();
+          return false;
+        }
+      },
+      child: tileContent,
+    );
   }
 }
 
@@ -188,6 +244,7 @@ Future<void> showEntryDetailSheet(
   BuildContext context, {
   required WorkEntry entry,
   VoidCallback? onEdit,
+  VoidCallback? onDuplicate,
   VoidCallback? onDelete,
 }) {
   return showModalBottomSheet<void>(
@@ -258,6 +315,19 @@ Future<void> showEntryDetailSheet(
             const SizedBox(height: 20),
             Row(
               children: [
+                if (onDuplicate != null) ...[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        onDuplicate();
+                      },
+                      icon: const Icon(Icons.copy_rounded),
+                      label: const Text('Log again'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 if (onEdit != null)
                   Expanded(
                     child: OutlinedButton.icon(
@@ -269,7 +339,7 @@ Future<void> showEntryDetailSheet(
                       label: const Text('Edit'),
                     ),
                   ),
-                if (onEdit != null && onDelete != null) const SizedBox(width: 10),
+                if (onEdit != null && onDelete != null) const SizedBox(width: 8),
                 if (onDelete != null)
                   Expanded(
                     child: OutlinedButton.icon(

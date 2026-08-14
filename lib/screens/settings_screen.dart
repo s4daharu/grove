@@ -1,5 +1,9 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
@@ -14,10 +18,12 @@ class SettingsScreen extends StatelessWidget {
     required this.reminderHour,
     required this.reminderMinute,
     required this.themeMode,
+    this.weeklyGoalHours = 0,
     required this.onWeekStartChanged,
     required this.onRemindersChanged,
     required this.onReminderTimeChanged,
     required this.onThemeModeChanged,
+    this.onWeeklyGoalHoursChanged,
     required this.onBackupWorkspace,
     required this.onShareBackup,
     required this.onRestoreBackup,
@@ -35,10 +41,12 @@ class SettingsScreen extends StatelessWidget {
   final int reminderHour;
   final int reminderMinute;
   final String themeMode;
+  final int weeklyGoalHours;
   final ValueChanged<bool> onWeekStartChanged;
   final ValueChanged<bool> onRemindersChanged;
   final void Function(int hour, int minute) onReminderTimeChanged;
   final ValueChanged<String> onThemeModeChanged;
+  final ValueChanged<int>? onWeeklyGoalHoursChanged;
   final VoidCallback onBackupWorkspace;
   final VoidCallback onShareBackup;
   final VoidCallback onRestoreBackup;
@@ -126,6 +134,14 @@ class SettingsScreen extends StatelessWidget {
                     onTap: () => _showWeekStartPicker(context),
                   ),
                   _SettingsTile(
+                    icon: Icons.flag_outlined,
+                    title: 'Weekly goal',
+                    subtitle: weeklyGoalHours > 0
+                        ? '$weeklyGoalHours hours / week'
+                        : 'Off',
+                    onTap: () => _showWeeklyGoalPicker(context),
+                  ),
+                  _SettingsTile(
                     icon: Icons.notifications_none_rounded,
                     title: 'Reminders',
                     subtitle: remindersEnabled
@@ -175,8 +191,8 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   _SettingsTile(
                     icon: Icons.download_outlined,
-                    title: 'Export entries',
-                    subtitle: 'Copy a CSV summary',
+                    title: 'Export entries (CSV)',
+                    subtitle: 'Save, share, or copy CSV summary',
                     onTap: () => _exportEntries(context),
                   ),
                   _SettingsTile(
@@ -323,6 +339,28 @@ class SettingsScreen extends StatelessWidget {
     onThemeModeChanged(selected);
   }
 
+  Future<void> _showWeeklyGoalPicker(BuildContext context) async {
+    final selected = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => _OptionSheet<int>(
+        title: 'Weekly Work Goal',
+        options: const [
+          _SheetOption(value: 0, label: 'Off (No goal)'),
+          _SheetOption(value: 20, label: '20 hours / week (Part-time)'),
+          _SheetOption(value: 30, label: '30 hours / week'),
+          _SheetOption(value: 35, label: '35 hours / week'),
+          _SheetOption(value: 40, label: '40 hours / week (Full-time)'),
+          _SheetOption(value: 45, label: '45 hours / week'),
+          _SheetOption(value: 50, label: '50 hours / week'),
+        ],
+        selectedValue: weeklyGoalHours,
+      ),
+    );
+    if (!context.mounted || selected == null) return;
+    onWeeklyGoalHoursChanged?.call(selected);
+  }
+
   Future<void> _showReminderTimePicker(BuildContext context) async {
     final time = await showTimePicker(
       context: context,
@@ -364,7 +402,7 @@ class SettingsScreen extends StatelessWidget {
     onWeekStartChanged(selectedStart);
   }
 
-  Future<void> _exportEntries(BuildContext context) async {
+  String _generateCsv() {
     final rows = [
       'Date,Title,Project,Category,Minutes,Note',
       ...entries.map(
@@ -378,13 +416,95 @@ class SettingsScreen extends StatelessWidget {
         ].join(','),
       ),
     ];
-    await Clipboard.setData(ClipboardData(text: rows.join('\n')));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('CSV summary copied to clipboard')),
-      );
+    return rows.join('\n');
+  }
+
+  Future<void> _exportEntries(BuildContext context) async {
+    final csvContent = _generateCsv();
+    final count = entries.length;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Export entries as CSV',
+                style: Theme.of(sheetContext).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Exporting all $count ${count == 1 ? 'entry' : 'entries'} in your workspace.',
+                style: Theme.of(sheetContext).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.ios_share_outlined),
+                title: const Text('Share CSV file'),
+                subtitle: const Text('Send to another app or contact'),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  await SharePlus.instance.share(
+                    ShareParams(
+                      title: 'Work Tracker Export',
+                      files: [
+                        XFile.fromData(
+                          Uint8List.fromList(utf8.encode(csvContent)),
+                          name: 'work_tracker_entries.csv',
+                          mimeType: 'text/csv',
+                        ),
+                      ],
+                      fileNameOverrides: const ['work_tracker_entries.csv'],
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.save_alt_outlined),
+                title: const Text('Save CSV file to device'),
+                subtitle: const Text('Save as a .csv file'),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  final path = await FilePicker.platform.saveFile(
+                    fileName: 'work_tracker_entries.csv',
+                    type: FileType.custom,
+                    allowedExtensions: ['csv'],
+                    bytes: Uint8List.fromList(utf8.encode(csvContent)),
+                  );
+                  if (path != null && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('CSV file saved')),
+                    );
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.copy_rounded),
+                title: const Text('Copy CSV to clipboard'),
+                subtitle: const Text('Copy raw CSV data as text'),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  await Clipboard.setData(ClipboardData(text: csvContent));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        const SnackBar(
+                            content: Text('CSV summary copied to clipboard')),
+                      );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   String _csvValue(String value) {

@@ -39,8 +39,10 @@ Future<void> _loadTestFonts() async {
   }
 }
 
+final _testReferenceDate = DateTime(2026, 8, 14, 10, 0);
+
 List<WorkEntry> _goldenEntries() {
-  final now = DateTime.now();
+  final now = _testReferenceDate;
   DateTime at(int daysAgo, int hour, int minute) =>
       DateTime(now.year, now.month, now.day - daysAgo, hour, minute);
   return [
@@ -99,6 +101,7 @@ void main() {
           entries: entries,
           projects: const ['Work Tracker', 'Product team'],
           weekStartsMonday: true,
+          now: _testReferenceDate,
           onAddEntry: (_) {},
           onEditEntry: (_) {},
           onOpenTimeline: () {},
@@ -124,6 +127,7 @@ void main() {
         InsightsScreen(
           entries: _goldenEntries(),
           weekStartsMonday: true,
+          now: _testReferenceDate,
         ),
       ),
     );
@@ -147,6 +151,7 @@ void main() {
           entries: entries,
           projects: const ['Work Tracker', 'Product team'],
           weekStartsMonday: true,
+          now: _testReferenceDate,
           onAddEntry: (_) {},
           onEditEntry: (_) {},
           onOpenTimeline: () {},

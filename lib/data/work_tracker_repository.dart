@@ -14,6 +14,7 @@ class WorkspaceSnapshot {
     this.reminderHour = 18,
     this.reminderMinute = 30,
     this.themeMode = 'system',
+    this.weeklyGoalHours = 0,
     this.isInitialized = true,
   });
 
@@ -24,6 +25,7 @@ class WorkspaceSnapshot {
   final int reminderHour;
   final int reminderMinute;
   final String themeMode;
+  final int weeklyGoalHours;
   final bool? isInitialized;
 
   bool get workspaceInitialized =>
@@ -111,6 +113,7 @@ class WorkspaceSnapshot {
     int? reminderHour,
     int? reminderMinute,
     String? themeMode,
+    int? weeklyGoalHours,
     bool? isInitialized,
   }) {
     return WorkspaceSnapshot(
@@ -121,6 +124,7 @@ class WorkspaceSnapshot {
       reminderHour: reminderHour ?? this.reminderHour,
       reminderMinute: reminderMinute ?? this.reminderMinute,
       themeMode: themeMode ?? this.themeMode,
+      weeklyGoalHours: weeklyGoalHours ?? this.weeklyGoalHours,
       isInitialized: isInitialized ?? this.isInitialized,
     );
   }
@@ -140,6 +144,7 @@ class WorkspaceSnapshot {
       'reminderHour': completeSnapshot.reminderHour,
       'reminderMinute': completeSnapshot.reminderMinute,
       'themeMode': completeSnapshot.themeMode,
+      'weeklyGoalHours': completeSnapshot.weeklyGoalHours,
     };
   }
 
@@ -149,6 +154,7 @@ class WorkspaceSnapshot {
     final reminderHour = json['reminderHour'];
     final reminderMinute = json['reminderMinute'];
     final themeModeValue = json['themeMode'];
+    final weeklyGoalHoursValue = json['weeklyGoalHours'];
     if ((version != 2 &&
             version != 3 &&
             version != 4 &&
@@ -171,7 +177,12 @@ class WorkspaceSnapshot {
                 reminderMinute != reminderMinute.toInt() ||
                 reminderMinute < 0 ||
                 reminderMinute > 59) ||
-        themeModeValue != null && themeModeValue is! String) {
+        themeModeValue != null && themeModeValue is! String ||
+        weeklyGoalHoursValue != null &&
+            (weeklyGoalHoursValue is! num ||
+                weeklyGoalHoursValue != weeklyGoalHoursValue.toInt() ||
+                weeklyGoalHoursValue < 0 ||
+                weeklyGoalHoursValue > 168)) {
       throw const FormatException('Invalid workspace snapshot');
     }
 
@@ -202,6 +213,9 @@ class WorkspaceSnapshot {
       reminderHour: (reminderHour as num?)?.toInt() ?? 18,
       reminderMinute: (reminderMinute as num?)?.toInt() ?? 30,
       themeMode: themeModeValue as String? ?? 'system',
+      weeklyGoalHours: (weeklyGoalHoursValue is num)
+          ? weeklyGoalHoursValue.toInt()
+          : 0,
       isInitialized: initializedValue as bool? ?? true,
     );
     final completeSnapshot = snapshot.withCompleteProjectReferences();
@@ -344,6 +358,7 @@ class DriftWorkTrackerRepository
       reminderHour: workspace.reminderHour,
       reminderMinute: workspace.reminderMinute,
       themeMode: workspace.themeMode,
+      weeklyGoalHours: workspace.weeklyGoalHours,
       isInitialized: workspace.initialized,
     );
   }
@@ -594,6 +609,7 @@ class DriftWorkTrackerRepository
       reminderHour: completeSnapshot.reminderHour,
       reminderMinute: completeSnapshot.reminderMinute,
       themeMode: completeSnapshot.themeMode,
+      weeklyGoalHours: completeSnapshot.weeklyGoalHours,
       initialized: completeSnapshot.workspaceInitialized,
     );
   }

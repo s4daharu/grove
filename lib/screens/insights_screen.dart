@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
 import '../widgets/work_entry_tile.dart';
+
+enum _BreakdownMode { category, project }
 
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({
@@ -12,6 +15,8 @@ class InsightsScreen extends StatefulWidget {
     required this.weekStartsMonday,
     this.queryEntries,
     this.onOpenTimelineFiltered,
+    this.weeklyGoalHours = 0,
+    this.now,
     super.key,
   });
 
@@ -25,8 +30,15 @@ class InsightsScreen extends StatefulWidget {
     String? search,
   })?
   queryEntries;
-  final void Function({String? category, DateTime? from, DateTime? through})?
+  final void Function({
+    String? category,
+    String? project,
+    DateTime? from,
+    DateTime? through,
+  })?
   onOpenTimelineFiltered;
+  final int weeklyGoalHours;
+  final DateTime? now;
 
   @override
   State<InsightsScreen> createState() => _InsightsScreenState();
@@ -37,9 +49,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Object? _queryError;
   int _queryVersion = 0;
   int _weekOffset = 0;
+  _BreakdownMode _breakdownMode = _BreakdownMode.category;
+
+  DateTime get _effectiveNow => widget.now ?? DateTime.now();
 
   DateTime get _anchorDay => calendarDate(
-    DateTime.now().subtract(Duration(days: _weekOffset * 7)),
+    _effectiveNow.subtract(Duration(days: _weekOffset * 7)),
   );
 
   DateTime get _weekStart => weekStartFor(
@@ -54,8 +69,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
   );
 
   bool get _isCurrentWeek =>
-      !_weekStart.isAfter(calendarDate(DateTime.now())) &&
-      calendarDate(DateTime.now()).isBefore(_weekEnd);
+      !_weekStart.isAfter(calendarDate(_effectiveNow)) &&
+      calendarDate(_effectiveNow).isBefore(_weekEnd);
 
   List<WorkEntry> get _thisWeek => (_queriedEntries ?? widget.entries)
       .where(
@@ -97,7 +112,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     if (queryEntries == null) return;
     final version = ++_queryVersion;
     final from = _weekStart.subtract(const Duration(days: 28));
-    queryEntries(from: from, through: calendarDate(DateTime.now()))
+    queryEntries(from: from, through: calendarDate(_effectiveNow))
         .then((entries) {
           if (!mounted || version != _queryVersion) return;
           setState(() {
@@ -122,15 +137,24 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final average = weekEntries.isEmpty
         ? 0
         : totalMinutes ~/ math.max(activeDays, 1);
+
     final categoryTotals = <String, int>{};
+    final projectTotals = <String, int>{};
     for (final entry in weekEntries) {
       categoryTotals.update(
         entry.category,
         (minutes) => minutes + entry.minutes,
         ifAbsent: () => entry.minutes,
       );
+      projectTotals.update(
+        entry.project,
+        (minutes) => minutes + entry.minutes,
+        ifAbsent: () => entry.minutes,
+      );
     }
     final categories = categoryTotals.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final projects = projectTotals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
     return SafeArea(
@@ -151,6 +175,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 totalMinutes: totalMinutes,
                 entryCount: weekEntries.length,
                 activeDays: activeDays,
+                goalHours: widget.weeklyGoalHours,
               ),
               if (_queryError != null) ...[
                 const SizedBox(height: 12),
@@ -193,6 +218,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       entries: weekEntries,
                       weekStartsMonday: widget.weekStartsMonday,
                       weekStart: _weekStart,
+                      now: _effectiveNow,
                       onTapDay: (day) => widget.onOpenTimelineFiltered?.call(
                         from: day,
                         through: day,
@@ -245,9 +271,35 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 ),
               ),
               const SizedBox(height: 30),
-              Text(
-                'Where time went',
-                style: Theme.of(context).textTheme.titleLarge,
+              Row(
+                children: [
+                  Text(
+                    'Where time went',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const Spacer(),
+                  SegmentedButton<_BreakdownMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: _BreakdownMode.category,
+                        label: Text('Category', style: TextStyle(fontSize: 12)),
+                      ),
+                      ButtonSegment(
+                        value: _BreakdownMode.project,
+                        label: Text('Project', style: TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                    selected: {_breakdownMode},
+                    onSelectionChanged: (selected) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _breakdownMode = selected.first);
+                    },
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               Container(
@@ -257,28 +309,63 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: Theme.of(context).appLine),
                 ),
-                child: categories.isEmpty
-                    ? Text(
-                        'Log a few entries to see your breakdown.',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      )
-                    : Column(
-                        children: categories
-                            .map(
-                              (item) => Padding(
-                                padding: const EdgeInsets.only(bottom: 15),
-                                child: _CategoryRow(
-                                  category: item.key,
-                                  minutes: item.value,
-                                  totalMinutes: totalMinutes,
-                                  onTap: () => widget
-                                      .onOpenTimelineFiltered
-                                      ?.call(category: item.key),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      ),
+                child: _breakdownMode == _BreakdownMode.category
+                    ? (categories.isEmpty
+                        ? Text(
+                            'Log a few entries to see your category breakdown.',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          )
+                        : Column(
+                            children: categories
+                                .map(
+                                  (item) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 15),
+                                    child: _CategoryRow(
+                                      category: item.key,
+                                      minutes: item.value,
+                                      totalMinutes: totalMinutes,
+                                      onTap: () => widget
+                                          .onOpenTimelineFiltered
+                                          ?.call(
+                                            category: item.key,
+                                            from: _weekStart,
+                                            through: _weekEnd.subtract(
+                                              const Duration(days: 1),
+                                            ),
+                                          ),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ))
+                    : (projects.isEmpty
+                        ? Text(
+                            'Log a few entries to see your project breakdown.',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          )
+                        : Column(
+                            children: projects
+                                .map(
+                                  (item) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 15),
+                                    child: _ProjectRow(
+                                      project: item.key,
+                                      minutes: item.value,
+                                      totalMinutes: totalMinutes,
+                                      onTap: () => widget
+                                          .onOpenTimelineFiltered
+                                          ?.call(
+                                            project: item.key,
+                                            from: _weekStart,
+                                            through: _weekEnd.subtract(
+                                              const Duration(days: 1),
+                                            ),
+                                          ),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          )),
               ),
               const SizedBox(height: 18),
               Container(
@@ -297,7 +384,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        _insightText(categories),
+                        _insightText(categories, projects),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: Theme.of(context).appForest,
                           fontWeight: FontWeight.w600,
@@ -314,9 +401,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
-  String _insightText(List<MapEntry<String, int>> categories) {
+  String _insightText(
+    List<MapEntry<String, int>> categories,
+    List<MapEntry<String, int>> projects,
+  ) {
     if (categories.isEmpty) {
       return 'Your first entry will give the week a starting point.';
+    }
+    if (_breakdownMode == _BreakdownMode.project && projects.isNotEmpty) {
+      return 'Most of your work went towards "${projects.first.key}". Keep up the momentum!';
     }
     return 'Most of your recorded time went to ${categories.first.key.toLowerCase()}. Keep the rhythm going.';
   }
@@ -391,17 +484,19 @@ class _WeeklyChart extends StatelessWidget {
     required this.entries,
     required this.weekStartsMonday,
     required this.weekStart,
+    this.now,
     this.onTapDay,
   });
 
   final List<WorkEntry> entries;
   final bool weekStartsMonday;
   final DateTime weekStart;
+  final DateTime? now;
   final ValueChanged<DateTime>? onTapDay;
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final effectiveNow = now ?? DateTime.now();
     final start = weekStart;
     final startUtc = DateTime.utc(start.year, start.month, start.day);
     final minutesByDay = List<int>.filled(7, 0);
@@ -423,7 +518,7 @@ class _WeeklyChart extends StatelessWidget {
     const mondayLabels = <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     const sundayLabels = <String>['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     final labels = weekStartsMonday ? mondayLabels : sundayLabels;
-    final todayIndex = calendarDate(now).difference(start).inDays;
+    final todayIndex = calendarDate(effectiveNow).difference(start).inDays;
 
     return SizedBox(
       height: 180,
@@ -431,7 +526,8 @@ class _WeeklyChart extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: List.generate(7, (index) {
           final minutes = minutesByDay[index];
-          final isToday = index == todayIndex && todayIndex >= 0 && todayIndex < 7;
+          final isToday =
+              index == todayIndex && todayIndex >= 0 && todayIndex < 7;
           final height = minutes == 0
               ? 8.0
               : (18.0 + (96 * minutes / maxMinutes)).toDouble();
@@ -691,6 +787,74 @@ class _CategoryRow extends StatelessWidget {
   }
 }
 
+class _ProjectRow extends StatelessWidget {
+  const _ProjectRow({
+    required this.project,
+    required this.minutes,
+    required this.totalMinutes,
+    this.onTap,
+  });
+
+  final String project;
+  final int minutes;
+  final int totalMinutes;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final percentage = totalMinutes == 0 ? 0.0 : minutes / totalMinutes;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.folder_outlined,
+                size: 15,
+                color: Theme.of(context).appForest,
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  project,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${(percentage * 100).round()}%  ·  ${formatDuration(Duration(minutes: minutes))}',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              if (onTap != null) ...[
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(5),
+            child: LinearProgressIndicator(
+              value: percentage,
+              minHeight: 7,
+              backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+              valueColor: AlwaysStoppedAnimation(Theme.of(context).appForest),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _InsightsQueryError extends StatelessWidget {
   const _InsightsQueryError({required this.onRetry});
 
@@ -722,15 +886,30 @@ class _InsightsSummary extends StatelessWidget {
     required this.totalMinutes,
     required this.entryCount,
     required this.activeDays,
+    this.goalHours = 0,
   });
 
   final int totalMinutes;
   final int entryCount;
   final int activeDays;
+  final int goalHours;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    String subtitle;
+    if (entryCount == 0) {
+      subtitle = 'Your week is ready for its first entry.';
+    } else if (goalHours > 0) {
+      final goalMinutes = goalHours * 60;
+      final pct = ((totalMinutes / goalMinutes) * 100).round();
+      subtitle =
+          '$activeDays active ${activeDays == 1 ? 'day' : 'days'}  ·  ${formatDuration(Duration(minutes: totalMinutes))} logged ($pct% of ${goalHours}h goal)';
+    } else {
+      subtitle =
+          '$activeDays active ${activeDays == 1 ? 'day' : 'days'}  ·  ${formatDuration(Duration(minutes: totalMinutes))} logged';
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       decoration: BoxDecoration(
@@ -743,9 +922,7 @@ class _InsightsSummary extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              entryCount == 0
-                  ? 'Your week is ready for its first entry.'
-                  : '$activeDays active ${activeDays == 1 ? 'day' : 'days'}  ·  ${formatDuration(Duration(minutes: totalMinutes))} logged',
+              subtitle,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.appForest,
                 fontWeight: FontWeight.w700,

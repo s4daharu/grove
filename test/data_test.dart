@@ -62,6 +62,7 @@ void main() {
       reminderHour: 7,
       reminderMinute: 15,
       themeMode: 'dark',
+      weeklyGoalHours: 35,
       isInitialized: true,
     );
 
@@ -74,6 +75,7 @@ void main() {
     expect(restored.reminderHour, 7);
     expect(restored.reminderMinute, 15);
     expect(restored.themeMode, 'dark');
+    expect(restored.weeklyGoalHours, 35);
   });
 
   test('rejects invalid and duplicate-project backups', () {
@@ -128,6 +130,7 @@ void main() {
       final snapshot = WorkspaceSnapshot(
         entries: [_entry(), _entry(id: 'sample-1')],
         projects: ['Real project'],
+        weeklyGoalHours: 40,
         isInitialized: true,
       );
 
@@ -138,6 +141,7 @@ void main() {
 
       expect(restored.entries, hasLength(2));
       expect(restored.projects, ['Real project']);
+      expect(restored.weeklyGoalHours, 40);
       expect(categorySearch, hasLength(2));
       expect(wildcardSearch, isEmpty);
     },

@@ -370,4 +370,108 @@ void main() {
     expect(repository.saveWorkspaceCalls, 1);
     expect(repository.snapshot?.projects, contains('Client work'));
   });
+
+  testWidgets('can duplicate / log again today an existing entry', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final entry = _entry(id: 'orig-1', title: 'Code review task');
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: WorkspaceSnapshot(
+        entries: [entry],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    final entryTile = find.byKey(const ValueKey('home-entry-orig-1'));
+    final actionButton = find.descendant(
+      of: entryTile,
+      matching: find.byType(PopupMenuButton<String>),
+    );
+    await tester.ensureVisible(actionButton);
+    await tester.tap(actionButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log again today'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save entry'), findsOneWidget);
+    await tester.tap(find.text('Save entry'));
+    await tester.pumpAndSettle();
+
+    expect(repository.saveWorkspaceCalls, 1);
+    expect(repository.snapshot?.entries?.length, 2);
+  });
+
+  testWidgets('can use live focus timer and log the session', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: const WorkspaceSnapshot(
+        entries: [],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Live Tracker'), findsOneWidget);
+    await tester.tap(find.text('Live Tracker'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Start Timer'), findsOneWidget);
+    await tester.tap(find.text('Start Timer'));
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.text('Pause'), findsOneWidget);
+    await tester.tap(find.text('Pause'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Log'), findsOneWidget);
+    await tester.tap(find.text('Log'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save entry'), findsOneWidget);
+    await tester.tap(find.text('Save entry'));
+    await tester.pumpAndSettle();
+
+    expect(repository.saveWorkspaceCalls, 1);
+    expect(repository.snapshot?.entries?.length, 1);
+  });
+
+  testWidgets('shows weekly goal progress and allows toggle in insights', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: WorkspaceSnapshot(
+        entries: [_entry(id: 'e1', title: 'Task 1')],
+        projects: ['Work Tracker'],
+        weeklyGoalHours: 40,
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Weekly Goal'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.insights_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Category'), findsOneWidget);
+    expect(find.text('Project'), findsOneWidget);
+
+    await tester.tap(find.text('Project'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Work Tracker'), findsWidgets);
+  });
 }

@@ -24,6 +24,7 @@ class WorkspaceController extends ChangeNotifier {
   int _reminderHour = 18;
   int _reminderMinute = 30;
   String _themeMode = 'system';
+  int _weeklyGoalHours = 0;
 
   /// Invoked when a background save fails so the shell can surface a snackbar.
   void Function()? onSaveError;
@@ -38,6 +39,7 @@ class WorkspaceController extends ChangeNotifier {
   int get reminderHour => _reminderHour;
   int get reminderMinute => _reminderMinute;
   String get themeMode => _themeMode;
+  int get weeklyGoalHours => _weeklyGoalHours;
 
   Future<void> load() async {
     try {
@@ -64,6 +66,7 @@ class WorkspaceController extends ChangeNotifier {
       _reminderHour = snapshot.reminderHour;
       _reminderMinute = snapshot.reminderMinute;
       _themeMode = snapshot.themeMode;
+      _weeklyGoalHours = snapshot.weeklyGoalHours;
       _needsWorkspaceSetup = isUninitialized;
       _loadError = null;
     } catch (error) {
@@ -91,6 +94,7 @@ class WorkspaceController extends ChangeNotifier {
       _reminderHour = completeSnapshot.reminderHour;
       _reminderMinute = completeSnapshot.reminderMinute;
       _themeMode = completeSnapshot.themeMode;
+      _weeklyGoalHours = completeSnapshot.weeklyGoalHours;
       _needsWorkspaceSetup = false;
       await ReminderScheduler.schedule(
         enabled: _remindersEnabled,
@@ -191,6 +195,12 @@ class WorkspaceController extends ChangeNotifier {
     _saveWorkspace();
   }
 
+  void changeWeeklyGoalHours(int hours) {
+    _weeklyGoalHours = hours.clamp(0, 168);
+    notifyListeners();
+    _saveWorkspace();
+  }
+
   Future<void> clearWorkspace() async {
     _isLoading = true;
     _loadError = null;
@@ -207,6 +217,7 @@ class WorkspaceController extends ChangeNotifier {
           reminderHour: 18,
           reminderMinute: 30,
           themeMode: 'system',
+          weeklyGoalHours: 0,
           isInitialized: true,
         ),
       );
@@ -217,6 +228,7 @@ class WorkspaceController extends ChangeNotifier {
       _reminderHour = 18;
       _reminderMinute = 30;
       _themeMode = 'system';
+      _weeklyGoalHours = 0;
       _needsWorkspaceSetup = false;
       await ReminderScheduler.schedule(enabled: false, hour: 18, minute: 30);
     } catch (error) {
@@ -285,6 +297,7 @@ class WorkspaceController extends ChangeNotifier {
       reminderHour: _reminderHour,
       reminderMinute: _reminderMinute,
       themeMode: _themeMode,
+      weeklyGoalHours: _weeklyGoalHours,
       isInitialized: true,
     );
   }

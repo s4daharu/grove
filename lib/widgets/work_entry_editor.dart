@@ -10,6 +10,7 @@ class WorkEntryEditor extends StatefulWidget {
     this.entry,
     this.suggestedProject,
     this.suggestedCategory,
+    this.isDuplicate = false,
     super.key,
   });
 
@@ -17,6 +18,7 @@ class WorkEntryEditor extends StatefulWidget {
   final WorkEntry? entry;
   final String? suggestedProject;
   final String? suggestedCategory;
+  final bool isDuplicate;
 
   @override
   State<WorkEntryEditor> createState() => _WorkEntryEditorState();
@@ -32,7 +34,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
   late String _category;
   late DateTime _date;
 
-  bool get _isEditing => widget.entry != null;
+  bool get _isEditing => widget.entry != null && !widget.isDuplicate;
 
   @override
   void initState() {
@@ -58,7 +60,9 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
               workCategories.contains(widget.suggestedCategory)
         ? widget.suggestedCategory!
         : workCategories.first;
-    _date = calendarDate(entry?.date ?? DateTime.now());
+    _date = calendarDate(
+      widget.isDuplicate ? DateTime.now() : (entry?.date ?? DateTime.now()),
+    );
   }
 
   @override
@@ -94,22 +98,25 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     if (!_formKey.currentState!.validate()) return;
 
     HapticFeedback.selectionClick();
-    final hours = int.parse(_hoursController.text);
-    final minutes = int.parse(_minutesController.text);
+    final hours = int.tryParse(_hoursController.text) ?? 0;
+    final minutes = int.tryParse(_minutesController.text) ?? 0;
+    final calculatedDuration = Duration(hours: hours, minutes: minutes);
+
     Navigator.of(context).pop(
-      (widget.entry ??
-              WorkEntry(
-                id: DateTime.now().microsecondsSinceEpoch.toString(),
-                title: '',
-                project: '',
-                duration: Duration.zero,
-                date: _date,
-                category: _category,
-              ))
+      (_isEditing
+              ? widget.entry!
+              : WorkEntry(
+                  id: DateTime.now().microsecondsSinceEpoch.toString(),
+                  title: '',
+                  project: '',
+                  duration: Duration.zero,
+                  date: _date,
+                  category: _category,
+                ))
           .copyWith(
             title: _titleController.text.trim(),
             project: _projectController.text.trim(),
-            duration: Duration(hours: hours, minutes: minutes),
+            duration: calculatedDuration,
             date: _date,
             category: _category,
             note: _noteController.text.trim(),
@@ -228,8 +235,11 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
                 children: [
                   _DurationChip(label: '15m', onTap: () => _setDuration(0, 15)),
                   _DurationChip(label: '30m', onTap: () => _setDuration(0, 30)),
+                  _DurationChip(label: '45m', onTap: () => _setDuration(0, 45)),
                   _DurationChip(label: '1h', onTap: () => _setDuration(1, 0)),
+                  _DurationChip(label: '1h 30m', onTap: () => _setDuration(1, 30)),
                   _DurationChip(label: '2h', onTap: () => _setDuration(2, 0)),
+                  _DurationChip(label: '3h', onTap: () => _setDuration(3, 0)),
                   _DurationChip(label: '4h', onTap: () => _setDuration(4, 0)),
                 ],
               ),
@@ -289,7 +299,8 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
   String? _hoursValidator(String? value) {
     final hours = int.tryParse(value ?? '');
     if (hours == null || hours < 0) return 'Use a whole number';
-    if (hours == 0 && (int.tryParse(_minutesController.text) ?? 0) == 0) {
+    final minutes = int.tryParse(_minutesController.text) ?? 0;
+    if (hours == 0 && minutes <= 0) {
       return 'Add some time';
     }
     return null;
@@ -349,8 +360,9 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
 
   String? _minutesValidator(String? value) {
     final minutes = int.tryParse(value ?? '');
-    if (minutes == null || minutes < 0 || minutes > 59) return '0–59 only';
-    if ((int.tryParse(_hoursController.text) ?? 0) == 0 && minutes == 0) {
+    if (minutes == null || minutes < 0) return '0 or more';
+    final hours = int.tryParse(_hoursController.text) ?? 0;
+    if (hours == 0 && minutes <= 0) {
       return 'Add some time';
     }
     return null;

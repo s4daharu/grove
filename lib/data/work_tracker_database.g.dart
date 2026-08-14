@@ -748,6 +748,18 @@ class $WorkspaceSettingsTable extends WorkspaceSettings
     requiredDuringInsert: false,
     defaultValue: const Constant('system'),
   );
+  static const VerificationMeta _weeklyGoalHoursMeta = const VerificationMeta(
+    'weeklyGoalHours',
+  );
+  @override
+  late final GeneratedColumn<int> weeklyGoalHours = GeneratedColumn<int>(
+    'weekly_goal_hours',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _initializedMeta = const VerificationMeta(
     'initialized',
   );
@@ -770,6 +782,7 @@ class $WorkspaceSettingsTable extends WorkspaceSettings
     reminderHour,
     reminderMinute,
     themeMode,
+    weeklyGoalHours,
     initialized,
   ];
   @override
@@ -836,6 +849,15 @@ class $WorkspaceSettingsTable extends WorkspaceSettings
         themeMode.isAcceptableOrUnknown(data['theme_mode']!, _themeModeMeta),
       );
     }
+    if (data.containsKey('weekly_goal_hours')) {
+      context.handle(
+        _weeklyGoalHoursMeta,
+        weeklyGoalHours.isAcceptableOrUnknown(
+          data['weekly_goal_hours']!,
+          _weeklyGoalHoursMeta,
+        ),
+      );
+    }
     if (data.containsKey('initialized')) {
       context.handle(
         _initializedMeta,
@@ -880,6 +902,10 @@ class $WorkspaceSettingsTable extends WorkspaceSettings
         DriftSqlType.string,
         data['${effectivePrefix}theme_mode'],
       )!,
+      weeklyGoalHours: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekly_goal_hours'],
+      )!,
       initialized: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}initialized'],
@@ -901,6 +927,7 @@ class WorkspaceSetting extends DataClass
   final int reminderHour;
   final int reminderMinute;
   final String themeMode;
+  final int weeklyGoalHours;
   final bool initialized;
   const WorkspaceSetting({
     required this.key,
@@ -909,6 +936,7 @@ class WorkspaceSetting extends DataClass
     required this.reminderHour,
     required this.reminderMinute,
     required this.themeMode,
+    required this.weeklyGoalHours,
     required this.initialized,
   });
   @override
@@ -920,6 +948,7 @@ class WorkspaceSetting extends DataClass
     map['reminder_hour'] = Variable<int>(reminderHour);
     map['reminder_minute'] = Variable<int>(reminderMinute);
     map['theme_mode'] = Variable<String>(themeMode);
+    map['weekly_goal_hours'] = Variable<int>(weeklyGoalHours);
     map['initialized'] = Variable<bool>(initialized);
     return map;
   }
@@ -932,6 +961,7 @@ class WorkspaceSetting extends DataClass
       reminderHour: Value(reminderHour),
       reminderMinute: Value(reminderMinute),
       themeMode: Value(themeMode),
+      weeklyGoalHours: Value(weeklyGoalHours),
       initialized: Value(initialized),
     );
   }
@@ -948,6 +978,7 @@ class WorkspaceSetting extends DataClass
       reminderHour: serializer.fromJson<int>(json['reminderHour']),
       reminderMinute: serializer.fromJson<int>(json['reminderMinute']),
       themeMode: serializer.fromJson<String>(json['themeMode']),
+      weeklyGoalHours: serializer.fromJson<int>(json['weeklyGoalHours']),
       initialized: serializer.fromJson<bool>(json['initialized']),
     );
   }
@@ -961,6 +992,7 @@ class WorkspaceSetting extends DataClass
       'reminderHour': serializer.toJson<int>(reminderHour),
       'reminderMinute': serializer.toJson<int>(reminderMinute),
       'themeMode': serializer.toJson<String>(themeMode),
+      'weeklyGoalHours': serializer.toJson<int>(weeklyGoalHours),
       'initialized': serializer.toJson<bool>(initialized),
     };
   }
@@ -972,6 +1004,7 @@ class WorkspaceSetting extends DataClass
     int? reminderHour,
     int? reminderMinute,
     String? themeMode,
+    int? weeklyGoalHours,
     bool? initialized,
   }) => WorkspaceSetting(
     key: key ?? this.key,
@@ -980,6 +1013,7 @@ class WorkspaceSetting extends DataClass
     reminderHour: reminderHour ?? this.reminderHour,
     reminderMinute: reminderMinute ?? this.reminderMinute,
     themeMode: themeMode ?? this.themeMode,
+    weeklyGoalHours: weeklyGoalHours ?? this.weeklyGoalHours,
     initialized: initialized ?? this.initialized,
   );
   WorkspaceSetting copyWithCompanion(WorkspaceSettingsCompanion data) {
@@ -998,6 +1032,9 @@ class WorkspaceSetting extends DataClass
           ? data.reminderMinute.value
           : this.reminderMinute,
       themeMode: data.themeMode.present ? data.themeMode.value : this.themeMode,
+      weeklyGoalHours: data.weeklyGoalHours.present
+          ? data.weeklyGoalHours.value
+          : this.weeklyGoalHours,
       initialized: data.initialized.present
           ? data.initialized.value
           : this.initialized,
@@ -1013,6 +1050,7 @@ class WorkspaceSetting extends DataClass
           ..write('reminderHour: $reminderHour, ')
           ..write('reminderMinute: $reminderMinute, ')
           ..write('themeMode: $themeMode, ')
+          ..write('weeklyGoalHours: $weeklyGoalHours, ')
           ..write('initialized: $initialized')
           ..write(')'))
         .toString();
@@ -1026,6 +1064,7 @@ class WorkspaceSetting extends DataClass
     reminderHour,
     reminderMinute,
     themeMode,
+    weeklyGoalHours,
     initialized,
   );
   @override
@@ -1038,6 +1077,7 @@ class WorkspaceSetting extends DataClass
           other.reminderHour == this.reminderHour &&
           other.reminderMinute == this.reminderMinute &&
           other.themeMode == this.themeMode &&
+          other.weeklyGoalHours == this.weeklyGoalHours &&
           other.initialized == this.initialized);
 }
 
@@ -1048,6 +1088,7 @@ class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
   final Value<int> reminderHour;
   final Value<int> reminderMinute;
   final Value<String> themeMode;
+  final Value<int> weeklyGoalHours;
   final Value<bool> initialized;
   const WorkspaceSettingsCompanion({
     this.key = const Value.absent(),
@@ -1056,6 +1097,7 @@ class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
     this.reminderHour = const Value.absent(),
     this.reminderMinute = const Value.absent(),
     this.themeMode = const Value.absent(),
+    this.weeklyGoalHours = const Value.absent(),
     this.initialized = const Value.absent(),
   });
   WorkspaceSettingsCompanion.insert({
@@ -1065,6 +1107,7 @@ class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
     this.reminderHour = const Value.absent(),
     this.reminderMinute = const Value.absent(),
     this.themeMode = const Value.absent(),
+    this.weeklyGoalHours = const Value.absent(),
     required bool initialized,
   }) : weekStartsMonday = Value(weekStartsMonday),
        remindersEnabled = Value(remindersEnabled),
@@ -1076,6 +1119,7 @@ class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
     Expression<int>? reminderHour,
     Expression<int>? reminderMinute,
     Expression<String>? themeMode,
+    Expression<int>? weeklyGoalHours,
     Expression<bool>? initialized,
   }) {
     return RawValuesInsertable({
@@ -1085,6 +1129,7 @@ class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
       if (reminderHour != null) 'reminder_hour': reminderHour,
       if (reminderMinute != null) 'reminder_minute': reminderMinute,
       if (themeMode != null) 'theme_mode': themeMode,
+      if (weeklyGoalHours != null) 'weekly_goal_hours': weeklyGoalHours,
       if (initialized != null) 'initialized': initialized,
     });
   }
@@ -1096,6 +1141,7 @@ class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
     Value<int>? reminderHour,
     Value<int>? reminderMinute,
     Value<String>? themeMode,
+    Value<int>? weeklyGoalHours,
     Value<bool>? initialized,
   }) {
     return WorkspaceSettingsCompanion(
@@ -1105,6 +1151,7 @@ class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
       reminderHour: reminderHour ?? this.reminderHour,
       reminderMinute: reminderMinute ?? this.reminderMinute,
       themeMode: themeMode ?? this.themeMode,
+      weeklyGoalHours: weeklyGoalHours ?? this.weeklyGoalHours,
       initialized: initialized ?? this.initialized,
     );
   }
@@ -1130,6 +1177,9 @@ class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
     if (themeMode.present) {
       map['theme_mode'] = Variable<String>(themeMode.value);
     }
+    if (weeklyGoalHours.present) {
+      map['weekly_goal_hours'] = Variable<int>(weeklyGoalHours.value);
+    }
     if (initialized.present) {
       map['initialized'] = Variable<bool>(initialized.value);
     }
@@ -1145,6 +1195,7 @@ class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
           ..write('reminderHour: $reminderHour, ')
           ..write('reminderMinute: $reminderMinute, ')
           ..write('themeMode: $themeMode, ')
+          ..write('weeklyGoalHours: $weeklyGoalHours, ')
           ..write('initialized: $initialized')
           ..write(')'))
         .toString();
@@ -1583,6 +1634,7 @@ typedef $$WorkspaceSettingsTableCreateCompanionBuilder =
       Value<int> reminderHour,
       Value<int> reminderMinute,
       Value<String> themeMode,
+      Value<int> weeklyGoalHours,
       required bool initialized,
     });
 typedef $$WorkspaceSettingsTableUpdateCompanionBuilder =
@@ -1593,6 +1645,7 @@ typedef $$WorkspaceSettingsTableUpdateCompanionBuilder =
       Value<int> reminderHour,
       Value<int> reminderMinute,
       Value<String> themeMode,
+      Value<int> weeklyGoalHours,
       Value<bool> initialized,
     });
 
@@ -1632,6 +1685,11 @@ class $$WorkspaceSettingsTableFilterComposer
 
   ColumnFilters<String> get themeMode => $composableBuilder(
     column: $table.themeMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get weeklyGoalHours => $composableBuilder(
+    column: $table.weeklyGoalHours,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1680,6 +1738,11 @@ class $$WorkspaceSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get weeklyGoalHours => $composableBuilder(
+    column: $table.weeklyGoalHours,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get initialized => $composableBuilder(
     column: $table.initialized,
     builder: (column) => ColumnOrderings(column),
@@ -1720,6 +1783,11 @@ class $$WorkspaceSettingsTableAnnotationComposer
 
   GeneratedColumn<String> get themeMode =>
       $composableBuilder(column: $table.themeMode, builder: (column) => column);
+
+  GeneratedColumn<int> get weeklyGoalHours => $composableBuilder(
+    column: $table.weeklyGoalHours,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<bool> get initialized => $composableBuilder(
     column: $table.initialized,
@@ -1773,6 +1841,7 @@ class $$WorkspaceSettingsTableTableManager
                 Value<int> reminderHour = const Value.absent(),
                 Value<int> reminderMinute = const Value.absent(),
                 Value<String> themeMode = const Value.absent(),
+                Value<int> weeklyGoalHours = const Value.absent(),
                 Value<bool> initialized = const Value.absent(),
               }) => WorkspaceSettingsCompanion(
                 key: key,
@@ -1781,6 +1850,7 @@ class $$WorkspaceSettingsTableTableManager
                 reminderHour: reminderHour,
                 reminderMinute: reminderMinute,
                 themeMode: themeMode,
+                weeklyGoalHours: weeklyGoalHours,
                 initialized: initialized,
               ),
           createCompanionCallback:
@@ -1791,6 +1861,7 @@ class $$WorkspaceSettingsTableTableManager
                 Value<int> reminderHour = const Value.absent(),
                 Value<int> reminderMinute = const Value.absent(),
                 Value<String> themeMode = const Value.absent(),
+                Value<int> weeklyGoalHours = const Value.absent(),
                 required bool initialized,
               }) => WorkspaceSettingsCompanion.insert(
                 key: key,
@@ -1799,6 +1870,7 @@ class $$WorkspaceSettingsTableTableManager
                 reminderHour: reminderHour,
                 reminderMinute: reminderMinute,
                 themeMode: themeMode,
+                weeklyGoalHours: weeklyGoalHours,
                 initialized: initialized,
               ),
           withReferenceMapper: (p0) => p0

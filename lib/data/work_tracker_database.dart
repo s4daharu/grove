@@ -38,6 +38,7 @@ class WorkspaceSettings extends Table {
   IntColumn get reminderHour => integer().withDefault(const Constant(18))();
   IntColumn get reminderMinute => integer().withDefault(const Constant(30))();
   TextColumn get themeMode => text().withDefault(const Constant('system'))();
+  IntColumn get weeklyGoalHours => integer().withDefault(const Constant(0))();
   BoolColumn get initialized => boolean()();
 
   @override
@@ -53,6 +54,7 @@ class DatabaseWorkspace {
     required this.reminderHour,
     required this.reminderMinute,
     required this.themeMode,
+    this.weeklyGoalHours = 0,
     required this.initialized,
   });
 
@@ -63,6 +65,7 @@ class DatabaseWorkspace {
   final int reminderHour;
   final int reminderMinute;
   final String themeMode;
+  final int weeklyGoalHours;
   final bool initialized;
 }
 
@@ -75,7 +78,7 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
   WorkTrackerDatabase.defaults() : super(driftDatabase(name: 'work_tracker'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -111,6 +114,11 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
           "ALTER TABLE workspace_settings ADD COLUMN theme_mode TEXT NOT NULL DEFAULT 'system'",
         );
       }
+      if (from < 5) {
+        await customStatement(
+          'ALTER TABLE workspace_settings ADD COLUMN weekly_goal_hours INTEGER NOT NULL DEFAULT 0',
+        );
+      }
     },
   );
 
@@ -144,6 +152,7 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
       reminderHour: settings?.reminderHour ?? 18,
       reminderMinute: settings?.reminderMinute ?? 30,
       themeMode: settings?.themeMode ?? 'system',
+      weeklyGoalHours: settings?.weeklyGoalHours ?? 0,
       initialized: settings?.initialized ?? false,
     );
   }
@@ -266,6 +275,7 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
           reminderHour: Value(workspace.reminderHour),
           reminderMinute: Value(workspace.reminderMinute),
           themeMode: Value(workspace.themeMode),
+          weeklyGoalHours: Value(workspace.weeklyGoalHours),
           initialized: workspace.initialized,
         ),
       );
@@ -289,6 +299,7 @@ class WorkTrackerDatabase extends _$WorkTrackerDatabase {
         reminderHour: Value(workspace.reminderHour),
         reminderMinute: Value(workspace.reminderMinute),
         themeMode: Value(workspace.themeMode),
+        weeklyGoalHours: Value(workspace.weeklyGoalHours),
         initialized: true,
       ),
     );

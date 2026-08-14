@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
@@ -12,10 +16,12 @@ class TimelineScreen extends StatefulWidget {
     required this.entries,
     required this.projects,
     this.queryEntries,
+    this.onAddEntry,
     required this.onEditEntry,
     required this.onDeleteEntry,
     super.key,
   });
+
   final List<WorkEntry> entries;
   final List<String> projects;
   final Future<List<WorkEntry>> Function({
@@ -26,6 +32,7 @@ class TimelineScreen extends StatefulWidget {
     String? search,
   })?
   queryEntries;
+  final ValueChanged<WorkEntry>? onAddEntry;
   final ValueChanged<WorkEntry> onEditEntry;
   final ValueChanged<WorkEntry> onDeleteEntry;
 
@@ -70,13 +77,18 @@ class TimelineScreenState extends State<TimelineScreen> {
     super.dispose();
   }
 
-  void applyFilter({String? category, DateTime? from, DateTime? through}) {
+  void applyFilter({
+    String? category,
+    String? project,
+    DateTime? from,
+    DateTime? through,
+  }) {
     _searchDebounce?.cancel();
     _searchController.clear();
     setState(() {
       _searchQuery = '';
       _filter = category ?? 'All';
-      _projectFilter = null;
+      _projectFilter = project;
       _dateRange = from == null || through == null
           ? null
           : DateTimeRange(start: from, end: through);
@@ -127,11 +139,32 @@ class TimelineScreenState extends State<TimelineScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
             children: [
-              Text('Timeline', style: Theme.of(context).textTheme.displaySmall),
-              const SizedBox(height: 5),
-              Text(
-                'A record of the work you have moved forward.',
-                style: Theme.of(context).textTheme.bodyMedium,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Timeline',
+                          style: Theme.of(context).textTheme.displaySmall,
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          'A record of the work you have moved forward.',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (entries.isNotEmpty)
+                    IconButton.outlined(
+                      tooltip: 'Export CSV',
+                      onPressed: () => _showExportOptions(context, entries),
+                      icon: const Icon(Icons.download_outlined, size: 20),
+                    ),
+                ],
               ),
               const SizedBox(height: 22),
               TextField(
@@ -331,9 +364,11 @@ class TimelineScreenState extends State<TimelineScreen> {
                 context,
                 entry: entry,
                 onEdit: () => _editEntry(context, entry),
+                onDuplicate: () => _duplicateEntry(context, entry),
                 onDelete: () => _deleteEntry(entry),
               ),
               onEdit: () => _editEntry(context, entry),
+              onDuplicate: () => _duplicateEntry(context, entry),
               onDelete: () => _deleteEntry(entry),
             ),
           ),
@@ -355,12 +390,33 @@ class TimelineScreenState extends State<TimelineScreen> {
     widget.onEditEntry(updated);
   }
 
+  Future<void> _duplicateEntry(BuildContext context, WorkEntry entry) async {
+    final duplicated = await showModalBottomSheet<WorkEntry>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).appSurface,
+      builder: (_) => WorkEntryEditor(
+        entry: entry.copyWith(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          date: calendarDate(DateTime.now()),
+        ),
+        projects: widget.projects,
+        isDuplicate: true,
+      ),
+    );
+    if (!context.mounted || duplicated == null) return;
+    widget.onAddEntry?.call(duplicated);
+  }
+
   Future<void> _deleteEntry(WorkEntry entry) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete this entry?'),
-        content: Text('"${entry.title}" will be removed. You can undo this immediately after deleting.'),
+        content: Text(
+          '"${entry.title}" will be removed. You can undo this immediately after deleting.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -466,6 +522,119 @@ class TimelineScreenState extends State<TimelineScreen> {
 
   String _shortDate(DateTime value) =>
       '${value.month}/${value.day}/${value.year}';
+
+  String _generateCsv(List<WorkEntry> entries) {
+    final rows = [
+      'Date,Title,Project,Category,Minutes,Note',
+      ...entries.map(
+        (entry) => [
+          _csvValue(_formatDate(entry.date)),
+          _csvValue(entry.title),
+          _csvValue(entry.project),
+          _csvValue(entry.category),
+          '${entry.minutes}',
+          _csvValue(entry.note),
+        ].join(','),
+      ),
+    ];
+    return rows.join('\n');
+  }
+
+  String _csvValue(String value) {
+    final escaped = value.replaceAll('"', '""').replaceAll('\r\n', ' ').replaceAll('\n', ' ');
+    return '"$escaped"';
+  }
+
+  String _formatDate(DateTime value) =>
+      '${value.year}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+
+  Future<void> _showExportOptions(
+    BuildContext context,
+    List<WorkEntry> entries,
+  ) async {
+    final csvContent = _generateCsv(entries);
+    final count = entries.length;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Export Timeline CSV',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Exporting $count ${count == 1 ? 'entry' : 'entries'} based on current filters.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.ios_share_outlined),
+                title: const Text('Share CSV file'),
+                subtitle: const Text('Send to another app or contact'),
+                onTap: () async {
+                  Navigator.pop(context);
+                  await SharePlus.instance.share(
+                    ShareParams(
+                      title: 'Work Tracker Timeline Export',
+                      files: [
+                        XFile.fromData(
+                          Uint8List.fromList(utf8.encode(csvContent)),
+                          name: 'work_tracker_timeline.csv',
+                          mimeType: 'text/csv',
+                        ),
+                      ],
+                      fileNameOverrides: const ['work_tracker_timeline.csv'],
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.save_alt_outlined),
+                title: const Text('Save CSV file to device'),
+                subtitle: const Text('Save as a .csv file'),
+                onTap: () async {
+                  Navigator.pop(context);
+                  final path = await FilePicker.platform.saveFile(
+                    fileName: 'work_tracker_timeline.csv',
+                    type: FileType.custom,
+                    allowedExtensions: ['csv'],
+                    bytes: Uint8List.fromList(utf8.encode(csvContent)),
+                  );
+                  if (path != null && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('CSV file saved')),
+                    );
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.copy_rounded),
+                title: const Text('Copy CSV to clipboard'),
+                subtitle: const Text('Copy raw CSV data as text'),
+                onTap: () async {
+                  Navigator.pop(context);
+                  await Clipboard.setData(ClipboardData(text: csvContent));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('CSV copied to clipboard')),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _DayHeader extends StatelessWidget {

@@ -52,14 +52,20 @@ class _AppShellState extends State<AppShell> {
     setState(() => _selectedIndex = 1);
   }
 
+  void _openInsights() {
+    setState(() => _selectedIndex = 2);
+  }
+
   void _openTimelineFiltered({
     String? category,
+    String? project,
     DateTime? from,
     DateTime? through,
   }) {
     setState(() => _selectedIndex = 1);
     _timelineKey.currentState?.applyFilter(
       category: category,
+      project: project,
       from: from,
       through: through,
     );
@@ -388,9 +394,12 @@ class _AppShellState extends State<AppShell> {
                       entries: _workspace.entries,
                       projects: _workspace.projects,
                       weekStartsMonday: _workspace.weekStartsMonday,
+                      weeklyGoalHours: _workspace.weeklyGoalHours,
                       onAddEntry: _workspace.addEntry,
                       onEditEntry: _workspace.updateEntry,
                       onOpenTimeline: _openTimeline,
+                      onOpenTimelineFiltered: _openTimelineFiltered,
+                      onOpenInsights: _openInsights,
                       onDeleteEntry: _removeEntry,
                     ),
                     TimelineScreen(
@@ -398,12 +407,14 @@ class _AppShellState extends State<AppShell> {
                       entries: _workspace.entries,
                       projects: _workspace.projects,
                       queryEntries: _workspace.queryEntries,
+                      onAddEntry: _workspace.addEntry,
                       onEditEntry: _workspace.updateEntry,
                       onDeleteEntry: _removeEntry,
                     ),
                     InsightsScreen(
                       entries: _workspace.entries,
                       weekStartsMonday: _workspace.weekStartsMonday,
+                      weeklyGoalHours: _workspace.weeklyGoalHours,
                       queryEntries: _workspace.queryEntries,
                       onOpenTimelineFiltered: _openTimelineFiltered,
                     ),
@@ -415,10 +426,12 @@ class _AppShellState extends State<AppShell> {
                       reminderHour: _workspace.reminderHour,
                       reminderMinute: _workspace.reminderMinute,
                       themeMode: _workspace.themeMode,
+                      weeklyGoalHours: _workspace.weeklyGoalHours,
                       onWeekStartChanged: _workspace.changeWeekStart,
                       onRemindersChanged: _workspace.changeReminders,
                       onReminderTimeChanged: _workspace.changeReminderTime,
                       onThemeModeChanged: _workspace.changeThemeMode,
+                      onWeeklyGoalHoursChanged: _workspace.changeWeeklyGoalHours,
                       onBackupWorkspace: () => _backupWorkspace(share: false),
                       onShareBackup: () => _backupWorkspace(share: true),
                       onRestoreBackup: _restoreBackup,
