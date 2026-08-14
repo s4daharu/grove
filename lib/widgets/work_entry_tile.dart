@@ -47,6 +47,9 @@ class WorkEntryTile extends StatelessWidget {
   const WorkEntryTile({
     required this.entry,
     this.showDate = true,
+    this.showTimelineNode = false,
+    this.isFirstInGroup = false,
+    this.isLastInGroup = false,
     this.onTap,
     this.onEdit,
     this.onDelete,
@@ -56,6 +59,9 @@ class WorkEntryTile extends StatelessWidget {
 
   final WorkEntry entry;
   final bool showDate;
+  final bool showTimelineNode;
+  final bool isFirstInGroup;
+  final bool isLastInGroup;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -196,11 +202,7 @@ class WorkEntryTile extends StatelessWidget {
       ),
     );
 
-    if (onEdit == null && onDelete == null) {
-      return tileContent;
-    }
-
-    return Dismissible(
+    final dismissibleTile = Dismissible(
       key: ValueKey('swipe-entry-${entry.id}'),
       background: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -236,6 +238,59 @@ class WorkEntryTile extends StatelessWidget {
         }
       },
       child: tileContent,
+    );
+
+    final finalTile = onEdit == null && onDelete == null ? tileContent : dismissibleTile;
+
+    if (!showTimelineNode) {
+      return finalTile;
+    }
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                Expanded(
+                  flex: 1,
+                  child: Container(
+                    width: 2,
+                    color: isFirstInGroup
+                        ? Colors.transparent
+                        : Theme.of(context).appLine,
+                  ),
+                ),
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Theme.of(context).appSurface,
+                      width: 2,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Container(
+                    width: 2,
+                    color: isLastInGroup
+                        ? Colors.transparent
+                        : Theme.of(context).appLine,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(child: finalTile),
+        ],
+      ),
     );
   }
 }

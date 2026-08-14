@@ -120,6 +120,9 @@ void main() {
   });
 
   testWidgets('shows the work dashboard', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final repository = _FakeWorkTrackerRepository(
       snapshot: WorkspaceSnapshot(
         entries: [_entry(id: 'saved-1', title: 'Shipped the build')],
@@ -141,6 +144,9 @@ void main() {
   });
 
   testWidgets('shows entry notes in the log list', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final entry = WorkEntry(
       id: 'noted-entry',
       title: 'Fixed checkout edge case',

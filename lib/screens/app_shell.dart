@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -5,6 +7,8 @@ import '../data/work_tracker_repository.dart';
 import '../data/workspace_backup.dart';
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
+import '../widgets/timer_mini_player.dart';
+import '../widgets/work_entry_editor.dart';
 import 'home_screen.dart';
 import 'insights_screen.dart';
 import 'settings_screen.dart';
@@ -69,6 +73,40 @@ class _AppShellState extends State<AppShell> {
       from: from,
       through: through,
     );
+  }
+
+  Future<void> _logLiveSession() async {
+    final elapsedSeconds = _workspace.timerElapsed.inSeconds;
+    final minutes = math.max(1, (elapsedSeconds / 60).round());
+    final title = _workspace.timerTitle.trim().isEmpty
+        ? 'Focus session'
+        : _workspace.timerTitle.trim();
+    final project = _workspace.timerProject;
+
+    final entry = WorkEntry(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      title: title,
+      project: project,
+      duration: Duration(minutes: minutes),
+      date: calendarDate(DateTime.now()),
+      category: _workspace.timerCategory,
+    );
+
+    final updated = await showModalBottomSheet<WorkEntry>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => WorkEntryEditor(
+        projects: _workspace.projects,
+        entry: entry,
+        isDuplicate: true,
+      ),
+    );
+
+    if (updated != null && mounted) {
+      _workspace.resetTimer();
+      _workspace.addEntry(updated);
+    }
   }
 
   Future<void> _backupWorkspace({required bool share}) async {
@@ -445,14 +483,22 @@ class _AppShellState extends State<AppShell> {
               ),
             ],
           ),
-          bottomNavigationBar: useRail
-              ? null
-              : _BottomNavigation(
+          bottomNavigationBar: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TimerMiniPlayer(
+                workspace: _workspace,
+                onLogSession: _logLiveSession,
+              ),
+              if (!useRail)
+                _BottomNavigation(
                   selectedIndex: _selectedIndex,
                   onDestinationSelected: (index) {
                     setState(() => _selectedIndex = index);
                   },
                 ),
+            ],
+          ),
         );
       },
     );

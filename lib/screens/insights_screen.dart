@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
+import '../widgets/donut_chart.dart';
 import '../widgets/work_entry_tile.dart';
 
 enum _BreakdownMode { category, project }
@@ -50,6 +51,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   int _queryVersion = 0;
   int _weekOffset = 0;
   _BreakdownMode _breakdownMode = _BreakdownMode.category;
+  int? _selectedDonutIndex;
 
   DateTime get _effectiveNow => widget.now ?? DateTime.now();
 
@@ -101,6 +103,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   void _shiftWeek(int delta) {
     setState(() {
       _weekOffset += delta;
+      _selectedDonutIndex = null;
       _queriedEntries = null;
       _queryError = null;
     });
@@ -156,6 +159,27 @@ class _InsightsScreenState extends State<InsightsScreen> {
       ..sort((a, b) => b.value.compareTo(a.value));
     final projects = projectTotals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final projectColors = [
+      AppColors.coral,
+      AppColors.yellow,
+      AppColors.lavender,
+      AppColors.blue,
+      isDark ? AppColors.darkForest : AppColors.forest,
+    ];
+
+    final donutSegments = _breakdownMode == _BreakdownMode.category
+        ? categories.map((c) => DonutSegment(
+              label: c.key,
+              value: c.value,
+              color: categoryColor(c.key, dark: isDark),
+            )).toList()
+        : projects.asMap().entries.map((p) => DonutSegment(
+              label: p.value.key,
+              value: p.value.value,
+              color: projectColors[p.key % projectColors.length],
+            )).toList();
 
     return SafeArea(
       child: Center(
@@ -292,7 +316,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     selected: {_breakdownMode},
                     onSelectionChanged: (selected) {
                       HapticFeedback.selectionClick();
-                      setState(() => _breakdownMode = selected.first);
+                      setState(() {
+                        _breakdownMode = selected.first;
+                        _selectedDonutIndex = null;
+                      });
                     },
                     style: const ButtonStyle(
                       visualDensity: VisualDensity.compact,
@@ -309,64 +336,97 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: Theme.of(context).appLine),
                 ),
-                child: _breakdownMode == _BreakdownMode.category
-                    ? (categories.isEmpty
-                        ? Text(
-                            'Log a few entries to see your category breakdown.',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          )
-                        : Column(
-                            children: categories
-                                .map(
-                                  (item) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 15),
-                                    child: _CategoryRow(
-                                      category: item.key,
-                                      minutes: item.value,
-                                      totalMinutes: totalMinutes,
-                                      onTap: () => widget
-                                          .onOpenTimelineFiltered
-                                          ?.call(
-                                            category: item.key,
-                                            from: _weekStart,
-                                            through: _weekEnd.subtract(
-                                              const Duration(days: 1),
-                                            ),
-                                          ),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          ))
-                    : (projects.isEmpty
-                        ? Text(
-                            'Log a few entries to see your project breakdown.',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          )
-                        : Column(
-                            children: projects
-                                .map(
-                                  (item) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 15),
-                                    child: _ProjectRow(
-                                      project: item.key,
-                                      minutes: item.value,
-                                      totalMinutes: totalMinutes,
-                                      onTap: () => widget
-                                          .onOpenTimelineFiltered
-                                          ?.call(
-                                            project: item.key,
-                                            from: _weekStart,
-                                            through: _weekEnd.subtract(
-                                              const Duration(days: 1),
-                                            ),
-                                          ),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          )),
+                child: Column(
+                  children: [
+                    if (totalMinutes > 0) ...[
+                      DonutChart(
+                        segments: donutSegments,
+                        totalMinutes: totalMinutes,
+                        selectedIndex: _selectedDonutIndex,
+                        onSegmentSelected: (index) {
+                          HapticFeedback.selectionClick();
+                          setState(() => _selectedDonutIndex = index);
+                        },
+                      ),
+                      const SizedBox(height: 18),
+                      const Divider(height: 1),
+                      const SizedBox(height: 16),
+                    ],
+                    _breakdownMode == _BreakdownMode.category
+                        ? (categories.isEmpty
+                            ? Text(
+                                'Log a few entries to see your category breakdown.',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              )
+                            : Column(
+                                children: categories.asMap().entries
+                                    .map(
+                                      (entry) => Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 15),
+                                        child: _CategoryRow(
+                                          category: entry.value.key,
+                                          minutes: entry.value.value,
+                                          totalMinutes: totalMinutes,
+                                          isSelected:
+                                              _selectedDonutIndex == entry.key,
+                                          onTap: () => widget
+                                              .onOpenTimelineFiltered
+                                              ?.call(
+                                                category: entry.value.key,
+                                                from: _weekStart,
+                                                through: _weekEnd.subtract(
+                                                  const Duration(days: 1),
+                                                ),
+                                              ),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              ))
+                        : (projects.isEmpty
+                            ? Text(
+                                'Log a few entries to see your project breakdown.',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              )
+                            : Column(
+                                children: projects.asMap().entries
+                                    .map(
+                                      (entry) => Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 15),
+                                        child: _ProjectRow(
+                                          project: entry.value.key,
+                                          minutes: entry.value.value,
+                                          totalMinutes: totalMinutes,
+                                          color: projectColors[
+                                              entry.key % projectColors.length],
+                                          isSelected:
+                                              _selectedDonutIndex == entry.key,
+                                          onTap: () => widget
+                                              .onOpenTimelineFiltered
+                                              ?.call(
+                                                project: entry.value.key,
+                                                from: _weekStart,
+                                                through: _weekEnd.subtract(
+                                                  const Duration(days: 1),
+                                                ),
+                                              ),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              )),
+                  ],
+                ),
               ),
+              const SizedBox(height: 30),
+              Text(
+                'Time of Day Distribution',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              _TimeOfDayBreakdown(entries: weekEntries),
               const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.all(18),
@@ -412,6 +472,125 @@ class _InsightsScreenState extends State<InsightsScreen> {
       return 'Most of your work went towards "${projects.first.key}". Keep up the momentum!';
     }
     return 'Most of your recorded time went to ${categories.first.key.toLowerCase()}. Keep the rhythm going.';
+  }
+}
+
+class _TimeOfDayBreakdown extends StatelessWidget {
+  const _TimeOfDayBreakdown({required this.entries});
+
+  final List<WorkEntry> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    var morningMinutes = 0;
+    var afternoonMinutes = 0;
+    var eveningMinutes = 0;
+
+    for (final entry in entries) {
+      final hour = entry.date.hour;
+      if (hour < 12) {
+        morningMinutes += entry.minutes;
+      } else if (hour < 17) {
+        afternoonMinutes += entry.minutes;
+      } else {
+        eveningMinutes += entry.minutes;
+      }
+    }
+
+    final total = morningMinutes + afternoonMinutes + eveningMinutes;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: theme.appSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: theme.appLine),
+      ),
+      child: total == 0
+          ? Text(
+              'No activity recorded for this period yet.',
+              style: theme.textTheme.bodyMedium,
+            )
+          : Column(
+              children: [
+                _TimeOfDayItem(
+                  label: 'Morning (before 12 PM)',
+                  icon: Icons.wb_twilight_rounded,
+                  minutes: morningMinutes,
+                  totalMinutes: total,
+                  color: AppColors.yellow,
+                ),
+                const SizedBox(height: 12),
+                _TimeOfDayItem(
+                  label: 'Afternoon (12 PM - 5 PM)',
+                  icon: Icons.wb_sunny_outlined,
+                  minutes: afternoonMinutes,
+                  totalMinutes: total,
+                  color: AppColors.coral,
+                ),
+                const SizedBox(height: 12),
+                _TimeOfDayItem(
+                  label: 'Evening & Night (5 PM+)',
+                  icon: Icons.bedtime_outlined,
+                  minutes: eveningMinutes,
+                  totalMinutes: total,
+                  color: AppColors.lavender,
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _TimeOfDayItem extends StatelessWidget {
+  const _TimeOfDayItem({
+    required this.label,
+    required this.icon,
+    required this.minutes,
+    required this.totalMinutes,
+    required this.color,
+  });
+
+  final String label;
+  final IconData icon;
+  final int minutes;
+  final int totalMinutes;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = totalMinutes == 0 ? 0.0 : minutes / totalMinutes;
+    final theme = Theme.of(context);
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 8),
+            Text(label, style: theme.textTheme.bodyMedium),
+            const Spacer(),
+            Text(
+              '${(pct * 100).round()}% · ${formatDuration(Duration(minutes: minutes))}',
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: pct,
+            minHeight: 6,
+            backgroundColor: theme.colorScheme.surfaceContainerHighest,
+            valueColor: AlwaysStoppedAnimation(color),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -720,12 +899,14 @@ class _CategoryRow extends StatelessWidget {
     required this.category,
     required this.minutes,
     required this.totalMinutes,
+    this.isSelected = false,
     this.onTap,
   });
 
   final String category;
   final int minutes;
   final int totalMinutes;
+  final bool isSelected;
   final VoidCallback? onTap;
 
   @override
@@ -734,54 +915,64 @@ class _CategoryRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: categoryColor(
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? Theme.of(context).appForestLight.withValues(alpha: 0.4)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: categoryColor(
+                      category,
+                      dark: Theme.of(context).brightness == Brightness.dark,
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Text(category, style: Theme.of(context).textTheme.titleMedium),
+                const Spacer(),
+                Text(
+                  '${(percentage * 100).round()}%  ·  ${formatDuration(Duration(minutes: minutes))}',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                if (onTap != null) ...[
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 16,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(5),
+              child: LinearProgressIndicator(
+                value: percentage,
+                minHeight: 7,
+                backgroundColor:
+                    Theme.of(context).colorScheme.surfaceContainerHighest,
+                valueColor: AlwaysStoppedAnimation(
+                  categoryColor(
                     category,
                     dark: Theme.of(context).brightness == Brightness.dark,
                   ),
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 9),
-              Text(category, style: Theme.of(context).textTheme.titleMedium),
-              const Spacer(),
-              Text(
-                '${(percentage * 100).round()}%  ·  ${formatDuration(Duration(minutes: minutes))}',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              if (onTap != null) ...[
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(5),
-            child: LinearProgressIndicator(
-              value: percentage,
-              minHeight: 7,
-              backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-              valueColor: AlwaysStoppedAnimation(
-                categoryColor(
-                  category,
-                  dark: Theme.of(context).brightness == Brightness.dark,
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -792,12 +983,16 @@ class _ProjectRow extends StatelessWidget {
     required this.project,
     required this.minutes,
     required this.totalMinutes,
+    required this.color,
+    this.isSelected = false,
     this.onTap,
   });
 
   final String project;
   final int minutes;
   final int totalMinutes;
+  final Color color;
+  final bool isSelected;
   final VoidCallback? onTap;
 
   @override
@@ -806,50 +1001,60 @@ class _ProjectRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.folder_outlined,
-                size: 15,
-                color: Theme.of(context).appForest,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  project,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '${(percentage * 100).round()}%  ·  ${formatDuration(Duration(minutes: minutes))}',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              if (onTap != null) ...[
-                const SizedBox(width: 4),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? Theme.of(context).appForestLight.withValues(alpha: 0.4)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
                 Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
+                  Icons.folder_outlined,
+                  size: 15,
+                  color: color,
                 ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    project,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${(percentage * 100).round()}%  ·  ${formatDuration(Duration(minutes: minutes))}',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                if (onTap != null) ...[
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 16,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ],
               ],
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(5),
-            child: LinearProgressIndicator(
-              value: percentage,
-              minHeight: 7,
-              backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-              valueColor: AlwaysStoppedAnimation(Theme.of(context).appForest),
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(5),
+              child: LinearProgressIndicator(
+                value: percentage,
+                minHeight: 7,
+                backgroundColor:
+                    Theme.of(context).colorScheme.surfaceContainerHighest,
+                valueColor: AlwaysStoppedAnimation(color),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

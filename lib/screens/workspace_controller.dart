@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/work_tracker_repository.dart';
@@ -26,6 +28,13 @@ class WorkspaceController extends ChangeNotifier {
   String _themeMode = 'system';
   int _weeklyGoalHours = 0;
 
+  // Live Focus Timer state
+  final Stopwatch _stopwatch = Stopwatch();
+  Timer? _timerTicker;
+  String _timerTitle = '';
+  String _timerProject = '';
+  String _timerCategory = 'Build';
+
   /// Invoked when a background save fails so the shell can surface a snackbar.
   void Function()? onSaveError;
 
@@ -40,6 +49,51 @@ class WorkspaceController extends ChangeNotifier {
   int get reminderMinute => _reminderMinute;
   String get themeMode => _themeMode;
   int get weeklyGoalHours => _weeklyGoalHours;
+
+  bool get isTimerRunning => _stopwatch.isRunning;
+  Duration get timerElapsed => _stopwatch.elapsed;
+  bool get hasTimerActive => _stopwatch.elapsedMilliseconds > 0;
+  String get timerTitle => _timerTitle;
+  String get timerProject => _timerProject.isEmpty
+      ? (_projects.isEmpty ? 'Work Tracker' : _projects.first)
+      : _timerProject;
+  String get timerCategory => _timerCategory;
+
+  void startTimer() {
+    _stopwatch.start();
+    _timerTicker?.cancel();
+    _timerTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void pauseTimer() {
+    _stopwatch.stop();
+    _timerTicker?.cancel();
+    notifyListeners();
+  }
+
+  void resetTimer() {
+    _stopwatch.reset();
+    _stopwatch.stop();
+    _timerTicker?.cancel();
+    _timerTitle = '';
+    notifyListeners();
+  }
+
+  void updateTimerDetails({String? title, String? project, String? category}) {
+    if (title != null) _timerTitle = title;
+    if (project != null) _timerProject = project;
+    if (category != null) _timerCategory = category;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _timerTicker?.cancel();
+    super.dispose();
+  }
 
   Future<void> load() async {
     try {

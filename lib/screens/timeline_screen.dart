@@ -353,13 +353,19 @@ class TimelineScreenState extends State<TimelineScreen> {
           ),
         ),
       );
-      for (final entry in dayEntries) {
+      for (var i = 0; i < dayEntries.length; i++) {
+        final entry = dayEntries[i];
+        final isFirst = i == 0;
+        final isLast = i == dayEntries.length - 1;
         widgets.add(
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: WorkEntryTile(
               key: ValueKey('timeline-entry-${entry.id}'),
               entry: entry,
+              showTimelineNode: true,
+              isFirstInGroup: isFirst,
+              isLastInGroup: isLast,
               onTap: () => showEntryDetailSheet(
                 context,
                 entry: entry,

@@ -6,10 +6,11 @@ import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
+import '../widgets/radial_goal_gauge.dart';
 import '../widgets/work_entry_editor.dart';
 import '../widgets/work_entry_tile.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({
     required this.entries,
     required this.projects,
@@ -32,21 +33,34 @@ class HomeScreen extends StatelessWidget {
   final ValueChanged<WorkEntry> onEditEntry;
   final VoidCallback onOpenTimeline;
   final ValueChanged<WorkEntry> onDeleteEntry;
-  final void Function({String? category, String? project, DateTime? from, DateTime? through})?
-      onOpenTimelineFiltered;
+  final void Function({
+    String? category,
+    String? project,
+    DateTime? from,
+    DateTime? through,
+  })?
+  onOpenTimelineFiltered;
   final VoidCallback? onOpenInsights;
   final int weeklyGoalHours;
   final DateTime? now;
 
-  DateTime get _effectiveNow => now ?? DateTime.now();
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  DateTime? _selectedDay;
+
+  DateTime get _effectiveNow => widget.now ?? DateTime.now();
 
   List<WorkEntry> get _sortedEntries {
-    final sorted = [...entries];
+    final sorted = [...widget.entries];
     sorted.sort((a, b) => b.date.compareTo(a.date));
     return sorted;
   }
 
-  DateTime get _weekStart => weekStartFor(_effectiveNow, monday: weekStartsMonday);
+  DateTime get _weekStart =>
+      weekStartFor(_effectiveNow, monday: widget.weekStartsMonday);
 
   DateTime get _weekEnd => DateTime(
         _weekStart.year,
@@ -54,7 +68,7 @@ class HomeScreen extends StatelessWidget {
         _weekStart.day + 7,
       );
 
-  List<WorkEntry> get _thisWeekEntries => entries
+  List<WorkEntry> get _thisWeekEntries => widget.entries
       .where(
         (entry) =>
             !calendarDate(entry.date).isBefore(_weekStart) &&
@@ -69,9 +83,108 @@ class HomeScreen extends StatelessWidget {
       );
 
   int get _todayMinutes {
-    return entries
-        .where((entry) => calendarDate(entry.date) == calendarDate(_effectiveNow))
+    return widget.entries
+        .where(
+          (entry) => calendarDate(entry.date) == calendarDate(_effectiveNow),
+        )
         .fold(0, (total, entry) => total + entry.minutes);
+  }
+
+  DateTime get _activeDisplayDay => _selectedDay ?? calendarDate(_effectiveNow);
+
+  bool get _isDisplayingToday =>
+      calendarDate(_activeDisplayDay) == calendarDate(_effectiveNow);
+
+  List<WorkEntry> get _displayDayEntries {
+    return widget.entries
+        .where(
+          (entry) => calendarDate(entry.date) == calendarDate(_activeDisplayDay),
+        )
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  int get _activeDisplayDayMinutes {
+    return _displayDayEntries.fold(0, (total, entry) => total + entry.minutes);
+  }
+
+  List<_SmartPreset> get _smartPresets {
+    final presets = <_SmartPreset>[];
+    final counts = <String, int>{};
+    final entryMap = <String, WorkEntry>{};
+
+    for (final entry in widget.entries) {
+      final key = '${entry.title}|${entry.project}|${entry.category}|${entry.duration.inMinutes}';
+      counts[key] = (counts[key] ?? 0) + 1;
+      entryMap[key] = entry;
+    }
+
+    final sortedKeys = counts.keys.toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+
+    for (final key in sortedKeys.take(3)) {
+      final entry = entryMap[key]!;
+      presets.add(
+        _SmartPreset(
+          title: entry.title,
+          project: entry.project,
+          category: entry.category,
+          duration: entry.duration,
+        ),
+      );
+    }
+
+    if (presets.isEmpty) {
+      final defaultProject = widget.projects.isEmpty
+          ? 'Work Tracker'
+          : widget.projects.first;
+      presets.addAll([
+        _SmartPreset(
+          title: 'Daily standup',
+          project: defaultProject,
+          category: 'Meetings',
+          duration: const Duration(minutes: 15),
+        ),
+        _SmartPreset(
+          title: 'Code review',
+          project: defaultProject,
+          category: 'Build',
+          duration: const Duration(minutes: 30),
+        ),
+        _SmartPreset(
+          title: 'Deep work sprint',
+          project: defaultProject,
+          category: 'Build',
+          duration: const Duration(hours: 1, minutes: 30),
+        ),
+      ]);
+    }
+
+    return presets;
+  }
+
+  void _logPreset(_SmartPreset preset) {
+    HapticFeedback.selectionClick();
+    final newEntry = WorkEntry(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      title: preset.title,
+      project: preset.project,
+      duration: preset.duration,
+      date: _activeDisplayDay,
+      category: preset.category,
+    );
+    widget.onAddEntry(newEntry);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Logged "${preset.title}"'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => widget.onDeleteEntry(newEntry),
+          ),
+        ),
+      );
   }
 
   @override
@@ -88,7 +201,7 @@ class HomeScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
             children: [
               _Header(date: _effectiveNow),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -111,11 +224,25 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(width: 12),
                   _QuickLogButton(
                     compact: compact,
-                    onPressed: () => _showEntrySheet(context),
+                    onPressed: () => _showEntrySheet(
+                      context,
+                      targetDate: _activeDisplayDay,
+                    ),
                   ),
                 ],
               ),
-              SizedBox(height: compact ? 18 : 22),
+              const SizedBox(height: 18),
+              _WeekDayStrip(
+                weekStart: _weekStart,
+                selectedDay: _activeDisplayDay,
+                today: today,
+                entries: widget.entries,
+                onSelectDay: (day) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _selectedDay = day);
+                },
+              ),
+              const SizedBox(height: 16),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -126,10 +253,13 @@ class HomeScreen extends StatelessWidget {
                       icon: Icons.wb_sunny_outlined,
                       color: AppColors.yellow,
                       onTap: () {
-                        if (onOpenTimelineFiltered != null) {
-                          onOpenTimelineFiltered!(from: today, through: today);
+                        if (widget.onOpenTimelineFiltered != null) {
+                          widget.onOpenTimelineFiltered!(
+                            from: today,
+                            through: today,
+                          );
                         } else {
-                          onOpenTimeline();
+                          widget.onOpenTimeline();
                         }
                       },
                     ),
@@ -141,7 +271,7 @@ class HomeScreen extends StatelessWidget {
                       value: '${_thisWeekEntries.length}',
                       icon: Icons.check_circle_outline_rounded,
                       color: AppColors.coral,
-                      onTap: onOpenInsights ?? onOpenTimeline,
+                      onTap: widget.onOpenInsights ?? widget.onOpenTimeline,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -153,47 +283,66 @@ class HomeScreen extends StatelessWidget {
                       color: AppColors.lavender,
                       onTap: () => showActivityHeatmap(
                         context,
-                        entries,
+                        widget.entries,
                         now: _effectiveNow,
                       ),
                     ),
                   ),
                 ],
               ),
-              if (weeklyGoalHours > 0) ...[
+              if (widget.weeklyGoalHours > 0) ...[
                 const SizedBox(height: 16),
-                _WeeklyGoalCard(
-                  goalHours: weeklyGoalHours,
+                RadialGoalGauge(
+                  goalHours: widget.weeklyGoalHours,
                   loggedMinutes: _thisWeekMinutes,
-                  onTap: onOpenInsights,
+                  onTap: widget.onOpenInsights,
                 ),
               ],
               const SizedBox(height: 20),
               _LiveFocusTimer(
-                projects: projects,
-                onLogSession: (entry) => onAddEntry(entry),
+                projects: widget.projects,
+                onLogSession: (entry) => widget.onAddEntry(entry),
                 onOpenEditor: (initialEntry) => _showEntrySheet(
                   context,
                   initialEntry: initialEntry,
                   isNewEntry: true,
                 ),
               ),
+              const SizedBox(height: 20),
+              _SmartPresetsSection(
+                presets: _smartPresets,
+                onTapPreset: _logPreset,
+              ),
               const SizedBox(height: 26),
               _SectionHeader(
-                title: 'Recent work',
+                title: _isDisplayingToday
+                    ? 'Recent work'
+                    : '${shortDayLabel(_activeDisplayDay)} work',
                 actionLabel: 'See timeline',
-                onPressed: onOpenTimeline,
+                trailingSubtitle: _isDisplayingToday
+                    ? null
+                    : formatDuration(Duration(minutes: _activeDisplayDayMinutes)),
+                onPressed: widget.onOpenTimeline,
               ),
               const SizedBox(height: 12),
-              if (recentEntries.isEmpty)
-                _EmptyEntries(onLog: () => _showEntrySheet(context))
+              if ((_isDisplayingToday ? recentEntries : _displayDayEntries).isEmpty)
+                _EmptyEntries(
+                  label: _isDisplayingToday
+                      ? 'Start with the work you finished today.'
+                      : 'No work recorded for ${shortDayLabel(_activeDisplayDay)}.',
+                  onLog: () => _showEntrySheet(
+                    context,
+                    targetDate: _activeDisplayDay,
+                  ),
+                )
               else
-                ...recentEntries.map(
+                ...(_isDisplayingToday ? recentEntries : _displayDayEntries).map(
                   (entry) => Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: WorkEntryTile(
                       key: ValueKey('home-entry-${entry.id}'),
                       entry: entry,
+                      showDate: !_isDisplayingToday,
                       onTap: () => showEntryDetailSheet(
                         context,
                         entry: entry,
@@ -211,9 +360,16 @@ class HomeScreen extends StatelessWidget {
                 ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: () => _showEntrySheet(context),
+                onPressed: () => _showEntrySheet(
+                  context,
+                  targetDate: _activeDisplayDay,
+                ),
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Log another entry'),
+                label: Text(
+                  _isDisplayingToday
+                      ? 'Log another entry'
+                      : 'Log entry for ${shortDayLabel(_activeDisplayDay)}',
+                ),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(50),
                 ),
@@ -227,7 +383,7 @@ class HomeScreen extends StatelessWidget {
 
   int get _activeDayCount {
     final days = <DateTime>{};
-    for (final entry in entries) {
+    for (final entry in widget.entries) {
       final day = calendarDate(entry.date);
       if (!day.isAfter(calendarDate(_effectiveNow))) days.add(day);
     }
@@ -289,12 +445,13 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
     );
-    if (context.mounted && confirmed == true) onDeleteEntry(entry);
+    if (context.mounted && confirmed == true) widget.onDeleteEntry(entry);
   }
 
   Future<void> _showEntrySheet(
     BuildContext context, {
     WorkEntry? initialEntry,
+    DateTime? targetDate,
     bool isDuplicate = false,
     bool isNewEntry = false,
   }) async {
@@ -305,13 +462,25 @@ class HomeScreen extends StatelessWidget {
     final suggestedCategory = isNew && _sortedEntries.isNotEmpty
         ? _sortedEntries.first.category
         : null;
+
+    final entryToEdit = initialEntry != null && targetDate != null && isNew
+        ? initialEntry.copyWith(date: targetDate)
+        : (initialEntry ?? (targetDate != null ? WorkEntry(
+            id: '',
+            title: '',
+            project: '',
+            duration: const Duration(hours: 1),
+            date: targetDate,
+            category: 'Build',
+          ) : null));
+
     final result = await showModalBottomSheet<WorkEntry>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => WorkEntryEditor(
-        projects: projects,
-        entry: initialEntry,
+        projects: widget.projects,
+        entry: entryToEdit,
         suggestedProject: suggestedProject,
         suggestedCategory: suggestedCategory,
         isDuplicate: isDuplicate || isNewEntry,
@@ -319,92 +488,196 @@ class HomeScreen extends StatelessWidget {
     );
     if (!context.mounted || result == null) return;
     if (isNew) {
-      onAddEntry(result);
+      widget.onAddEntry(result);
     } else {
-      onEditEntry(result);
+      widget.onEditEntry(result);
     }
   }
 }
 
-class _WeeklyGoalCard extends StatelessWidget {
-  const _WeeklyGoalCard({
-    required this.goalHours,
-    required this.loggedMinutes,
-    this.onTap,
+class _SmartPreset {
+  const _SmartPreset({
+    required this.title,
+    required this.project,
+    required this.category,
+    required this.duration,
   });
 
-  final int goalHours;
-  final int loggedMinutes;
-  final VoidCallback? onTap;
+  final String title;
+  final String project;
+  final String category;
+  final Duration duration;
+}
+
+class _SmartPresetsSection extends StatelessWidget {
+  const _SmartPresetsSection({
+    required this.presets,
+    required this.onTapPreset,
+  });
+
+  final List<_SmartPreset> presets;
+  final ValueChanged<_SmartPreset> onTapPreset;
 
   @override
   Widget build(BuildContext context) {
-    final goalMinutes = goalHours * 60;
-    final progress = goalMinutes == 0
-        ? 0.0
-        : (loggedMinutes / goalMinutes).clamp(0.0, 1.0);
-    final percent = (progress * 100).round();
-    final remainingMinutes = math.max(0, goalMinutes - loggedMinutes);
     final theme = Theme.of(context);
-
-    return Material(
-      color: theme.appSurface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: theme.appLine),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.flag_outlined,
-                    size: 18,
-                    color: theme.appForest,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Weekly Goal',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const Spacer(),
-                  Text(
-                    '$percent%  ·  ${formatDuration(Duration(minutes: loggedMinutes))} / ${goalHours}h',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.appForest,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              Icons.flash_on_rounded,
+              size: 15,
+              color: AppColors.yellow,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              'QUICK PRESETS',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.appMutedInk,
+                fontSize: 11,
+                letterSpacing: 1.1,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: presets.map((preset) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ActionChip(
+                  avatar: Icon(
+                    categoryIcon(preset.category),
+                    size: 15,
+                    color: categoryColor(
+                      preset.category,
+                      dark: theme.brightness == Brightness.dark,
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 8,
-                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    progress >= 1.0 ? AppColors.coral : theme.appForest,
+                  label: Text(
+                    '+ ${preset.title} (${formatDuration(preset.duration)})',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  onPressed: () => onTapPreset(preset),
+                  side: BorderSide(color: theme.appLine),
+                  backgroundColor: theme.appSurface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                remainingMinutes == 0
-                    ? 'Goal reached for this week! 🎉'
-                    : '${formatDuration(Duration(minutes: remainingMinutes))} remaining to reach your ${goalHours}h target',
-                style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
-              ),
-            ],
+              );
+            }).toList(),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _WeekDayStrip extends StatelessWidget {
+  const _WeekDayStrip({
+    required this.weekStart,
+    required this.selectedDay,
+    required this.today,
+    required this.entries,
+    required this.onSelectDay,
+  });
+
+  final DateTime weekStart;
+  final DateTime selectedDay;
+  final DateTime today;
+  final List<WorkEntry> entries;
+  final ValueChanged<DateTime> onSelectDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final days = List.generate(7, (i) => weekStart.add(Duration(days: i)));
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: theme.appSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: theme.appLine),
+      ),
+      child: Row(
+        children: days.map((day) {
+          final isSelected = calendarDate(day) == calendarDate(selectedDay);
+          final isToday = calendarDate(day) == calendarDate(today);
+          final isFuture = calendarDate(day).isAfter(calendarDate(today));
+
+          final dayMinutes = entries
+              .where((e) => calendarDate(e.date) == calendarDate(day))
+              .fold(0, (sum, e) => sum + e.minutes);
+
+          return Expanded(
+            child: InkWell(
+              onTap: () => onSelectDay(day),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? theme.appForest
+                      : (isToday
+                          ? theme.appForestLight.withValues(alpha: 0.5)
+                          : Colors.transparent),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      shortWeekday(day.weekday),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isSelected
+                            ? theme.appOnForest
+                            : (isFuture
+                                ? theme.appMutedInk.withValues(alpha: 0.5)
+                                : theme.appMutedInk),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${day.day}',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: isToday || isSelected
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                        color: isSelected
+                            ? theme.appOnForest
+                            : (isFuture
+                                ? theme.appInk.withValues(alpha: 0.4)
+                                : theme.appInk),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: dayMinutes > 0
+                            ? (isSelected
+                                ? AppColors.coral
+                                : theme.appForest)
+                            : Colors.transparent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -904,18 +1177,34 @@ class _SectionHeader extends StatelessWidget {
   const _SectionHeader({
     required this.title,
     required this.actionLabel,
+    this.trailingSubtitle,
     required this.onPressed,
   });
 
   final String title;
   final String actionLabel;
+  final String? trailingSubtitle;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleLarge),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            if (trailingSubtitle != null)
+              Text(
+                trailingSubtitle!,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).appForest,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+              ),
+          ],
+        ),
         const Spacer(),
         TextButton(
           onPressed: onPressed,
@@ -939,8 +1228,12 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _EmptyEntries extends StatelessWidget {
-  const _EmptyEntries({required this.onLog});
+  const _EmptyEntries({
+    this.label = 'Start with the work you finished today.',
+    required this.onLog,
+  });
 
+  final String label;
   final VoidCallback onLog;
 
   @override
@@ -969,7 +1262,7 @@ class _EmptyEntries extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Start with the work you finished today.',
+            label,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
@@ -977,7 +1270,7 @@ class _EmptyEntries extends StatelessWidget {
           FilledButton.icon(
             onPressed: onLog,
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Log your first entry'),
+            label: const Text('Log entry'),
           ),
         ],
       ),
