@@ -46,7 +46,9 @@ String shortMonth(int month) => _monthNames[month - 1];
 String shortDayLabel(DateTime value, {DateTime? now}) {
   final today = calendarDate(now ?? DateTime.now());
   final day = calendarDate(value);
-  final difference = today.difference(day).inDays;
+  final difference = DateTime.utc(today.year, today.month, today.day)
+      .difference(DateTime.utc(day.year, day.month, day.day))
+      .inDays;
   if (difference == 0) return 'Today';
   if (difference == 1) return 'Yesterday';
   return '${shortMonth(day.month)} ${day.day}';

@@ -8,6 +8,7 @@ class WorkEntryEditor extends StatefulWidget {
   const WorkEntryEditor({
     required this.projects,
     this.entry,
+    this.initialDate,
     this.suggestedProject,
     this.suggestedCategory,
     this.isDuplicate = false,
@@ -16,6 +17,7 @@ class WorkEntryEditor extends StatefulWidget {
 
   final List<String> projects;
   final WorkEntry? entry;
+  final DateTime? initialDate;
   final String? suggestedProject;
   final String? suggestedCategory;
   final bool isDuplicate;
@@ -61,7 +63,10 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
         ? widget.suggestedCategory!
         : workCategories.first;
     _date = calendarDate(
-      widget.isDuplicate ? DateTime.now() : (entry?.date ?? DateTime.now()),
+      widget.initialDate ??
+          (widget.isDuplicate
+              ? DateTime.now()
+              : (entry?.date ?? DateTime.now())),
     );
   }
 

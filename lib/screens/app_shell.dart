@@ -258,6 +258,10 @@ class _AppShellState extends State<AppShell> {
       projects: projects,
       weekStartsMonday: _workspace.weekStartsMonday,
       remindersEnabled: _workspace.remindersEnabled,
+      reminderHour: _workspace.reminderHour,
+      reminderMinute: _workspace.reminderMinute,
+      themeMode: _workspace.themeMode,
+      weeklyGoalHours: _workspace.weeklyGoalHours,
       isInitialized: true,
     );
   }

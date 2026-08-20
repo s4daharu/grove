@@ -305,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onOpenEditor: (initialEntry) => _showEntrySheet(
                   context,
                   initialEntry: initialEntry,
-                  isNewEntry: true,
+                  isDuplicate: true,
                 ),
               ),
               const SizedBox(height: 20),
@@ -389,13 +389,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     var cursor = calendarDate(_effectiveNow);
     if (!days.contains(cursor)) {
-      cursor = cursor.subtract(const Duration(days: 1));
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
     }
 
     var count = 0;
     while (days.contains(cursor)) {
       count++;
-      cursor = cursor.subtract(const Duration(days: 1));
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
     }
     return count;
   }
@@ -410,10 +410,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void _duplicateEntry(BuildContext context, WorkEntry entry) {
     _showEntrySheet(
       context,
-      initialEntry: entry.copyWith(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        date: calendarDate(_effectiveNow),
-      ),
+      initialEntry: entry,
+      targetDate: calendarDate(_effectiveNow),
       isDuplicate: true,
     );
   }
@@ -453,9 +451,8 @@ class _HomeScreenState extends State<HomeScreen> {
     WorkEntry? initialEntry,
     DateTime? targetDate,
     bool isDuplicate = false,
-    bool isNewEntry = false,
   }) async {
-    final isNew = initialEntry == null || isDuplicate || isNewEntry;
+    final isNew = initialEntry == null || isDuplicate;
     final suggestedProject = isNew && _sortedEntries.isNotEmpty
         ? _sortedEntries.first.project
         : null;
@@ -463,27 +460,17 @@ class _HomeScreenState extends State<HomeScreen> {
         ? _sortedEntries.first.category
         : null;
 
-    final entryToEdit = initialEntry != null && targetDate != null && isNew
-        ? initialEntry.copyWith(date: targetDate)
-        : (initialEntry ?? (targetDate != null ? WorkEntry(
-            id: '',
-            title: '',
-            project: '',
-            duration: const Duration(hours: 1),
-            date: targetDate,
-            category: 'Build',
-          ) : null));
-
     final result = await showModalBottomSheet<WorkEntry>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => WorkEntryEditor(
         projects: widget.projects,
-        entry: entryToEdit,
+        entry: initialEntry,
+        initialDate: targetDate,
         suggestedProject: suggestedProject,
         suggestedCategory: suggestedCategory,
-        isDuplicate: isDuplicate || isNewEntry,
+        isDuplicate: isDuplicate,
       ),
     );
     if (!context.mounted || result == null) return;
@@ -596,7 +583,10 @@ class _WeekDayStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final days = List.generate(7, (i) => weekStart.add(Duration(days: i)));
+    final days = List.generate(
+      7,
+      (i) => DateTime(weekStart.year, weekStart.month, weekStart.day + i),
+    );
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -1301,7 +1291,7 @@ class _ActivityHeatmap extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveNow = now ?? DateTime.now();
     final today = calendarDate(effectiveNow);
-    final firstDay = today.subtract(const Duration(days: 83));
+    final firstDay = DateTime(today.year, today.month, today.day - 83);
     final minutesByDay = <DateTime, int>{};
     for (final entry in entries) {
       final day = calendarDate(entry.date);
@@ -1315,13 +1305,13 @@ class _ActivityHeatmap extends StatelessWidget {
     }
 
     final weeks = <List<DateTime>>[];
-    var cursor = today.subtract(Duration(days: (today.weekday - 1)));
+    var cursor = DateTime(today.year, today.month, today.day - (today.weekday - 1));
     for (var week = 0; week < 12; week++) {
       final days = List.generate(7, (index) {
-        return cursor.add(Duration(days: index));
+        return DateTime(cursor.year, cursor.month, cursor.day + index);
       });
       weeks.add(days);
-      cursor = cursor.subtract(const Duration(days: 7));
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 7);
     }
     weeks.sort((a, b) => a.first.compareTo(b.first));
 

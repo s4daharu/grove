@@ -309,17 +309,17 @@ class WorkspaceController extends ChangeNotifier {
         _projects.any(
           (project) =>
               project.toLowerCase() == trimmedName.toLowerCase() &&
-              project != oldName,
+              project.toLowerCase() != oldName.toLowerCase(),
         )) {
       return false;
     }
 
     _projects = _projects
-        .map((project) => project == oldName ? trimmedName : project)
+        .map((project) => project.toLowerCase() == oldName.toLowerCase() ? trimmedName : project)
         .toList(growable: false);
     _entries = _entries
         .map(
-          (entry) => entry.project == oldName
+          (entry) => entry.project.toLowerCase() == oldName.toLowerCase()
               ? entry.copyWith(project: trimmedName)
               : entry,
         )
@@ -331,9 +331,9 @@ class WorkspaceController extends ChangeNotifier {
 
   bool deleteProject(String project) {
     if (_projects.length <= 1) return false;
-    if (_entries.any((entry) => entry.project == project)) return false;
+    if (_entries.any((entry) => entry.project.toLowerCase() == project.toLowerCase())) return false;
     _projects = _projects
-        .where((item) => item != project)
+        .where((item) => item.toLowerCase() != project.toLowerCase())
         .toList(growable: false);
     notifyListeners();
     _saveWorkspace();

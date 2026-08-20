@@ -32,3 +32,6 @@ android/app/*.keystore
 
 # macOS files
 .DS_Store
+
+# Tool artifacts
+.commandcode/

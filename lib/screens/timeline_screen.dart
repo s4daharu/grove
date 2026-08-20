@@ -403,10 +403,8 @@ class TimelineScreenState extends State<TimelineScreen> {
       useSafeArea: true,
       backgroundColor: Theme.of(context).appSurface,
       builder: (_) => WorkEntryEditor(
-        entry: entry.copyWith(
-          id: DateTime.now().microsecondsSinceEpoch.toString(),
-          date: calendarDate(DateTime.now()),
-        ),
+        entry: entry,
+        initialDate: calendarDate(DateTime.now()),
         projects: widget.projects,
         isDuplicate: true,
       ),

@@ -652,7 +652,7 @@ class _WeekNavigator extends StatelessWidget {
       'Nov',
       'Dec',
     ];
-    final end = weekStart.add(const Duration(days: 6));
+    final end = DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
     return '${months[weekStart.month - 1]} ${weekStart.day} - '
         '${months[end.month - 1]} ${end.day}';
   }

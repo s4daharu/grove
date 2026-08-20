@@ -480,4 +480,63 @@ void main() {
 
     expect(find.text('Work Tracker'), findsWidgets);
   });
+
+  testWidgets('can log work from dashboard button and save entry', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: const WorkspaceSnapshot(
+        entries: [],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Log work'), findsOneWidget);
+    await tester.tap(find.text('Log work'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save entry'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'e.g. Fixed checkout edge case'),
+      'Implemented new feature',
+    );
+    await tester.tap(find.text('Save entry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Implemented new feature'), findsOneWidget);
+    expect(repository.saveWorkspaceCalls, 1);
+    expect(repository.snapshot?.entries?.length, 1);
+    expect(repository.snapshot?.entries?.first.id.isNotEmpty, isTrue);
+    expect(repository.snapshot?.entries?.first.title, 'Implemented new feature');
+  });
+
+  testWidgets('can log work using quick preset and save entry', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: const WorkspaceSnapshot(
+        entries: [],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    final presetFinder = find.textContaining('Daily standup');
+    expect(presetFinder, findsOneWidget);
+    await tester.tap(presetFinder);
+    await tester.pumpAndSettle();
+
+    expect(repository.saveWorkspaceCalls, 1);
+    expect(repository.snapshot?.entries?.length, 1);
+    expect(repository.snapshot?.entries?.first.title, 'Daily standup');
+  });
 }
