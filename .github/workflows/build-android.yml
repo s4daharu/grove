@@ -177,36 +177,44 @@ jobs:
             android-build-${{ runner.os }}-${{ env.APK_ABI }}-${{ hashFiles('pubspec.lock') }}-
             android-build-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}-
 
-      - name: Validate Android signing secrets
+      - name: Setup Android signing keystore
+        id: keystore_setup
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          missing=0
-          for var in RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
-            if [ -z "${!var}" ]; then
-              echo "Missing required GitHub secret: $var"
-              missing=1
-            fi
-          done
-          if [ "$missing" -ne 0 ]; then
-            echo "Configure signing secrets in Settings > Secrets and variables > Actions."
-            exit 1
-          fi
-
-      - name: Create Android release keystore
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-        run: |
           mkdir -p android/keystore
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > android/keystore/release.jks
-          if [ ! -s android/keystore/release.jks ]; then
-            echo "Decoded release keystore is empty."
-            exit 1
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$RELEASE_STORE_PASSWORD" ] && [ -n "$RELEASE_KEY_ALIAS" ] && [ -n "$RELEASE_KEY_PASSWORD" ]; then
+            echo "Using release signing secrets from repository configuration."
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > android/keystore/release.jks
+            if [ ! -s android/keystore/release.jks ]; then
+              echo "Error: Decoded release keystore is empty."
+              exit 1
+            fi
+            echo "SIGNING_STORE_PASSWORD=$RELEASE_STORE_PASSWORD" >> $GITHUB_ENV
+            echo "SIGNING_KEY_ALIAS=$RELEASE_KEY_ALIAS" >> $GITHUB_ENV
+            echo "SIGNING_KEY_PASSWORD=$RELEASE_KEY_PASSWORD" >> $GITHUB_ENV
+            echo "custom_keystore=true" >> $GITHUB_OUTPUT
+          else
+            echo "Repository signing secrets not configured. Generating temporary CI release keystore..."
+            keytool -genkeypair -v \
+              -keystore android/keystore/release.jks \
+              -alias work_tracker \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass worktracker \
+              -keypass worktracker \
+              -dname "CN=WorkTracker, OU=CI, O=WorkTracker, L=Unknown, ST=Unknown, C=US"
+            echo "SIGNING_STORE_PASSWORD=worktracker" >> $GITHUB_ENV
+            echo "SIGNING_KEY_ALIAS=work_tracker" >> $GITHUB_ENV
+            echo "SIGNING_KEY_PASSWORD=worktracker" >> $GITHUB_ENV
+            echo "custom_keystore=false" >> $GITHUB_OUTPUT
+            echo "### ℹ️ Signing Notice" >> $GITHUB_STEP_SUMMARY
+            echo "This build used a CI-generated keystore because GitHub repository secrets are not configured. To use your custom release keystore, add \`RELEASE_KEYSTORE_BASE64\`, \`RELEASE_STORE_PASSWORD\`, \`RELEASE_KEY_ALIAS\`, and \`RELEASE_KEY_PASSWORD\` under repository Settings > Secrets and variables > Actions." >> $GITHUB_STEP_SUMMARY
           fi
-          echo "Release keystore restored."
 
       - name: Patch Android variant
         run: |
@@ -259,9 +267,9 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=false -Dorg.gradle.parallel=true -Dorg.gradle.workers.max=4 -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false
           RELEASE_STORE_FILE: ../keystore/release.jks
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_STORE_PASSWORD: ${{ env.SIGNING_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ env.SIGNING_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ env.SIGNING_KEY_PASSWORD }}
           CI_UNIVERSAL_APK: ${{ (github.event_name == 'workflow_dispatch' && inputs.apk_abi == 'universal') && 'true' || 'false' }}
           CI_FAST_RELEASE: ${{ (github.event_name != 'workflow_dispatch' || !inputs.optimize_size) && 'true' || 'false' }}
         run: |
