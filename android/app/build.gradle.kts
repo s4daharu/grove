@@ -24,6 +24,11 @@ val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")
     ?: (keyProperties["keyAlias"] as String?)
 val releaseKeyPassword = System.getenv("RELEASE_KEY_PASSWORD")
     ?: (keyProperties["keyPassword"] as String?)
+val ciFastRelease = (System.getenv("CI_FAST_RELEASE") ?: "false").toBoolean()
+val ciUniversalApk = (System.getenv("CI_UNIVERSAL_APK") ?: "false").toBoolean()
+val isCiBuild = (System.getenv("CI") ?: "false").toBoolean()
+val localFullRelease = (System.getenv("LOCAL_FULL_RELEASE") ?: "false").toBoolean()
+val enableReleaseOptimizations = if (isCiBuild) !ciFastRelease else localFullRelease
 
 val hasReleaseKeystore = !releaseStoreFile.isNullOrBlank() && (
     rootProject.file(releaseStoreFile).exists() || file(releaseStoreFile).exists()
@@ -68,11 +73,27 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            if (isCiBuild && !ciUniversalApk) {
+                excludes += setOf(
+                    "lib/armeabi-v7a/**",
+                    "lib/x86/**",
+                    "lib/x86_64/**",
+                )
+            }
+        }
+    }
+
     buildTypes {
         release {
             if (hasReleaseKeystore) {
                 signingConfig = signingConfigs.getByName("release")
             }
+            isMinifyEnabled = enableReleaseOptimizations
+            isShrinkResources = enableReleaseOptimizations
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }
