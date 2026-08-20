@@ -1,0 +1,502 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      apk_variant:
+        description: 'APK variant to build'
+        required: true
+        type: choice
+        default: normal
+        options:
+          - normal
+          - beta
+          - both
+      apk_abi:
+        description: 'APK ABI packaging'
+        required: true
+        type: choice
+        default: arm64
+        options:
+          - arm64
+          - universal
+      optimize_size:
+        description: 'Manual builds: enable R8/resource shrinking for the smallest APK'
+        required: true
+        type: boolean
+        default: true
+
+run-name: ${{ github.event.head_commit.message || 'Manual Build' }}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: Prepare Build Info
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app_name: ${{ steps.metadata.outputs.app_name }}
+      version: ${{ steps.metadata.outputs.version }}
+      code: ${{ steps.metadata.outputs.code }}
+      variant_matrix: ${{ steps.metadata.outputs.variant_matrix }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract info from pubspec.yaml
+        id: metadata
+        run: |
+          if [ ! -f pubspec.yaml ]; then
+            echo "Error: pubspec.yaml not found"
+            exit 1
+          fi
+
+          APP_NAME="WorkTracker"
+          VERSION_LINE=$(python - <<'PY'
+          from pathlib import Path
+
+          for line in Path("pubspec.yaml").read_text().splitlines():
+              if line.startswith("version:"):
+                  print(line.split(":", 1)[1].strip().strip('"\''))
+                  break
+          PY
+          )
+          VERSION=${VERSION_LINE%%+*}
+
+          if [ -z "$VERSION" ]; then
+            echo "Error: Could not extract version from pubspec.yaml"
+            exit 1
+          fi
+
+          MAJOR=$(echo "$VERSION" | cut -d. -f1)
+          MINOR=$(echo "$VERSION" | cut -d. -f2)
+          PATCH=$(echo "$VERSION" | cut -d. -f3 | cut -d- -f1)
+
+          if [[ ! "$MAJOR" =~ ^[0-9]+$ || ! "$MINOR" =~ ^[0-9]+$ || ! "$PATCH" =~ ^[0-9]+$ ]]; then
+            echo "Error: Unsupported version format '$VERSION'"
+            exit 1
+          fi
+
+          VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+
+          echo "app_name=$APP_NAME" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "code=$VERSION_CODE" >> $GITHUB_OUTPUT
+
+          VARIANT_INPUT="${{ github.event_name == 'workflow_dispatch' && inputs.apk_variant || 'normal' }}"
+          case "$VARIANT_INPUT" in
+            both)
+              VARIANT_MATRIX='["normal","beta"]'
+              ;;
+            normal|beta)
+              VARIANT_MATRIX="[\"$VARIANT_INPUT\"]"
+              ;;
+            *)
+              echo "Error: Invalid apk_variant input '$VARIANT_INPUT'"
+              exit 1
+              ;;
+          esac
+
+          echo "variant_matrix=$VARIANT_MATRIX" >> $GITHUB_OUTPUT
+
+          echo "App Name: $APP_NAME"
+          echo "Extracted version: $VERSION (code: $VERSION_CODE)"
+          echo "APK variant selection: $VARIANT_INPUT"
+          echo "Build matrix: $VARIANT_MATRIX"
+
+  build:
+    name: Build ${{ needs.prepare.outputs.app_name }} (${{ matrix.apk_variant }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        apk_variant: ${{ fromJSON(needs.prepare.outputs.variant_matrix) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      APK_VARIANT: ${{ matrix.apk_variant }}
+      APK_ABI: ${{ github.event_name == 'workflow_dispatch' && inputs.apk_abi || 'arm64' }}
+      IS_BETA_VARIANT: ${{ matrix.apk_variant == 'beta' && 'true' || 'false' }}
+      APP_ID_SUFFIX: ${{ matrix.apk_variant == 'beta' && '.beta' || '' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.1'
+          channel: 'stable'
+          cache: true
+          pub-cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Restore Flutter and Android build caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            android/.gradle
+            build/app/generated
+            build/app/intermediates
+            build/app/kotlin
+            build/app/tmp
+            build/file_picker
+            build/flutter_local_notifications
+            build/share_plus
+            build/shared_preferences_android
+            build/sqlite3_flutter_libs
+          key: android-build-${{ runner.os }}-${{ env.APK_ABI }}-${{ matrix.apk_variant }}-${{ hashFiles('pubspec.lock', 'android/**/*.gradle*', 'android/gradle.properties') }}
+          restore-keys: |
+            android-build-${{ runner.os }}-${{ env.APK_ABI }}-${{ matrix.apk_variant }}-${{ hashFiles('pubspec.lock') }}-
+            android-build-${{ runner.os }}-${{ env.APK_ABI }}-${{ hashFiles('pubspec.lock') }}-
+            android-build-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}-
+
+      - name: Validate Android signing secrets
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for var in RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+            if [ -z "${!var}" ]; then
+              echo "Missing required GitHub secret: $var"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Configure signing secrets in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Create Android release keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p android/keystore
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > android/keystore/release.jks
+          if [ ! -s android/keystore/release.jks ]; then
+            echo "Decoded release keystore is empty."
+            exit 1
+          fi
+          echo "Release keystore restored."
+
+      - name: Patch Android variant
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          gradle_path = Path("android/app/build.gradle.kts")
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          gradle = gradle_path.read_text()
+          manifest = manifest_path.read_text()
+          is_beta = os.environ.get("IS_BETA_VARIANT") == "true"
+
+          gradle = gradle.replace('            applicationIdSuffix = ".beta"\n', '')
+          gradle = gradle.replace('            versionNameSuffix = "-beta"\n', '')
+          if is_beta:
+            needle = '        release {\n'
+            if needle not in gradle:
+              raise SystemExit("release build type block not found")
+            gradle = gradle.replace(
+              needle,
+              needle + '            applicationIdSuffix = ".beta"\n            versionNameSuffix = "-beta"\n',
+              1,
+            )
+
+          label = "Work Tracker Beta" if is_beta else "Work Tracker"
+          if 'android:label="' not in manifest:
+            raise SystemExit("application label not found")
+          import re
+          manifest = re.sub(r'android:label="[^"]*"', f'android:label="{label}"', manifest, count=1)
+
+          gradle_path.write_text(gradle)
+          manifest_path.write_text(manifest)
+          PY
+
+          echo "Variant: ${APK_VARIANT}"
+          echo "Application ID suffix: ${APP_ID_SUFFIX}"
+
+      - name: Tune Gradle for CI
+        run: |
+          cat >> android/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8
+          org.gradle.parallel=true
+          org.gradle.workers.max=4
+          kotlin.daemon.jvmargs=-Xmx1024m -XX:ReservedCodeCacheSize=256m
+          EOF
+
+      - name: Build Release APK
+        timeout-minutes: 25
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=false -Dorg.gradle.parallel=true -Dorg.gradle.workers.max=4 -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false
+          RELEASE_STORE_FILE: ../keystore/release.jks
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          CI_UNIVERSAL_APK: ${{ (github.event_name == 'workflow_dispatch' && inputs.apk_abi == 'universal') && 'true' || 'false' }}
+          CI_FAST_RELEASE: ${{ (github.event_name != 'workflow_dispatch' || !inputs.optimize_size) && 'true' || 'false' }}
+        run: |
+          if [ "${CI_FAST_RELEASE}" = "true" ]; then
+            echo "Fast release mode enabled: minify/resource shrinking disabled."
+          else
+            echo "Size optimized release mode enabled: minify/resource shrinking enabled."
+          fi
+          BUILD_FLAGS="--release --build-name=${{ needs.prepare.outputs.version }} --build-number=${{ needs.prepare.outputs.code }} --split-debug-info=build/symbols --no-pub"
+          if [ "${APK_ABI}" = "arm64" ]; then
+            BUILD_FLAGS="$BUILD_FLAGS --target-platform android-arm64"
+          fi
+          flutter build apk $BUILD_FLAGS
+
+      - name: Add Android SDK build-tools to PATH
+        run: |
+          BUILD_TOOLS_PATH=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -r | head -n 1)
+          echo "Adding $BUILD_TOOLS_PATH to GITHUB_PATH"
+          echo "$BUILD_TOOLS_PATH" >> $GITHUB_PATH
+
+      - name: Locate and verify APK signature
+        id: verify_apk
+        run: |
+          shopt -s nullglob
+          APKS=(build/app/outputs/flutter-apk/*.apk)
+          shopt -u nullglob
+
+          if [ ${#APKS[@]} -eq 0 ]; then
+            echo "Expected release APK not found."
+            exit 1
+          fi
+
+          APK_PATH="${APKS[0]}"
+          echo "Verifying signature of $APK_PATH..."
+          apksigner verify --print-certs "$APK_PATH" | grep "SHA-256" | tee apk_fingerprint.txt
+
+          echo "apk_path=$APK_PATH" >> $GITHUB_OUTPUT
+          echo "### APK Signature Verification" >> $GITHUB_STEP_SUMMARY
+          echo "**Final APK Certificate Fingerprint:**" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat apk_fingerprint.txt >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Verify APK architecture
+        run: |
+          APK_PATH="${{ steps.verify_apk.outputs.apk_path }}"
+          ABI_DIRS=$(unzip -l "$APK_PATH" | grep -Eo 'lib/[^/]+/' | sort -u || true)
+          echo "$ABI_DIRS"
+
+          if [ "${APK_ABI}" = "arm64" ]; then
+            if ! echo "$ABI_DIRS" | grep -q '^lib/arm64-v8a/$'; then
+              echo "Missing required arm64-v8a native libraries"
+              exit 1
+            fi
+
+            if echo "$ABI_DIRS" | grep -qE '^lib/(armeabi|armeabi-v7a|x86|x86_64)/$'; then
+              echo "Unexpected non-arm64 ABIs found in APK"
+              exit 1
+            fi
+          fi
+
+      - name: Rename APK
+        run: |
+          OLD_PATH="${{ steps.verify_apk.outputs.apk_path }}"
+          VARIANT_SUFFIX=""
+          if [ "${IS_BETA_VARIANT}" = "true" ]; then
+            VARIANT_SUFFIX="-beta"
+          fi
+          ABI_SUFFIX=""
+          ABI_LABEL="Universal"
+          if [ "${APK_ABI}" = "arm64" ]; then
+            ABI_SUFFIX="-arm64"
+            ABI_LABEL="ARM64"
+          fi
+          BUILD_SUFFIX="-build-${GITHUB_RUN_NUMBER}"
+          if [ "${GITHUB_RUN_ATTEMPT}" != "1" ]; then
+            BUILD_SUFFIX="${BUILD_SUFFIX}-attempt-${GITHUB_RUN_ATTEMPT}"
+          fi
+          RELEASE_TAG="v${{ needs.prepare.outputs.version }}${VARIANT_SUFFIX}${ABI_SUFFIX}${BUILD_SUFFIX}"
+          RELEASE_NAME="Work Tracker v${{ needs.prepare.outputs.version }}${{ matrix.apk_variant == 'beta' && ' Beta' || '' }} ${ABI_LABEL} Build ${GITHUB_RUN_NUMBER}"
+          NEW_NAME="WorkTracker-v${{ needs.prepare.outputs.version }}${VARIANT_SUFFIX}${ABI_SUFFIX}${BUILD_SUFFIX}.apk"
+          NEW_PATH="build/app/outputs/flutter-apk/$NEW_NAME"
+          mv "$OLD_PATH" "$NEW_PATH"
+          echo "apk_path=$NEW_PATH" >> $GITHUB_ENV
+          echo "apk_name=$NEW_NAME" >> $GITHUB_ENV
+          echo "release_tag=$RELEASE_TAG" >> $GITHUB_ENV
+          echo "release_name=$RELEASE_NAME" >> $GITHUB_ENV
+          echo "release_page_url=https://github.com/${{ github.repository }}/releases/tag/$RELEASE_TAG" >> $GITHUB_ENV
+          echo "release_download_url=https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$NEW_NAME" >> $GITHUB_ENV
+
+      - name: Create GitHub Release with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          retry() {
+            local n=1 max=5 delay=10
+            until "$@"; do
+              if (( n >= max )); then
+                echo "Command failed after $n attempts: $*" >&2
+                return 1
+              fi
+              echo "Command failed (attempt $n/$max); retrying in ${delay}s: $*" >&2
+              sleep "$delay"
+              ((n++))
+              delay=$((delay * 2))
+            done
+          }
+
+          git tag -f "${release_tag}" "${GITHUB_SHA}"
+          git push origin "refs/tags/${release_tag}" --force
+
+          release_flags=()
+          if [ "${IS_BETA_VARIANT}" = "true" ]; then
+            release_flags+=(--prerelease)
+          else
+            release_flags+=(--latest)
+          fi
+
+          if gh release view "${release_tag}" >/dev/null 2>&1; then
+            retry gh release edit "${release_tag}" \
+              --title "${release_name}" \
+              --notes "Automated Android APK build from ${GITHUB_SHA}." \
+              "${release_flags[@]}"
+          else
+            retry gh release create "${release_tag}" \
+              --title "${release_name}" \
+              --notes "Automated Android APK build from ${GITHUB_SHA}." \
+              --target "${GITHUB_SHA}" \
+              "${release_flags[@]}" \
+              || {
+                echo "Release create failed after retries; falling back to edit."
+                retry gh release edit "${release_tag}" \
+                  --title "${release_name}" \
+                  --notes "Automated Android APK build from ${GITHUB_SHA}." \
+                  "${release_flags[@]}"
+              }
+          fi
+
+          retry gh release upload "${release_tag}" "${apk_path}" --clobber
+
+          retry gh release view "${release_tag}" --json assets \
+            | jq -e --arg name "${apk_name}" '.assets[] | select(.name == $name)' >/dev/null
+
+      - name: Build summary
+        run: |
+          echo "## Build Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Version:** ${{ needs.prepare.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Version Code:** ${{ needs.prepare.outputs.code }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Build Type:** release" >> $GITHUB_STEP_SUMMARY
+          echo "**Variant:** ${APK_VARIANT}" >> $GITHUB_STEP_SUMMARY
+          echo "**ABI:** ${APK_ABI}" >> $GITHUB_STEP_SUMMARY
+          echo "**Application ID:** com.worktracker.app${APP_ID_SUFFIX}" >> $GITHUB_STEP_SUMMARY
+          echo "**APK:** ${{ env.apk_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Release:** ${{ env.release_page_url }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Direct Download:** ${{ env.release_download_url }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Build:** #${{ github.run_number }}" >> $GITHUB_STEP_SUMMARY
+
+      - name: Get APK size and check Discord webhook secret
+        id: discord_prep
+        run: |
+          if [ -z "${{ secrets.DISCORD_WEBHOOK_URL }}" ]; then
+            echo "DISCORD_WEBHOOK_URL secret not found. Skipping Discord notification."
+            echo "webhook_present=false" >> $GITHUB_OUTPUT
+          else
+            echo "DISCORD_WEBHOOK_URL secret found."
+            echo "webhook_present=true" >> $GITHUB_OUTPUT
+          fi
+
+          SIZE=$(stat -c%s "${{ env.apk_path }}")
+          echo "size=$SIZE" >> $GITHUB_OUTPUT
+          echo "size_mb=$(($SIZE / 1024 / 1024))" >> $GITHUB_OUTPUT
+          echo "APK size is $SIZE bytes (~$(($SIZE / 1024 / 1024)) MiB)."
+
+      - name: Post APK to Discord (10 MiB or smaller)
+        if: steps.discord_prep.outputs.webhook_present == 'true' && steps.discord_prep.outputs.size <= 10485760
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          APK_PATH: ${{ env.apk_path }}
+          APK_NAME: ${{ env.apk_name }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          APK_VARIANT: ${{ matrix.apk_variant }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          COMMIT_TITLE=$(echo "$COMMIT_MESSAGE" | head -n 1 | cut -c1-100)
+          JSON_PAYLOAD=$(jq -n \
+            --arg version "$VERSION" \
+            --arg variant "$APK_VARIANT" \
+            --arg title "$COMMIT_TITLE" \
+            --arg url "${{ env.release_download_url }}" \
+            '{username: "Work Tracker", content: "Work Tracker v\($version) [\($variant)] build complete.\n`\($title)`\nDirect download: \($url)", tts: false}')
+          curl -sS --fail -X POST "$WEBHOOK_URL" \
+            -F "payload_json=${JSON_PAYLOAD}" \
+            -F "files[0]=@${APK_PATH};type=application/vnd.android.package-archive;filename=${APK_NAME}"
+
+      - name: Post Release link to Discord (>10 MiB)
+        if: steps.discord_prep.outputs.webhook_present == 'true' && steps.discord_prep.outputs.size > 10485760
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          APK_VARIANT: ${{ matrix.apk_variant }}
+          RELEASE_URL: ${{ env.release_download_url }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          COMMIT_TITLE=$(echo "$COMMIT_MESSAGE" | head -n 1 | cut -c1-100)
+          JSON_PAYLOAD=$(jq -n \
+            --arg version "$VERSION" \
+            --arg variant "$APK_VARIANT" \
+            --arg url "$RELEASE_URL" \
+            --arg title "$COMMIT_TITLE" \
+            '{username: "Work Tracker", content: "Work Tracker v\($version) [\($variant)] build complete: \($url)\n`\($title)`"}')
+          curl -sS --fail -H "Content-Type: application/json" -X POST \
+            -d "$JSON_PAYLOAD" \
+            "$WEBHOOK_URL"
+
+      - name: Notify Failure to Discord
+        if: failure()
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          APK_VARIANT: ${{ matrix.apk_variant }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "No Discord webhook found, skipping failure notification."
+            exit 0
+          fi
+
+          COMMIT_TITLE=$(echo "$COMMIT_MESSAGE" | head -n 1 | cut -c1-100)
+          RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          JSON_PAYLOAD=$(jq -n \
+            --arg variant "$APK_VARIANT" \
+            --arg title "$COMMIT_TITLE" \
+            --arg url "$RUN_URL" \
+            '{username: "Work Tracker", content: "Build Failed [\($variant)]\n`\($title)`\nView logs: \($url)"}')
+
+          curl -sS --fail -H "Content-Type: application/json" -X POST \
+            -d "$JSON_PAYLOAD" \
+            "$WEBHOOK_URL"

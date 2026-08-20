@@ -16,6 +16,19 @@ if (keyPropertiesFile.exists()) {
     keyPropertiesFile.inputStream().use { keyProperties.load(it) }
 }
 
+val releaseStoreFile = System.getenv("RELEASE_STORE_FILE")
+    ?: (keyProperties["storeFile"] as String?)
+val releaseStorePassword = System.getenv("RELEASE_STORE_PASSWORD")
+    ?: (keyProperties["storePassword"] as String?)
+val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")
+    ?: (keyProperties["keyAlias"] as String?)
+val releaseKeyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+    ?: (keyProperties["keyPassword"] as String?)
+
+val hasReleaseKeystore = !releaseStoreFile.isNullOrBlank() && (
+    rootProject.file(releaseStoreFile).exists() || file(releaseStoreFile).exists()
+)
+
 android {
     namespace = "com.worktracker.app"
     compileSdk = flutter.compileSdkVersion
@@ -31,6 +44,22 @@ android {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
+    signingConfigs {
+        create("release") {
+            if (hasReleaseKeystore) {
+                val resolvedStoreFile = if (rootProject.file(releaseStoreFile!!).exists()) {
+                    rootProject.file(releaseStoreFile)
+                } else {
+                    file(releaseStoreFile)
+                }
+                storeFile = resolvedStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "com.worktracker.app"
         minSdk = flutter.minSdkVersion
@@ -41,16 +70,7 @@ android {
 
     buildTypes {
         release {
-            if (keyPropertiesFile.exists()) {
-                signingConfigs.create("release") {
-                    keyAlias = keyProperties["keyAlias"] as String?
-                    keyPassword = keyProperties["keyPassword"] as String?
-                    storeFile =
-                        (keyProperties["storeFile"] as String?)?.let {
-                            rootProject.file(it)
-                        }
-                    storePassword = keyProperties["storePassword"] as String?
-                }
+            if (hasReleaseKeystore) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
