@@ -573,7 +573,7 @@ jobs:
           max_telegram_size = 50 * 1024 * 1024
           sent_successfully = False
 
-          extra_args = ["-F", f"message_thread_id={topic_id}"] if topic_id else []
+          extra_args = ["--form-string", f"message_thread_id={topic_id}"] if topic_id else []
 
           if os.path.exists(apk_path) and 0 < file_size_bytes <= max_telegram_size:
               print(f"Uploading APK ({file_size_mb:.1f} MB) to Telegram chat {chat_id}...")
@@ -581,11 +581,11 @@ jobs:
                   "curl", "-sS", "--max-time", "300",
                   "-X", "POST",
                   f"https://api.telegram.org/bot{bot_token}/sendDocument",
-                  "-F", f"chat_id={chat_id}",
+                  "--form-string", f"chat_id={chat_id}",
                   *extra_args,
                   "-F", f"document=@{apk_path};filename={apk_name}",
-                  "-F", f"caption={caption}",
-                  "-F", "parse_mode=HTML"
+                  "--form-string", f"caption={caption}",
+                  "--form-string", "parse_mode=HTML"
               ]
               res = subprocess.run(cmd, capture_output=True, text=True)
               try:
