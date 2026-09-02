@@ -614,14 +614,19 @@ class _RailBrand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final mark = Container(
       width: 42,
       height: 42,
       decoration: BoxDecoration(
-        color: Theme.of(context).appForest,
+        color: theme.appForest,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: const Icon(Icons.insights_rounded, color: AppColors.coral),
+      child: Icon(
+        Icons.insights_rounded,
+        color: isDark ? AppColors.darkPaper : AppColors.coral,
+      ),
     );
 
     if (!extended) return mark;
@@ -633,9 +638,8 @@ class _RailBrand extends StatelessWidget {
         const SizedBox(width: 11),
         Text(
           'WORK TRACKER',
-          style: Theme.of(
-            context,
-          ).textTheme.labelLarge?.copyWith(letterSpacing: 1.1, fontSize: 11),
+          style: theme.textTheme.labelLarge
+              ?.copyWith(letterSpacing: 1.1, fontSize: 11),
         ),
       ],
     );

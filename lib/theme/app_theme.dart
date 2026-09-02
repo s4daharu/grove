@@ -17,7 +17,7 @@ abstract final class AppColors {
   // Dark palette
   static const darkInk = Color(0xFFE4EBE7);
   static const darkMutedInk = Color(0xFF9FADA5);
-  static const darkForest = Color(0xFFB7D9E8);
+  static const darkForest = Color(0xFF38B28B);
   static const darkForestLight = Color(0xFF1E3A34);
   static const darkPaper = Color(0xFF121815);
   static const darkSurface = Color(0xFF1B2420);
@@ -34,10 +34,15 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
       ).copyWith(
         primary: dark ? AppColors.darkForest : AppColors.forest,
         onPrimary: dark ? AppColors.darkPaper : AppColors.white,
+        primaryContainer: dark ? AppColors.darkForestLight : AppColors.forestLight,
+        onPrimaryContainer: dark ? AppColors.darkForest : AppColors.forest,
         secondary: dark ? AppColors.darkCoral : AppColors.coral,
         onSecondary: dark ? AppColors.darkPaper : AppColors.ink,
+        secondaryContainer: dark ? AppColors.darkForestLight : AppColors.forestLight,
+        onSecondaryContainer: dark ? AppColors.darkInk : AppColors.ink,
         surface: dark ? AppColors.darkSurface : AppColors.white,
         onSurface: dark ? AppColors.darkInk : AppColors.ink,
+        surfaceContainerHighest: dark ? AppColors.darkForestLight : const Color(0xFFEBEFEA),
         outline: dark ? AppColors.darkLine : AppColors.line,
       );
 
@@ -124,6 +129,8 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        backgroundColor: colorScheme.primary,
+        foregroundColor: colorScheme.onPrimary,
         minimumSize: const Size(0, 50),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -131,6 +138,7 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        foregroundColor: colorScheme.primary,
         minimumSize: const Size(0, 50),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         side: BorderSide(color: colorScheme.outline),
@@ -139,8 +147,28 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
+        foregroundColor: colorScheme.primary,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
+          if (states.contains(WidgetState.selected)) {
+            return dark ? AppColors.darkForest : AppColors.forest;
+          }
+          return Colors.transparent;
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
+          if (states.contains(WidgetState.selected)) {
+            return dark ? AppColors.darkPaper : AppColors.white;
+          }
+          return dark ? AppColors.darkInk : AppColors.ink;
+        }),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: dark ? AppColors.darkLine : AppColors.line),
+        ),
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(

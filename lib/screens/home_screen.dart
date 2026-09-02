@@ -270,7 +270,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: 'Entries',
                       value: '${_thisWeekEntries.length}',
                       icon: Icons.check_circle_outline_rounded,
-                      color: AppColors.coral,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.darkCoral
+                          : AppColors.coral,
                       onTap: widget.onOpenInsights ?? widget.onOpenTimeline,
                     ),
                   ),
@@ -657,7 +659,9 @@ class _WeekDayStrip extends StatelessWidget {
                         shape: BoxShape.circle,
                         color: dayMinutes > 0
                             ? (isSelected
-                                ? AppColors.coral
+                                ? (theme.brightness == Brightness.dark
+                                    ? AppColors.darkPaper
+                                    : AppColors.coral)
                                 : theme.appForest)
                             : Colors.transparent,
                       ),
@@ -811,14 +815,20 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
                     height: 36,
                     decoration: BoxDecoration(
                       color: isRunning
-                          ? AppColors.coral.withValues(alpha: 0.25)
+                          ? (theme.brightness == Brightness.dark
+                              ? AppColors.darkCoral.withValues(alpha: 0.25)
+                              : AppColors.coral.withValues(alpha: 0.25))
                           : theme.appForestLight,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       isRunning ? Icons.timer_rounded : Icons.timer_outlined,
                       size: 20,
-                      color: isRunning ? AppColors.coral : theme.appForest,
+                      color: isRunning
+                          ? (theme.brightness == Brightness.dark
+                              ? AppColors.darkCoral
+                              : AppColors.coral)
+                          : theme.appForest,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -963,8 +973,12 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
                         FilledButton.icon(
                           onPressed: _logSession,
                           style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.coral,
-                            foregroundColor: AppColors.ink,
+                            backgroundColor: theme.brightness == Brightness.dark
+                                ? AppColors.darkCoral
+                                : AppColors.coral,
+                            foregroundColor: theme.brightness == Brightness.dark
+                                ? AppColors.darkPaper
+                                : AppColors.ink,
                           ),
                           icon: const Icon(Icons.check_rounded),
                           label: const Text('Log'),
@@ -990,6 +1004,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Row(
       children: [
         Container(
@@ -999,7 +1014,10 @@ class _Header extends StatelessWidget {
             color: theme.appForest,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: const Icon(Icons.insights_rounded, color: AppColors.coral),
+          child: Icon(
+            Icons.insights_rounded,
+            color: isDark ? AppColors.darkPaper : AppColors.coral,
+          ),
         ),
         const SizedBox(width: 11),
         Column(
@@ -1015,24 +1033,6 @@ class _Header extends StatelessWidget {
             const SizedBox(height: 2),
             Text(_formatDate(date), style: theme.textTheme.bodyMedium),
           ],
-        ),
-        const Spacer(),
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: theme.appForestLight,
-            shape: BoxShape.circle,
-            border: Border.all(color: theme.appSurface, width: 2),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            'WT',
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.appForest,
-              fontSize: 12,
-            ),
-          ),
         ),
       ],
     );

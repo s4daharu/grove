@@ -71,49 +71,6 @@ class SettingsScreen extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 22),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).appForest,
-                  borderRadius: BorderRadius.circular(22),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      alignment: Alignment.center,
-                      decoration: const BoxDecoration(
-                        color: AppColors.coral,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        'WT',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(color: Theme.of(context).appOnForest),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Your workspace',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(color: Theme.of(context).appOnForest),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${entries.length} entries recorded',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: Theme.of(context).appForestLight),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
               _SettingsGroup(
                 title: 'Preferences',
                 children: [

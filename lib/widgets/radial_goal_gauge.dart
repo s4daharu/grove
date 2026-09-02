@@ -27,6 +27,9 @@ class RadialGoalGauge extends StatelessWidget {
     final remainingMinutes = math.max(0, goalMinutes - loggedMinutes);
     final isGoalReached = progress >= 1.0;
 
+    final isDark = theme.brightness == Brightness.dark;
+    final reachedColor = isDark ? AppColors.darkCoral : AppColors.coral;
+
     return Material(
       color: theme.appSurface,
       borderRadius: BorderRadius.circular(22),
@@ -48,8 +51,8 @@ class RadialGoalGauge extends StatelessWidget {
                   painter: _RadialGoalPainter(
                     progress: progress,
                     trackColor: theme.colorScheme.surfaceContainerHighest,
-                    progressColor: isGoalReached ? AppColors.coral : theme.appForest,
-                    glowColor: (isGoalReached ? AppColors.coral : theme.appForest)
+                    progressColor: isGoalReached ? reachedColor : theme.appForest,
+                    glowColor: (isGoalReached ? reachedColor : theme.appForest)
                         .withValues(alpha: 0.3),
                   ),
                   child: Center(
@@ -64,10 +67,10 @@ class RadialGoalGauge extends StatelessWidget {
                           ),
                         ),
                         if (isGoalReached)
-                          const Icon(
+                          Icon(
                             Icons.check_rounded,
                             size: 14,
-                            color: AppColors.coral,
+                            color: reachedColor,
                           ),
                       ],
                     ),

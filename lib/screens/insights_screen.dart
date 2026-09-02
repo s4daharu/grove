@@ -162,7 +162,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final projectColors = [
-      AppColors.coral,
+      isDark ? AppColors.darkCoral : AppColors.coral,
       AppColors.yellow,
       AppColors.lavender,
       AppColors.blue,
@@ -527,7 +527,9 @@ class _TimeOfDayBreakdown extends StatelessWidget {
                   icon: Icons.wb_sunny_outlined,
                   minutes: afternoonMinutes,
                   totalMinutes: total,
-                  color: AppColors.coral,
+                  color: theme.brightness == Brightness.dark
+                      ? AppColors.darkCoral
+                      : AppColors.coral,
                 ),
                 const SizedBox(height: 12),
                 _TimeOfDayItem(
@@ -737,7 +739,9 @@ class _WeeklyChart extends StatelessWidget {
                     height: height,
                     decoration: BoxDecoration(
                       color: isToday
-                          ? AppColors.coral
+                          ? (Theme.of(context).brightness == Brightness.dark
+                              ? AppColors.darkCoral
+                              : AppColors.coral)
                           : Theme.of(context).appForestLight,
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -829,7 +833,9 @@ class _TrendChart extends StatelessWidget {
                     height: height,
                     decoration: BoxDecoration(
                       color: isAnchor
-                          ? AppColors.coral
+                          ? (Theme.of(context).brightness == Brightness.dark
+                              ? AppColors.darkCoral
+                              : AppColors.coral)
                           : Theme.of(context).appForestLight,
                       borderRadius: BorderRadius.circular(8),
                     ),

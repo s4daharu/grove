@@ -6,7 +6,7 @@ import '../theme/app_theme.dart';
 Color categoryColor(String category, {bool dark = false}) {
   switch (category) {
     case 'Build':
-      return AppColors.coral;
+      return dark ? AppColors.darkCoral : AppColors.coral;
     case 'Meetings':
       return AppColors.blue;
     case 'Planning':

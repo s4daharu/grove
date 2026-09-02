@@ -123,8 +123,12 @@ class TimerMiniPlayer extends StatelessWidget {
                         vertical: 6,
                       ),
                       minimumSize: const Size(0, 32),
-                      backgroundColor: AppColors.coral,
-                      foregroundColor: AppColors.ink,
+                      backgroundColor: theme.brightness == Brightness.dark
+                          ? AppColors.darkCoral
+                          : AppColors.coral,
+                      foregroundColor: theme.brightness == Brightness.dark
+                          ? AppColors.darkPaper
+                          : AppColors.ink,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -192,6 +196,10 @@ class _PulsingDotState extends State<_PulsingDot>
       );
     }
 
+    final dotColor = Theme.of(context).brightness == Brightness.dark
+        ? AppColors.darkCoral
+        : AppColors.coral;
+
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
@@ -199,11 +207,11 @@ class _PulsingDotState extends State<_PulsingDot>
           width: 10,
           height: 10,
           decoration: BoxDecoration(
-            color: AppColors.coral,
+            color: dotColor,
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: AppColors.coral.withValues(
+                color: dotColor.withValues(
                   alpha: 0.4 + 0.5 * _controller.value,
                 ),
                 blurRadius: 4 + 6 * _controller.value,
