@@ -17,6 +17,7 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 - Regenerate drift code after changing table definitions with `dart run build_runner build`.
 
 ## Common Workflows
+- Regenerate the Android launcher icons after replacing `assets/icon/icon.png`: `python3 tool/generate_launcher_icons.py` (needs pillow and numpy).
 - Validate before a release build: `flutter analyze && flutter test`.
 - Debug: `flutter run`.
 - Build a release APK: `flutter build apk --release --split-per-abi`.
