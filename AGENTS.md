@@ -16,6 +16,14 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 - `ReminderScheduler` schedules the daily local notification and degrades silently when unavailable.
 - Regenerate drift code after changing table definitions with `dart run build_runner build`.
 
+## Versioning
+- `pubspec.yaml` `version:` is the version source of truth.
+- The displayed app version follows standard `MAJOR.MINOR.PATCH` semver. Bump it on every change; `MINOR` and `PATCH` are free counters (e.g. `1.9.9` → `1.9.10`, `1.9.99` → `1.10.0`), but keep both below 100 so the derived Android `versionCode` stays ordered.
+- Android `versionCode` is derived in CI as `MAJOR * 10000 + MINOR * 100 + PATCH`; it is never tracked by hand. Android rejects lower codes, so bump at least one version component for every published update and never move the version downwards.
+- Gradle reads `flutter.versionCode`/`flutter.versionName`; CI passes `--build-name`/`--build-number` from the pubspec semver, and local builds fall back to the `+BUILD` suffix. Do not hand-maintain version numbers in `android/app/build.gradle.kts`.
+- The About tile and dialog in `lib/screens/settings_screen.dart` repeat the version for display; update them in the same change as the bump.
+- Versioning must not depend on Git history, commit counts, or checkout depth.
+
 ## Common Workflows
 - Regenerate the Android launcher icons after replacing `assets/icon/icon.png`: `python3 tool/generate_launcher_icons.py` (needs pillow and numpy).
 - Validate before a release build: `flutter analyze && flutter test`.
