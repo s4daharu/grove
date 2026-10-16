@@ -19,7 +19,6 @@ class HomeScreen extends StatefulWidget {
     required this.onEditEntry,
     required this.onOpenTimeline,
     required this.onDeleteEntry,
-    this.onOpenTimelineFiltered,
     this.onOpenInsights,
     this.weeklyGoalHours = 0,
     this.now,
@@ -33,13 +32,6 @@ class HomeScreen extends StatefulWidget {
   final ValueChanged<WorkEntry> onEditEntry;
   final VoidCallback onOpenTimeline;
   final ValueChanged<WorkEntry> onDeleteEntry;
-  final void Function({
-    String? category,
-    String? project,
-    DateTime? from,
-    DateTime? through,
-  })?
-  onOpenTimelineFiltered;
   final VoidCallback? onOpenInsights;
   final int weeklyGoalHours;
   final DateTime? now;
@@ -81,14 +73,6 @@ class _HomeScreenState extends State<HomeScreen> {
         0,
         (sum, entry) => sum + entry.minutes,
       );
-
-  int get _todayMinutes {
-    return widget.entries
-        .where(
-          (entry) => calendarDate(entry.date) == calendarDate(_effectiveNow),
-        )
-        .fold(0, (total, entry) => total + entry.minutes);
-  }
 
   DateTime get _activeDisplayDay => _selectedDay ?? calendarDate(_effectiveNow);
 
@@ -202,34 +186,15 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               _Header(date: _effectiveNow),
               const SizedBox(height: 20),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _greeting,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Make your work visible.',
-                          style: Theme.of(context).textTheme.displaySmall,
-                        ),
-                      ],
-                    ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: _QuickLogButton(
+                  compact: compact,
+                  onPressed: () => _showEntrySheet(
+                    context,
+                    targetDate: _activeDisplayDay,
                   ),
-                  const SizedBox(width: 12),
-                  _QuickLogButton(
-                    compact: compact,
-                    onPressed: () => _showEntrySheet(
-                      context,
-                      targetDate: _activeDisplayDay,
-                    ),
-                  ),
-                ],
+                ),
               ),
               const SizedBox(height: 18),
               _WeekDayStrip(
@@ -241,56 +206,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   HapticFeedback.selectionClick();
                   setState(() => _selectedDay = day);
                 },
-              ),
-              const SizedBox(height: 16),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _MetricCard(
-                      label: 'Today',
-                      value: formatDuration(Duration(minutes: _todayMinutes)),
-                      icon: Icons.wb_sunny_outlined,
-                      color: AppColors.yellow,
-                      onTap: () {
-                        if (widget.onOpenTimelineFiltered != null) {
-                          widget.onOpenTimelineFiltered!(
-                            from: today,
-                            through: today,
-                          );
-                        } else {
-                          widget.onOpenTimeline();
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _MetricCard(
-                      label: 'Entries',
-                      value: '${_thisWeekEntries.length}',
-                      icon: Icons.check_circle_outline_rounded,
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? AppColors.darkCoral
-                          : AppColors.coral,
-                      onTap: widget.onOpenInsights ?? widget.onOpenTimeline,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _MetricCard(
-                      label: 'Streak',
-                      value: '${_activeDayCount}d',
-                      icon: Icons.local_fire_department_outlined,
-                      color: AppColors.lavender,
-                      onTap: () => showActivityHeatmap(
-                        context,
-                        widget.entries,
-                        now: _effectiveNow,
-                      ),
-                    ),
-                  ),
-                ],
               ),
               if (widget.weeklyGoalHours > 0) ...[
                 const SizedBox(height: 16),
@@ -381,32 +296,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
-  }
-
-  int get _activeDayCount {
-    final days = <DateTime>{};
-    for (final entry in widget.entries) {
-      final day = calendarDate(entry.date);
-      if (!day.isAfter(calendarDate(_effectiveNow))) days.add(day);
-    }
-    var cursor = calendarDate(_effectiveNow);
-    if (!days.contains(cursor)) {
-      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
-    }
-
-    var count = 0;
-    while (days.contains(cursor)) {
-      count++;
-      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
-    }
-    return count;
-  }
-
-  String get _greeting {
-    final hour = _effectiveNow.hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
   }
 
   void _duplicateEntry(BuildContext context, WorkEntry entry) {
@@ -1004,36 +893,18 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: theme.appForest,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Icon(
-            Icons.insights_rounded,
-            color: isDark ? AppColors.darkPaper : AppColors.coral,
+        Text(
+          'WORK TRACKER',
+          style: theme.textTheme.labelLarge?.copyWith(
+            letterSpacing: 1.4,
+            fontSize: 12,
           ),
         ),
-        const SizedBox(width: 11),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'WORK TRACKER',
-              style: theme.textTheme.labelLarge?.copyWith(
-                letterSpacing: 1.4,
-                fontSize: 12,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(_formatDate(date), style: theme.textTheme.bodyMedium),
-          ],
-        ),
+        const SizedBox(height: 2),
+        Text(_formatDate(date), style: theme.textTheme.bodyMedium),
       ],
     );
   }
@@ -1098,66 +969,6 @@ class _QuickLogButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 44),
         padding: const EdgeInsets.symmetric(horizontal: 14),
-      ),
-    );
-  }
-}
-
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-    this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final surface = theme.colorScheme.surface;
-    final borderColor = theme.colorScheme.outline;
-
-    return Material(
-      color: surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 13, 10, 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                child: Icon(
-                  icon,
-                  size: 17,
-                  color: theme.brightness == Brightness.dark
-                      ? AppColors.darkPaper
-                      : AppColors.ink,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(value, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 2),
-              Text(label, style: Theme.of(context).textTheme.bodyMedium),
-            ],
-          ),
-        ),
       ),
     );
   }

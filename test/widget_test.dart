@@ -133,7 +133,7 @@ void main() {
     await tester.pumpWidget(WorkTrackerApp(repository: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('Make your work visible.'), findsOneWidget);
+    expect(find.text('WORK TRACKER'), findsOneWidget);
     expect(find.text('Shipped the build'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Log work'),

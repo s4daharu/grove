@@ -440,7 +440,6 @@ class _AppShellState extends State<AppShell> {
                       onAddEntry: _workspace.addEntry,
                       onEditEntry: _workspace.updateEntry,
                       onOpenTimeline: _openTimeline,
-                      onOpenTimelineFiltered: _openTimelineFiltered,
                       onOpenInsights: _openInsights,
                       onDeleteEntry: _removeEntry,
                     ),
