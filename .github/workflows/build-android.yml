@@ -140,6 +140,11 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The action default ("tools platform-tools") fails because Google
+          # removed the legacy "tools" package from the SDK repository;
+          # sdkmanager exits with "Failed to find package 'tools'".
+          packages: platform-tools
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
