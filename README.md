@@ -4,7 +4,7 @@ Work Tracker is an Android-first Flutter app for recording the work you complete
 
 ## Getting started
 
-1. Install Flutter 3.41.1 or newer with Android tooling configured.
+1. Install Flutter 3.47.5 or newer with Android tooling configured.
 2. From this directory, run `flutter pub get`.
 3. Start an emulator or connect an Android device.
 4. Run `flutter run`.
