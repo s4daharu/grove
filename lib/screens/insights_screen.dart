@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
+import '../widgets/activity_heatmap.dart';
 import '../widgets/donut_chart.dart';
 import '../widgets/work_entry_tile.dart';
 
@@ -292,6 +293,19 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 child: _TrendChart(
                   entries: _queriedEntries ?? widget.entries,
                   anchorWeekStart: _weekStart,
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => showActivityHeatmap(
+                  context,
+                  widget.entries,
+                  now: _effectiveNow,
+                ),
+                icon: const Icon(Icons.grid_view_rounded),
+                label: const Text('Activity heatmap'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
                 ),
               ),
               const SizedBox(height: 30),

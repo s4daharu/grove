@@ -481,6 +481,31 @@ void main() {
     expect(find.text('Work Tracker'), findsWidgets);
   });
 
+  testWidgets('opens the activity heatmap from insights', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: WorkspaceSnapshot(
+        entries: [_entry(id: 'e1', title: 'Task 1')],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.insights_outlined));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Activity heatmap'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Activity'), findsOneWidget);
+    expect(find.textContaining('in the last 12 weeks'), findsOneWidget);
+  });
+
   testWidgets('can log work from dashboard button and save entry', (tester) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
