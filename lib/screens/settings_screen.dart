@@ -601,11 +601,12 @@ class _SettingsGroup extends StatelessWidget {
             ),
           ),
         ),
-        Container(
-          decoration: BoxDecoration(
-            color: theme.appSurface,
+        Material(
+          color: theme.appSurface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(19),
-            border: Border.all(color: theme.appLine),
+            side: BorderSide(color: theme.appLine),
           ),
           child: Column(children: children),
         ),
