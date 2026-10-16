@@ -266,15 +266,17 @@ class InMemoryWorkTrackerRepository implements WorkTrackerRepository {
 
 class _LegacyWorkspaceCandidate {
   const _LegacyWorkspaceCandidate({
-    this.snapshot,
     this.entries,
     this.projects,
     this.weekStartsMonday,
     this.remindersEnabled,
-  });
+  }) : snapshot = null;
 
-  const _LegacyWorkspaceCandidate.fromSnapshot(WorkspaceSnapshot snapshot)
-    : this(snapshot: snapshot);
+  const _LegacyWorkspaceCandidate.fromSnapshot(this.snapshot)
+    : entries = null,
+      projects = null,
+      weekStartsMonday = null,
+      remindersEnabled = null;
 
   final WorkspaceSnapshot? snapshot;
   final List<WorkEntry>? entries;
