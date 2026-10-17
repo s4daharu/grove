@@ -198,12 +198,12 @@ class SettingsScreen extends StatelessWidget {
                   _SettingsTile(
                     icon: Icons.info_outline_rounded,
                     title: 'About Work Tracker',
-                    subtitle: 'Version 0.1.4',
+                    subtitle: 'Version 0.1.5',
                     onTap: () {
                       showAboutDialog(
                         context: context,
                         applicationName: 'Work Tracker',
-                        applicationVersion: '0.1.4',
+                        applicationVersion: '0.1.5',
                         applicationIcon: Icon(
                           Icons.insights_rounded,
                           color: Theme.of(context).appForest,
