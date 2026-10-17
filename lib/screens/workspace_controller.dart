@@ -69,7 +69,7 @@ class WorkspaceController extends ChangeNotifier {
   bool get hasTimerActive => timerElapsed > Duration.zero;
   String get timerTitle => _timerTitle;
   String get timerProject => _timerProject.isEmpty
-      ? (_projects.isEmpty ? 'Work Tracker' : _projects.first)
+      ? (_projects.isEmpty ? 'Grove' : _projects.first)
       : _timerProject;
   String get timerCategory => _timerCategory;
 

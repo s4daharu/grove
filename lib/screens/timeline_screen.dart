@@ -565,15 +565,15 @@ class TimelineScreenState extends State<TimelineScreen> {
                   Navigator.pop(context);
                   await SharePlus.instance.share(
                     ShareParams(
-                      title: 'Work Tracker Timeline Export',
+                      title: 'Grove Timeline Export',
                       files: [
                         XFile.fromData(
                           Uint8List.fromList(utf8.encode(csvContent)),
-                          name: 'work_tracker_timeline.csv',
+                          name: 'grove_timeline.csv',
                           mimeType: 'text/csv',
                         ),
                       ],
-                      fileNameOverrides: const ['work_tracker_timeline.csv'],
+                      fileNameOverrides: const ['grove_timeline.csv'],
                     ),
                   );
                 },
@@ -585,7 +585,7 @@ class TimelineScreenState extends State<TimelineScreen> {
                 onTap: () async {
                   Navigator.pop(context);
                   final path = await FilePicker.platform.saveFile(
-                    fileName: 'work_tracker_timeline.csv',
+                    fileName: 'grove_timeline.csv',
                     type: FileType.custom,
                     allowedExtensions: ['csv'],
                     bytes: Uint8List.fromList(utf8.encode(csvContent)),

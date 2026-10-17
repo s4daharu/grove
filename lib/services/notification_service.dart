@@ -99,7 +99,7 @@ class NotificationService {
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             'work_tracker.reminders',
-            'Work Tracker reminders',
+            'Grove reminders',
             channelDescription: 'Daily reminder to log completed work',
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
@@ -138,7 +138,7 @@ class NotificationService {
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'work_tracker.timer',
-            'Work Tracker timer',
+            'Grove timer',
             channelDescription: 'Ongoing status of the live focus timer',
             importance: Importance.low,
             priority: Priority.low,

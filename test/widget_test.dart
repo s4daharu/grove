@@ -33,7 +33,7 @@ class _FakeWorkTrackerRepository implements WorkTrackerRepository {
 WorkEntry _entry({
   required String id,
   required String title,
-  String project = 'Work Tracker',
+  String project = 'Grove',
   int daysAgo = 0,
 }) {
   final now = DateTime.now();
@@ -52,7 +52,7 @@ void main() {
     final original = WorkEntry(
       id: 'entry-1',
       title: 'Review release notes',
-      project: 'Work Tracker',
+      project: 'Grove',
       duration: const Duration(minutes: 35),
       date: DateTime(2026, 8, 11, 23, 45),
       category: 'Other',
@@ -74,7 +74,7 @@ void main() {
       () => WorkEntry.fromJson({
         'id': 'bad',
         'title': 'Missing duration',
-        'project': 'Work Tracker',
+        'project': 'Grove',
         'durationMinutes': 0,
         'date': '2026-08-11T00:00:00.000',
         'category': 'Build',
@@ -89,13 +89,13 @@ void main() {
         WorkEntry(
           id: 'entry-1',
           title: 'Ship the build',
-          project: 'Work Tracker',
+          project: 'Grove',
           duration: const Duration(hours: 2),
           date: DateTime(2026, 8, 11),
           category: 'Build',
         ),
       ],
-      projects: ['Work Tracker'],
+      projects: ['Grove'],
       weekStartsMonday: false,
       remindersEnabled: true,
     );
@@ -103,7 +103,7 @@ void main() {
     final restored = WorkspaceSnapshot.fromJson(snapshot.toJson());
 
     expect(restored.entries?.single.title, 'Ship the build');
-    expect(restored.projects, ['Work Tracker']);
+    expect(restored.projects, ['Grove']);
     expect(restored.weekStartsMonday, isFalse);
     expect(restored.remindersEnabled, isTrue);
   });
@@ -114,7 +114,7 @@ void main() {
         'version': 6,
         'initialized': true,
         'entries': [],
-        'projects': ['Work Tracker'],
+        'projects': ['Grove'],
         'weekStartsMonday': 'not-a-bool',
         'remindersEnabled': false,
       }),
@@ -129,14 +129,14 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: WorkspaceSnapshot(
         entries: [_entry(id: 'saved-1', title: 'Shipped the build')],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );
     await tester.pumpWidget(WorkTrackerApp(repository: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('WORK TRACKER'), findsOneWidget);
+    expect(find.text('GROVE'), findsOneWidget);
     expect(find.text('Shipped the build'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Log work'),
@@ -153,7 +153,7 @@ void main() {
     final entry = WorkEntry(
       id: 'noted-entry',
       title: 'Fixed checkout edge case',
-      project: 'Work Tracker',
+      project: 'Grove',
       duration: const Duration(minutes: 45),
       date: DateTime.now(),
       category: 'Build',
@@ -162,7 +162,7 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: WorkspaceSnapshot(
         entries: [entry],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );
@@ -196,7 +196,7 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: WorkspaceSnapshot(
         entries: [entry],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );
@@ -280,7 +280,7 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: WorkspaceSnapshot(
         entries: [entry],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );
@@ -316,7 +316,7 @@ void main() {
           _entry(id: 'saved-1', title: 'Polished onboarding flow'),
           _entry(id: 'saved-2', title: 'Sprint planning'),
         ],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );
@@ -389,7 +389,7 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: WorkspaceSnapshot(
         entries: [entry],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );
@@ -423,7 +423,7 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: const WorkspaceSnapshot(
         entries: [],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );
@@ -462,7 +462,7 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: WorkspaceSnapshot(
         entries: [_entry(id: 'e1', title: 'Task 1')],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         weeklyGoalHours: 40,
         isInitialized: true,
       ),
@@ -482,7 +482,7 @@ void main() {
     await tester.tap(find.text('Project'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Work Tracker'), findsWidgets);
+    expect(find.text('Grove'), findsWidgets);
   });
 
   testWidgets('opens the activity heatmap from insights', (tester) async {
@@ -493,7 +493,7 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: WorkspaceSnapshot(
         entries: [_entry(id: 'e1', title: 'Task 1')],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );
@@ -519,7 +519,7 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: const WorkspaceSnapshot(
         entries: [],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );
@@ -553,7 +553,7 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: const WorkspaceSnapshot(
         entries: [],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );
@@ -581,7 +581,7 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: const WorkspaceSnapshot(
         entries: [],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );
@@ -627,7 +627,7 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: WorkspaceSnapshot(
         entries: [_entry(id: 'month-1', title: 'Calendar entry')],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );
@@ -675,7 +675,7 @@ void main() {
         repository: _FakeWorkTrackerRepository(
           snapshot: const WorkspaceSnapshot(
             entries: [],
-            projects: ['Work Tracker'],
+            projects: ['Grove'],
             isInitialized: true,
           ),
         ),
@@ -706,7 +706,7 @@ void main() {
     final repository = _FakeWorkTrackerRepository(
       snapshot: const WorkspaceSnapshot(
         entries: [],
-        projects: ['Work Tracker'],
+        projects: ['Grove'],
         isInitialized: true,
       ),
     );

@@ -370,7 +370,7 @@ void main() {
     await tester.tap(find.text('Start your workspace'));
     await tester.pumpAndSettle();
 
-    expect(find.text('WORK TRACKER'), findsOneWidget);
+    expect(find.text('GROVE'), findsOneWidget);
     expect(repository.snapshot.isInitialized, isTrue);
     expect(repository.snapshot.entries, isEmpty);
   });

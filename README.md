@@ -1,6 +1,6 @@
-# Work Tracker
+# Grove
 
-Work Tracker is an Android-first Flutter app for recording the work you complete, reviewing your week, and building a clearer picture of where your time goes.
+Grove is an Android-first Flutter app for recording the work you complete, reviewing your week, and building a clearer picture of where your time goes.
 
 ## Getting started
 

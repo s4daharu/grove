@@ -47,7 +47,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
       text:
           entry?.project ??
           widget.suggestedProject ??
-          (widget.projects.isEmpty ? 'Work Tracker' : widget.projects.first),
+          (widget.projects.isEmpty ? 'Grove' : widget.projects.first),
     );
     _hoursController = TextEditingController(
       text: '${entry?.duration.inHours ?? 1}',

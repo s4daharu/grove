@@ -51,7 +51,7 @@ List<WorkEntry> _goldenEntries() {
     WorkEntry(
       id: 'golden-1',
       title: 'Polished onboarding flow',
-      project: 'Work Tracker',
+      project: 'Grove',
       duration: const Duration(hours: 2, minutes: 15),
       date: at(0, 10, 30),
       category: 'Build',
@@ -104,7 +104,7 @@ void main() {
             repository: InMemoryWorkTrackerRepository(),
           ),
           entries: entries,
-          projects: const ['Work Tracker', 'Product team'],
+          projects: const ['Grove', 'Product team'],
           weekStartsMonday: true,
           now: _testReferenceDate,
           onAddEntry: (_) {},
@@ -157,7 +157,7 @@ void main() {
             repository: InMemoryWorkTrackerRepository(),
           ),
           entries: entries,
-          projects: const ['Work Tracker', 'Product team'],
+          projects: const ['Grove', 'Product team'],
           weekStartsMonday: true,
           now: _testReferenceDate,
           onAddEntry: (_) {},
@@ -185,7 +185,7 @@ void main() {
       _wrap(
         SettingsScreen(
           entries: _goldenEntries(),
-          projects: const ['Work Tracker', 'Product team'],
+          projects: const ['Grove', 'Product team'],
           weekStartsMonday: true,
           remindersEnabled: true,
           reminderHour: 18,

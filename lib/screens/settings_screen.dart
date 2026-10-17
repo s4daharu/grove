@@ -70,7 +70,7 @@ class SettingsScreen extends StatelessWidget {
               Text('Settings', style: Theme.of(context).textTheme.displaySmall),
               const SizedBox(height: 5),
               Text(
-                'Shape Work Tracker around the way you work.',
+                'Shape Grove around the way you work.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 22),
@@ -197,13 +197,13 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   _SettingsTile(
                     icon: Icons.info_outline_rounded,
-                    title: 'About Work Tracker',
-                    subtitle: 'Version 0.1.9',
+                    title: 'About Grove',
+                    subtitle: 'Version 0.2.0',
                     onTap: () {
                       showAboutDialog(
                         context: context,
-                        applicationName: 'Work Tracker',
-                        applicationVersion: '0.1.9',
+                        applicationName: 'Grove',
+                        applicationVersion: '0.2.0',
                         applicationIcon: Icon(
                           Icons.insights_rounded,
                           color: Theme.of(context).appForest,
@@ -419,15 +419,15 @@ class SettingsScreen extends StatelessWidget {
                   Navigator.pop(sheetContext);
                   await SharePlus.instance.share(
                     ShareParams(
-                      title: 'Work Tracker Export',
+                      title: 'Grove Export',
                       files: [
                         XFile.fromData(
                           Uint8List.fromList(utf8.encode(csvContent)),
-                          name: 'work_tracker_entries.csv',
+                          name: 'grove_entries.csv',
                           mimeType: 'text/csv',
                         ),
                       ],
-                      fileNameOverrides: const ['work_tracker_entries.csv'],
+                      fileNameOverrides: const ['grove_entries.csv'],
                     ),
                   );
                 },
@@ -439,7 +439,7 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () async {
                   Navigator.pop(sheetContext);
                   final path = await FilePicker.platform.saveFile(
-                    fileName: 'work_tracker_entries.csv',
+                    fileName: 'grove_entries.csv',
                     type: FileType.custom,
                     allowedExtensions: ['csv'],
                     bytes: Uint8List.fromList(utf8.encode(csvContent)),

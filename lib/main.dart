@@ -45,7 +45,7 @@ class _WorkTrackerAppState extends State<WorkTrackerApp> {
     return ListenableBuilder(
       listenable: _workspace,
       builder: (context, _) => MaterialApp(
-        title: 'Work Tracker',
+        title: 'Grove',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
         darkTheme: buildAppTheme(brightness: Brightness.dark),

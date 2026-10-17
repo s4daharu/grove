@@ -125,7 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (presets.isEmpty) {
       final defaultProject = widget.projects.isEmpty
-          ? 'Work Tracker'
+          ? 'Grove'
           : widget.projects.first;
       presets.addAll([
         _SmartPreset(
@@ -965,7 +965,7 @@ class _Header extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'WORK TRACKER',
+          'GROVE',
           style: theme.textTheme.labelLarge?.copyWith(
             letterSpacing: 1.4,
             fontSize: 12,

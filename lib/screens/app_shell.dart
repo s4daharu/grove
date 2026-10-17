@@ -206,11 +206,11 @@ class _AppShellState extends State<AppShell>
       if (share) {
         await SharePlus.instance.share(
           ShareParams(
-            title: 'Work Tracker backup',
+            title: 'Grove backup',
             files: [
               XFile.fromData(
                 WorkspaceBackup.bytes(snapshot),
-                name: 'work_tracker_backup.json',
+                name: 'grove_backup.json',
                 mimeType: 'application/json',
               ),
             ],
@@ -353,7 +353,7 @@ class _AppShellState extends State<AppShell>
           .replaceFirst('.json', '');
       final saved = await WorkspaceBackup.saveToDevice(
         snapshot,
-        fileName: 'work_tracker_$stamp.json',
+        fileName: 'grove_$stamp.json',
       );
       if (!mounted || !saved) return;
       ScaffoldMessenger.of(
@@ -810,7 +810,7 @@ class _RailBrand extends StatelessWidget {
         mark,
         const SizedBox(width: 11),
         Text(
-          'WORK TRACKER',
+          'GROVE',
           style: theme.textTheme.labelLarge
               ?.copyWith(letterSpacing: 1.1, fontSize: 11),
         ),

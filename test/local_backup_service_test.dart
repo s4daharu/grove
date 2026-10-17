@@ -27,13 +27,13 @@ void main() {
           WorkEntry(
             id: 'entry-$index',
             title: 'Entry $index',
-            project: 'Work Tracker',
+            project: 'Grove',
             duration: const Duration(hours: 1),
             date: DateTime(2026, 10, 17),
             category: 'Build',
           ),
       ],
-      projects: const ['Work Tracker'],
+      projects: const ['Grove'],
       isInitialized: true,
     );
   }
