@@ -10,7 +10,9 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 
 ## Architecture Notes
 - `WorkspaceController` holds all workspace state (entries, projects, preferences) and coordinates persistence through the repository; `WorkTrackerApp` owns it and `AppShell` wires it to the screens.
+- The live focus timer is persisted through `LiveTimerStore` (SharedPreferences) and deliberately kept out of workspace snapshots/backups.
 - Storage uses a normalized Drift/SQLite database (`WorkTrackerDatabase`); legacy SharedPreferences data is migrated on first access.
+- `LocalBackupService` rotates the newest five JSON snapshots (one daily, plus captures before a restore or reset) in the app documents directory; Settings lists and restores them.
 - `WorkspaceSnapshot` is the interchange format for save/load and version-7 JSON backups (`WorkspaceBackup`).
 - Entry forms share one `WorkEntryEditor` widget; week math and active-day counting live in `models/work_entry.dart`.
 - `ReminderScheduler` schedules the daily local notification and degrades silently when unavailable.

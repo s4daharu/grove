@@ -198,6 +198,7 @@ void main() {
           onBackupWorkspace: () {},
           onShareBackup: () {},
           onRestoreBackup: () {},
+          onOpenLocalBackups: () {},
           onClearWorkspace: () {},
           onAddProject: (_) {},
           onRenameProject: (_, _) {},

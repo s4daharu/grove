@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../data/work_tracker_repository.dart';
 import '../models/work_entry.dart';
 import '../services/live_timer_store.dart';
+import '../services/local_backup_service.dart';
 import '../services/notification_service.dart';
 import '../services/reminder_scheduler.dart';
 
@@ -264,6 +265,9 @@ class WorkspaceController extends ChangeNotifier {
       _isLoading = false;
     }
     await _restoreTimerState();
+    if (!_needsWorkspaceSetup) {
+      unawaited(LocalBackupService.runDaily(workspaceSnapshot()));
+    }
     notifyListeners();
   }
 

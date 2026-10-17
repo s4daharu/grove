@@ -8,8 +8,10 @@ import 'package:share_plus/share_plus.dart';
 import '../data/work_tracker_repository.dart';
 import '../data/workspace_backup.dart';
 import '../models/work_entry.dart';
+import '../services/local_backup_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/local_backups_sheet.dart';
 import '../widgets/timer_mini_player.dart';
 import '../widgets/work_entry_editor.dart';
 import 'home_screen.dart';
@@ -210,48 +212,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     try {
       final imported = await WorkspaceBackup.pickFromDevice();
       if (!mounted || imported == null) return;
-      final action = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Restore workspace backup?'),
-          content: Text(
-            'The backup contains ${imported.entries?.length ?? 0} entries and ${imported.projects?.length ?? 0} projects. Replace the current workspace or merge entries into it. Merge keeps current preferences.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            OutlinedButton(
-              onPressed: () => Navigator.pop(context, 'merge'),
-              child: const Text('Merge entries'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, 'replace'),
-              child: const Text('Replace'),
-            ),
-          ],
-        ),
-      );
-      if (action != null && mounted) {
-        final restored = action == 'merge'
-            ? _mergeWorkspace(imported)
-            : imported.copyWith(isInitialized: true);
-        final restoredSuccessfully = await _workspace.replaceWorkspace(
-          restored,
-        );
-        if (restoredSuccessfully && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                action == 'merge'
-                    ? 'Workspace backup merged'
-                    : 'Workspace backup restored',
-              ),
-            ),
-          );
-        }
-      }
+      await _applyRestore(imported);
     } on FormatException catch (error) {
       debugPrint('Invalid workspace backup: $error');
       if (mounted) {
@@ -269,6 +230,77 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         );
       }
     }
+  }
+
+  /// Confirms and applies an imported snapshot, whether it came from a file
+  /// or the local rotation.
+  Future<void> _applyRestore(WorkspaceSnapshot imported) async {
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Restore workspace backup?'),
+        content: Text(
+          'The backup contains ${imported.entries?.length ?? 0} entries and ${imported.projects?.length ?? 0} projects. Replace the current workspace or merge entries into it. Merge keeps current preferences.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(context, 'merge'),
+            child: const Text('Merge entries'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 'replace'),
+            child: const Text('Replace'),
+          ),
+        ],
+      ),
+    );
+    if (action == null || !mounted) return;
+
+    final restored = action == 'merge'
+        ? _mergeWorkspace(imported)
+        : imported.copyWith(isInitialized: true);
+    if (action == 'replace') {
+      // Keep the pre-restore state recoverable from the local rotation.
+      await LocalBackupService.capture(
+        _workspace.workspaceSnapshot(),
+        tag: 'restore',
+      );
+      if (!mounted) return;
+    }
+
+    final restoredSuccessfully = await _workspace.replaceWorkspace(restored);
+    if (restoredSuccessfully && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            action == 'merge'
+                ? 'Workspace backup merged'
+                : 'Workspace backup restored',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Opens the local backup rotation and restores the selected snapshot.
+  Future<void> _showLocalBackups() async {
+    final backups = await LocalBackupService.list();
+    if (!mounted) return;
+    final selected = await showLocalBackupsSheet(context, backups);
+    if (selected == null || !mounted) return;
+    final imported = await LocalBackupService.read(selected);
+    if (!mounted) return;
+    if (imported == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('That local backup could not be read.')),
+      );
+      return;
+    }
+    await _applyRestore(imported);
   }
 
   WorkspaceSnapshot _mergeWorkspace(WorkspaceSnapshot imported) {
@@ -350,6 +382,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       ),
     );
     if (confirmed != true || !mounted) return;
+    await LocalBackupService.capture(
+      _workspace.workspaceSnapshot(),
+      tag: 'reset',
+    );
+    if (!mounted) return;
     await _workspace.clearWorkspace();
     if (mounted && _workspace.loadError == null) {
       ScaffoldMessenger.of(
@@ -532,6 +569,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       onBackupWorkspace: () => _backupWorkspace(share: false),
                       onShareBackup: () => _backupWorkspace(share: true),
                       onRestoreBackup: _restoreBackup,
+                      onOpenLocalBackups: _showLocalBackups,
                       onClearWorkspace: _clearWorkspace,
                       onAddProject: _addProject,
                       onRenameProject: _renameProject,

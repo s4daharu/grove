@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/work_entry.dart';
+import '../services/local_backup_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/work_entry_tile.dart';
 
@@ -27,6 +28,7 @@ class SettingsScreen extends StatelessWidget {
     required this.onBackupWorkspace,
     required this.onShareBackup,
     required this.onRestoreBackup,
+    required this.onOpenLocalBackups,
     required this.onClearWorkspace,
     required this.onAddProject,
     required this.onRenameProject,
@@ -50,6 +52,7 @@ class SettingsScreen extends StatelessWidget {
   final VoidCallback onBackupWorkspace;
   final VoidCallback onShareBackup;
   final VoidCallback onRestoreBackup;
+  final VoidCallback onOpenLocalBackups;
   final VoidCallback onClearWorkspace;
   final ValueChanged<String> onAddProject;
   final void Function(String oldName, String newName) onRenameProject;
@@ -169,6 +172,14 @@ class SettingsScreen extends StatelessWidget {
                     title: 'Restore workspace',
                     subtitle: 'Replace local data from a JSON backup',
                     onTap: onRestoreBackup,
+                  ),
+                  _SettingsTile(
+                    icon: Icons.history_rounded,
+                    title: 'Local backups',
+                    subtitle:
+                        'Automatic daily snapshots, newest '
+                        '${LocalBackupService.maxBackups} kept',
+                    onTap: onOpenLocalBackups,
                   ),
                   _SettingsTile(
                     icon: Icons.delete_sweep_outlined,

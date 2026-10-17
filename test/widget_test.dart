@@ -665,6 +665,36 @@ void main() {
     expect(find.byIcon(Icons.filter_alt_off_outlined), findsOneWidget);
   });
 
+  testWidgets('offers local backups in settings', (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      WorkTrackerApp(
+        repository: _FakeWorkTrackerRepository(
+          snapshot: const WorkspaceSnapshot(
+            entries: [],
+            projects: ['Work Tracker'],
+            isInitialized: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('Local backups'), 300);
+
+    expect(find.text('Local backups'), findsOneWidget);
+    expect(
+      find.text('Automatic daily snapshots, newest 5 kept'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('handles actions from the timer notification', (tester) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
