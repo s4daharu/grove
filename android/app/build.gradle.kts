@@ -62,7 +62,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.worktracker.app"
+        // Android update identity. The namespace above intentionally stays
+        // com.worktracker.app — it is the internal class package only.
+        applicationId = "com.grove.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

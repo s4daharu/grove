@@ -422,7 +422,7 @@ jobs:
           echo "**Build Type:** release" >> $GITHUB_STEP_SUMMARY
           echo "**Variant:** ${APK_VARIANT}" >> $GITHUB_STEP_SUMMARY
           echo "**ABI:** ${APK_ABI}" >> $GITHUB_STEP_SUMMARY
-          echo "**Application ID:** com.worktracker.app${APP_ID_SUFFIX}" >> $GITHUB_STEP_SUMMARY
+          echo "**Application ID:** com.grove.app${APP_ID_SUFFIX}" >> $GITHUB_STEP_SUMMARY
           echo "**APK:** ${{ env.apk_name }}" >> $GITHUB_STEP_SUMMARY
           echo "**Release:** ${{ env.release_page_url }}" >> $GITHUB_STEP_SUMMARY
           echo "**Direct Download:** ${{ env.release_download_url }}" >> $GITHUB_STEP_SUMMARY
