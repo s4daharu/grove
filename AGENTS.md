@@ -14,6 +14,7 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 - Storage uses a normalized Drift/SQLite database (`WorkTrackerDatabase`); legacy SharedPreferences data is migrated on first access.
 - `LocalBackupService` rotates the newest five JSON snapshots (one daily, plus captures before a restore or reset) in the app documents directory; Settings lists and restores them.
 - Android Auto Backup rules live in `android/app/src/main/res/xml/data_extraction_rules.xml` and `backup_rules.xml`; keep the two in sync. They include the drift database and local snapshots but exclude the live-timer prefs (`files/datastore/FlutterSharedPreferences.preferences_pb`).
+- The Android toolchain matches the Flutter 3.47.5 template: Gradle 9.3.1, AGP 9.1.0, Kotlin 2.4.0. `android.newDsl=false` and `android.builtInKotlin=false` are pinned in `android/gradle.properties` because AGP 9's defaults for both don't match the Flutter Gradle plugin's Kotlin integration (it uses KGP); the JVM target is set through `kotlin { compilerOptions { } }`.
 - `WorkspaceSnapshot` is the interchange format for save/load and version-7 JSON backups (`WorkspaceBackup`).
 - Entry forms share one `WorkEntryEditor` widget; week math and active-day counting live in `models/work_entry.dart`.
 - `ReminderScheduler` schedules the daily local notification and degrades silently when unavailable.
