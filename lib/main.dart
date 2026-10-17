@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'data/work_tracker_repository.dart';
 import 'screens/app_shell.dart';
 import 'screens/workspace_controller.dart';
+import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -25,6 +28,7 @@ class _WorkTrackerAppState extends State<WorkTrackerApp> {
   @override
   void initState() {
     super.initState();
+    unawaited(NotificationService.bootstrap());
     _workspace = WorkspaceController(
       repository: widget.repository ?? InMemoryWorkTrackerRepository(),
     )..load();

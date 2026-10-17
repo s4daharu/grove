@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'package:work_tracker/data/work_tracker_repository.dart';
 import 'package:work_tracker/models/work_entry.dart';
 import 'package:work_tracker/main.dart';
+import 'package:work_tracker/services/notification_service.dart';
 
 class _FakeWorkTrackerRepository implements WorkTrackerRepository {
   _FakeWorkTrackerRepository({this.snapshot});
@@ -563,5 +566,86 @@ void main() {
     expect(repository.saveWorkspaceCalls, 1);
     expect(repository.snapshot?.entries?.length, 1);
     expect(repository.snapshot?.entries?.first.title, 'Daily standup');
+  });
+
+  testWidgets('restores the live timer across app restarts', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: const WorkspaceSnapshot(
+        entries: [],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Live Tracker'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Timer'));
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.text('Tracking active session...'), findsOneWidget);
+
+    // Simulate the process being killed and the app opened again.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Tracking active session...'), findsOneWidget);
+
+    // Pausing is persisted too, so the session returns paused.
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Session paused'), findsOneWidget);
+    expect(find.text('Resume'), findsOneWidget);
+  });
+
+  testWidgets('handles actions from the timer notification', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: const WorkspaceSnapshot(
+        entries: [],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Live Tracker'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Timer'));
+    await tester.pump(const Duration(seconds: 1));
+
+    NotificationService.onAction!(NotificationService.pauseActionId);
+    await tester.pump();
+    expect(find.text('Resume'), findsOneWidget);
+
+    NotificationService.onAction!(NotificationService.resumeActionId);
+    await tester.pump();
+    expect(find.text('Pause'), findsOneWidget);
+
+    // Leave the timer paused so no ticker keeps running after the test.
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
   });
 }

@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import '../data/work_tracker_repository.dart';
 import '../models/work_entry.dart';
+import '../services/live_timer_store.dart';
+import '../services/notification_service.dart';
 import '../services/reminder_scheduler.dart';
 
 /// Holds all workspace state and coordinates persistence through the
@@ -28,9 +30,16 @@ class WorkspaceController extends ChangeNotifier {
   String _themeMode = 'system';
   int _weeklyGoalHours = 0;
 
-  // Live Focus Timer state
-  final Stopwatch _stopwatch = Stopwatch();
+  // Live Focus Timer state. Elapsed time is anchored to wall-clock
+  // timestamps instead of a Stopwatch so the session survives the app
+  // process being killed; the state is mirrored in [LiveTimerStore].
+  Duration _timerAccumulated = Duration.zero;
+  DateTime? _timerStartedAt;
   Timer? _timerTicker;
+  int _timerTickCount = 0;
+  Timer? _timerDetailsTimer;
+  Future<void> _timerPersistenceQueue = Future<void>.value();
+  bool _isReconcilingTimer = false;
   String _timerTitle = '';
   String _timerProject = '';
   String _timerCategory = 'Build';
@@ -50,35 +59,46 @@ class WorkspaceController extends ChangeNotifier {
   String get themeMode => _themeMode;
   int get weeklyGoalHours => _weeklyGoalHours;
 
-  bool get isTimerRunning => _stopwatch.isRunning;
-  Duration get timerElapsed => _stopwatch.elapsed;
-  bool get hasTimerActive => _stopwatch.elapsedMilliseconds > 0;
+  bool get isTimerRunning => _timerStartedAt != null;
+  Duration get timerElapsed =>
+      _timerAccumulated +
+      (_timerStartedAt == null
+          ? Duration.zero
+          : DateTime.now().difference(_timerStartedAt!));
+  bool get hasTimerActive => timerElapsed > Duration.zero;
   String get timerTitle => _timerTitle;
   String get timerProject => _timerProject.isEmpty
       ? (_projects.isEmpty ? 'Work Tracker' : _projects.first)
       : _timerProject;
   String get timerCategory => _timerCategory;
 
+  /// Starts or resumes the live session.
   void startTimer() {
-    _stopwatch.start();
-    _timerTicker?.cancel();
-    _timerTicker = Timer.periodic(const Duration(seconds: 1), (_) {
-      notifyListeners();
-    });
+    if (isTimerRunning) return;
+    _timerStartedAt = DateTime.now();
+    _syncTimerTicker();
+    _persistTimer();
+    unawaited(_syncLiveTimerNotification());
     notifyListeners();
   }
 
   void pauseTimer() {
-    _stopwatch.stop();
-    _timerTicker?.cancel();
+    if (!isTimerRunning) return;
+    _timerAccumulated = Duration(milliseconds: timerElapsed.inMilliseconds);
+    _timerStartedAt = null;
+    _syncTimerTicker();
+    _persistTimer();
+    unawaited(_syncLiveTimerNotification());
     notifyListeners();
   }
 
   void resetTimer() {
-    _stopwatch.reset();
-    _stopwatch.stop();
-    _timerTicker?.cancel();
+    _timerAccumulated = Duration.zero;
+    _timerStartedAt = null;
     _timerTitle = '';
+    _syncTimerTicker();
+    _persistTimer();
+    unawaited(NotificationService.cancelLiveTimer());
     notifyListeners();
   }
 
@@ -86,12 +106,126 @@ class WorkspaceController extends ChangeNotifier {
     if (title != null) _timerTitle = title;
     if (project != null) _timerProject = project;
     if (category != null) _timerCategory = category;
+    _timerDetailsTimer?.cancel();
+    _timerDetailsTimer = Timer(
+      const Duration(milliseconds: 700),
+      _persistTimer,
+    );
     notifyListeners();
+  }
+
+  /// Re-reads the persisted session and adopts it when it changed behind the
+  /// app's back, e.g. after pause/resume from the notification actions.
+  Future<void> reconcileTimerFromStorage() async {
+    if (_isReconcilingTimer) return;
+    _isReconcilingTimer = true;
+    try {
+      final stored = await LiveTimerStore.read();
+      if (!_timerDiffersFrom(stored)) return;
+      _timerAccumulated = stored?.accumulated ?? Duration.zero;
+      _timerStartedAt = stored?.startedAt;
+      if (stored == null) {
+        _timerTitle = '';
+      } else {
+        if (stored.title.isNotEmpty) _timerTitle = stored.title;
+        if (stored.project.isNotEmpty) _timerProject = stored.project;
+        if (stored.category.isNotEmpty) _timerCategory = stored.category;
+      }
+      _syncTimerTicker();
+      await _syncLiveTimerNotification();
+      notifyListeners();
+    } catch (error) {
+      debugPrint('Unable to reconcile live timer: $error');
+    } finally {
+      _isReconcilingTimer = false;
+    }
+  }
+
+  void _onTimerTick() {
+    notifyListeners();
+    _timerTickCount++;
+    if (_timerTickCount % 5 == 0) {
+      unawaited(reconcileTimerFromStorage());
+    }
+  }
+
+  void _syncTimerTicker() {
+    if (isTimerRunning) {
+      _timerTicker ??= Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => _onTimerTick(),
+      );
+    } else {
+      _timerTicker?.cancel();
+      _timerTicker = null;
+      _timerTickCount = 0;
+    }
+  }
+
+  /// Restores a session that was running (or paused) when the app was last
+  /// closed.
+  Future<void> _restoreTimerState() async {
+    try {
+      final stored = await LiveTimerStore.read();
+      if (stored == null) return;
+      _timerAccumulated = stored.accumulated;
+      _timerStartedAt = stored.startedAt;
+      if (stored.title.isNotEmpty) _timerTitle = stored.title;
+      if (stored.project.isNotEmpty) _timerProject = stored.project;
+      if (stored.category.isNotEmpty) _timerCategory = stored.category;
+      _syncTimerTicker();
+      await _syncLiveTimerNotification();
+    } catch (error) {
+      debugPrint('Unable to restore live timer: $error');
+    }
+  }
+
+  bool _timerDiffersFrom(LiveTimerState? stored) {
+    if (stored == null) {
+      return _timerStartedAt != null || _timerAccumulated > Duration.zero;
+    }
+    return _timerStartedAt?.millisecondsSinceEpoch !=
+            stored.startedAt?.millisecondsSinceEpoch ||
+        _timerAccumulated != stored.accumulated;
+  }
+
+  void _persistTimer() {
+    final state = LiveTimerState(
+      accumulated: _timerAccumulated,
+      startedAt: _timerStartedAt,
+      title: _timerTitle,
+      project: _timerProject,
+      category: _timerCategory,
+    );
+    _timerPersistenceQueue = _timerPersistenceQueue.then((_) async {
+      try {
+        await LiveTimerStore.write(state);
+      } catch (error) {
+        debugPrint('Unable to persist live timer: $error');
+      }
+    });
+  }
+
+  Future<void> _syncLiveTimerNotification() async {
+    if (!hasTimerActive) {
+      await NotificationService.cancelLiveTimer();
+      return;
+    }
+    final project = timerProject.trim();
+    final category = _timerCategory.trim();
+    final detail = category.isEmpty ? project : '$project · $category';
+    await NotificationService.showLiveTimer(
+      title: _timerTitle.trim().isEmpty ? 'Focus session' : _timerTitle.trim(),
+      detail: detail,
+      elapsed: timerElapsed,
+      isRunning: isTimerRunning,
+    );
   }
 
   @override
   void dispose() {
     _timerTicker?.cancel();
+    _timerDetailsTimer?.cancel();
     super.dispose();
   }
 
@@ -129,6 +263,7 @@ class WorkspaceController extends ChangeNotifier {
     } finally {
       _isLoading = false;
     }
+    await _restoreTimerState();
     notifyListeners();
   }
 

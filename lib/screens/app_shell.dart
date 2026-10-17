@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
@@ -6,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/work_tracker_repository.dart';
 import '../data/workspace_backup.dart';
 import '../models/work_entry.dart';
+import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/timer_mini_player.dart';
 import '../widgets/work_entry_editor.dart';
@@ -24,23 +27,74 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   WorkspaceController get _workspace => widget.workspace;
   int _selectedIndex = 0;
   final GlobalKey<TimelineScreenState> _timelineKey = GlobalKey();
+  bool _launchActionHandled = false;
 
   @override
   void initState() {
     super.initState();
     _workspace.onSaveError = _showSaveError;
+    _workspace.addListener(_onWorkspaceChanged);
+    NotificationService.onAction = _handleNotificationAction;
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(_applyLaunchAction()),
+    );
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _workspace.removeListener(_onWorkspaceChanged);
+    if (NotificationService.onAction == _handleNotificationAction) {
+      NotificationService.onAction = null;
+    }
     if (_workspace.onSaveError == _showSaveError) {
       _workspace.onSaveError = null;
     }
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_workspace.reconcileTimerFromStorage());
+    }
+  }
+
+  @override
+  void didChangeViewFocus(ViewFocusEvent event) {
+    if (event.state == ViewFocusState.focused) {
+      unawaited(_workspace.reconcileTimerFromStorage());
+    }
+  }
+
+  void _onWorkspaceChanged() {
+    unawaited(_applyLaunchAction());
+  }
+
+  /// Reacts to a notification action that launched the app (for example the
+  /// timer notification's Save button) once the workspace is loaded.
+  Future<void> _applyLaunchAction() async {
+    if (_launchActionHandled || _workspace.isLoading) return;
+    _launchActionHandled = true;
+    final action = await NotificationService.launchedAction();
+    if (!mounted || action == null) return;
+    _handleNotificationAction(action);
+  }
+
+  void _handleNotificationAction(String actionId) {
+    switch (actionId) {
+      case NotificationService.pauseActionId:
+        _workspace.pauseTimer();
+      case NotificationService.resumeActionId:
+        _workspace.startTimer();
+      case NotificationService.saveActionId:
+        _logLiveSession();
+    }
   }
 
   void _showSaveError() {
@@ -433,6 +487,7 @@ class _AppShellState extends State<AppShell> {
                   index: _selectedIndex,
                   children: [
                     HomeScreen(
+                      workspace: _workspace,
                       entries: _workspace.entries,
                       projects: _workspace.projects,
                       weekStartsMonday: _workspace.weekStartsMonday,
@@ -472,7 +527,8 @@ class _AppShellState extends State<AppShell> {
                       onRemindersChanged: _workspace.changeReminders,
                       onReminderTimeChanged: _workspace.changeReminderTime,
                       onThemeModeChanged: _workspace.changeThemeMode,
-                      onWeeklyGoalHoursChanged: _workspace.changeWeeklyGoalHours,
+                      onWeeklyGoalHoursChanged:
+                          _workspace.changeWeeklyGoalHours,
                       onBackupWorkspace: () => _backupWorkspace(share: false),
                       onShareBackup: () => _backupWorkspace(share: true),
                       onRestoreBackup: _restoreBackup,
@@ -489,10 +545,11 @@ class _AppShellState extends State<AppShell> {
           bottomNavigationBar: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TimerMiniPlayer(
-                workspace: _workspace,
-                onLogSession: _logLiveSession,
-              ),
+              if (_selectedIndex != 0)
+                TimerMiniPlayer(
+                  workspace: _workspace,
+                  onLogSession: _logLiveSession,
+                ),
               if (!useRail)
                 _BottomNavigation(
                   selectedIndex: _selectedIndex,

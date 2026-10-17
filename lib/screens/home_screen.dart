@@ -9,9 +9,11 @@ import '../theme/app_theme.dart';
 import '../widgets/radial_goal_gauge.dart';
 import '../widgets/work_entry_editor.dart';
 import '../widgets/work_entry_tile.dart';
+import 'workspace_controller.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
+    required this.workspace,
     required this.entries,
     required this.projects,
     required this.weekStartsMonday,
@@ -25,6 +27,7 @@ class HomeScreen extends StatefulWidget {
     super.key,
   });
 
+  final WorkspaceController workspace;
   final List<WorkEntry> entries;
   final List<String> projects;
   final bool weekStartsMonday;
@@ -205,8 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
               const SizedBox(height: 20),
               _LiveFocusTimer(
-                projects: widget.projects,
-                onLogSession: (entry) => widget.onAddEntry(entry),
+                workspace: widget.workspace,
                 onOpenEditor: (initialEntry) => _showEntrySheet(
                   context,
                   initialEntry: initialEntry,
@@ -340,7 +342,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (context.mounted && confirmed == true) widget.onDeleteEntry(entry);
   }
 
-  Future<void> _showEntrySheet(
+  /// Opens the entry editor and reports whether the entry was saved.
+  Future<bool> _showEntrySheet(
     BuildContext context, {
     WorkEntry? initialEntry,
     DateTime? targetDate,
@@ -367,12 +370,13 @@ class _HomeScreenState extends State<HomeScreen> {
         isDuplicate: isDuplicate,
       ),
     );
-    if (!context.mounted || result == null) return;
+    if (!context.mounted || result == null) return false;
     if (isNew) {
       widget.onAddEntry(result);
     } else {
       widget.onEditEntry(result);
     }
+    return true;
   }
 }
 
@@ -570,102 +574,93 @@ class _WeekDayStrip extends StatelessWidget {
 }
 
 class _LiveFocusTimer extends StatefulWidget {
-  const _LiveFocusTimer({
-    required this.projects,
-    required this.onLogSession,
-    required this.onOpenEditor,
-  });
+  const _LiveFocusTimer({required this.workspace, required this.onOpenEditor});
 
-  final List<String> projects;
-  final ValueChanged<WorkEntry> onLogSession;
-  final ValueChanged<WorkEntry> onOpenEditor;
+  final WorkspaceController workspace;
+
+  /// Opens the entry editor for the finished session and resolves to true
+  /// when the entry was saved.
+  final Future<bool> Function(WorkEntry entry) onOpenEditor;
 
   @override
   State<_LiveFocusTimer> createState() => _LiveFocusTimerState();
 }
 
 class _LiveFocusTimerState extends State<_LiveFocusTimer> {
-  final Stopwatch _stopwatch = Stopwatch();
-  Timer? _ticker;
   bool _isExpanded = false;
-  late String _category;
   late TextEditingController _titleController;
   late TextEditingController _projectController;
+
+  WorkspaceController get _workspace => widget.workspace;
 
   @override
   void initState() {
     super.initState();
-    _category = workCategories.first;
-    _titleController = TextEditingController();
-    _projectController = TextEditingController(
-      text: widget.projects.isEmpty ? 'Work Tracker' : widget.projects.first,
-    );
+    _isExpanded = _workspace.hasTimerActive;
+    _titleController = TextEditingController(text: _workspace.timerTitle);
+    _projectController = TextEditingController(text: _workspace.timerProject);
+    _workspace.addListener(_onWorkspaceChanged);
   }
 
   @override
   void didUpdateWidget(covariant _LiveFocusTimer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_projectController.text.trim().isEmpty && widget.projects.isNotEmpty) {
-      _projectController.text = widget.projects.first;
+    if (_projectController.text.trim().isEmpty &&
+        _workspace.projects.isNotEmpty) {
+      _projectController.text = _workspace.projects.first;
     }
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
+    _workspace.removeListener(_onWorkspaceChanged);
     _titleController.dispose();
     _projectController.dispose();
     super.dispose();
   }
 
+  void _onWorkspaceChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _start() {
     HapticFeedback.lightImpact();
-    _stopwatch.start();
-    _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
+    _workspace.startTimer();
     setState(() => _isExpanded = true);
   }
 
   void _pause() {
     HapticFeedback.lightImpact();
-    _stopwatch.stop();
-    _ticker?.cancel();
-    setState(() {});
+    _workspace.pauseTimer();
   }
 
   void _reset() {
     HapticFeedback.lightImpact();
-    _stopwatch.reset();
-    _stopwatch.stop();
-    _ticker?.cancel();
-    setState(() {});
+    _workspace.resetTimer();
+    _titleController.clear();
   }
 
-  void _logSession() {
+  Future<void> _logSession() async {
     HapticFeedback.selectionClick();
-    final elapsedSeconds = _stopwatch.elapsed.inSeconds;
+    final elapsedSeconds = _workspace.timerElapsed.inSeconds;
     final minutes = math.max(1, (elapsedSeconds / 60).round());
-    final title = _titleController.text.trim().isEmpty
+    final title = _workspace.timerTitle.trim().isEmpty
         ? 'Focus session'
-        : _titleController.text.trim();
-    final project = _projectController.text.trim().isEmpty
-        ? (widget.projects.isEmpty ? 'Work Tracker' : widget.projects.first)
-        : _projectController.text.trim();
+        : _workspace.timerTitle.trim();
 
     final entry = WorkEntry(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       title: title,
-      project: project,
+      project: _workspace.timerProject,
       duration: Duration(minutes: minutes),
       date: calendarDate(DateTime.now()),
-      category: _category,
+      category: _workspace.timerCategory,
     );
 
-    _reset();
+    final saved = await widget.onOpenEditor(entry);
+    if (!saved || !mounted) return;
+    _workspace.resetTimer();
     _titleController.clear();
-    widget.onOpenEditor(entry);
   }
 
   String _formatTimerDigits(Duration duration) {
@@ -681,8 +676,12 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isRunning = _stopwatch.isRunning;
-    final hasElapsed = _stopwatch.elapsedMilliseconds > 0;
+    final isRunning = _workspace.isTimerRunning;
+    final elapsed = _workspace.timerElapsed;
+    final hasElapsed = elapsed > Duration.zero;
+    final category = workCategories.contains(_workspace.timerCategory)
+        ? _workspace.timerCategory
+        : workCategories.first;
 
     return Container(
       decoration: BoxDecoration(
@@ -708,8 +707,8 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
                     decoration: BoxDecoration(
                       color: isRunning
                           ? (theme.brightness == Brightness.dark
-                              ? AppColors.darkCoral.withValues(alpha: 0.25)
-                              : AppColors.coral.withValues(alpha: 0.25))
+                                ? AppColors.darkCoral.withValues(alpha: 0.25)
+                                : AppColors.coral.withValues(alpha: 0.25))
                           : theme.appForestLight,
                       shape: BoxShape.circle,
                     ),
@@ -718,8 +717,8 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
                       size: 20,
                       color: isRunning
                           ? (theme.brightness == Brightness.dark
-                              ? AppColors.darkCoral
-                              : AppColors.coral)
+                                ? AppColors.darkCoral
+                                : AppColors.coral)
                           : theme.appForest,
                     ),
                   ),
@@ -737,8 +736,8 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
                         isRunning
                             ? 'Tracking active session...'
                             : hasElapsed
-                                ? 'Session paused'
-                                : 'Track work in real-time',
+                            ? 'Session paused'
+                            : 'Track work in real-time',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontSize: 12,
                         ),
@@ -747,7 +746,7 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
                   ),
                   const Spacer(),
                   Text(
-                    _formatTimerDigits(_stopwatch.elapsed),
+                    _formatTimerDigits(elapsed),
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                       color: isRunning ? theme.appForest : theme.appInk,
@@ -774,11 +773,15 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
                 children: [
                   TextField(
                     controller: _titleController,
+                    onChanged: (value) =>
+                        _workspace.updateTimerDetails(title: value),
                     decoration: const InputDecoration(
                       hintText: 'What are you working on right now?',
                       isDense: true,
-                      contentPadding:
-                          EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -786,23 +789,30 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<String>(
-                          initialValue: _category,
+                          initialValue: category,
                           isDense: true,
                           decoration: const InputDecoration(
                             labelText: 'Category',
                             contentPadding: EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 10),
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
                           ),
                           items: workCategories
                               .map(
                                 (c) => DropdownMenuItem(
                                   value: c,
-                                  child: Text(c, style: const TextStyle(fontSize: 13)),
+                                  child: Text(
+                                    c,
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
                                 ),
                               )
                               .toList(),
                           onChanged: (value) {
-                            if (value != null) setState(() => _category = value);
+                            if (value != null) {
+                              _workspace.updateTimerDetails(category: value);
+                            }
                           },
                         ),
                       ),
@@ -810,18 +820,26 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
                       Expanded(
                         child: TextFormField(
                           controller: _projectController,
+                          onChanged: (value) =>
+                              _workspace.updateTimerDetails(project: value),
                           decoration: InputDecoration(
                             labelText: 'Project',
                             isDense: true,
                             contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 10),
-                            suffixIcon: widget.projects.isEmpty
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            suffixIcon: _workspace.projects.isEmpty
                                 ? null
                                 : PopupMenuButton<String>(
-                                    icon: const Icon(Icons.expand_more_rounded, size: 18),
+                                    icon: const Icon(
+                                      Icons.expand_more_rounded,
+                                      size: 18,
+                                    ),
                                     onSelected: (p) =>
                                         _projectController.text = p,
-                                    itemBuilder: (context) => widget.projects
+                                    itemBuilder: (context) => _workspace
+                                        .projects
                                         .map(
                                           (p) => PopupMenuItem(
                                             value: p,
