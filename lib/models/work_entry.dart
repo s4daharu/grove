@@ -43,6 +43,23 @@ const _monthNames = <String>[
 
 String shortMonth(int month) => _monthNames[month - 1];
 
+const _fullMonthNames = <String>[
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+String monthName(int month) => _fullMonthNames[month - 1];
+
 String shortDayLabel(DateTime value, {DateTime? now}) {
   final today = calendarDate(now ?? DateTime.now());
   final day = calendarDate(value);

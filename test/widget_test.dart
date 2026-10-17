@@ -475,6 +475,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.insights_outlined));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text('Category'), 300);
     expect(find.text('Category'), findsOneWidget);
     expect(find.text('Project'), findsOneWidget);
 
@@ -502,6 +503,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.insights_outlined));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text('Activity heatmap'), 300);
     await tester.tap(find.text('Activity heatmap'));
     await tester.pumpAndSettle();
 
@@ -574,6 +576,7 @@ void main() {
     addTearDown(tester.view.reset);
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+    addTearDown(() => SharedPreferencesAsyncPlatform.instance = null);
 
     final repository = _FakeWorkTrackerRepository(
       snapshot: const WorkspaceSnapshot(
@@ -614,12 +617,61 @@ void main() {
     expect(find.text('Resume'), findsOneWidget);
   });
 
+  testWidgets('browses the month calendar and opens a filtered day', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final repository = _FakeWorkTrackerRepository(
+      snapshot: WorkspaceSnapshot(
+        entries: [_entry(id: 'month-1', title: 'Calendar entry')],
+        projects: ['Work Tracker'],
+        isInitialized: true,
+      ),
+    );
+    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.insights_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Month view'), findsOneWidget);
+    expect(find.text('${monthName(now.month)} ${now.year}'), findsOneWidget);
+    expect(find.text('1 active day · 1h'), findsOneWidget);
+
+    // Browsing to the previous month updates the summary.
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    final previousMonth = DateTime(now.year, now.month - 1, 1);
+    expect(
+      find.text('${monthName(previousMonth.month)} ${previousMonth.year}'),
+      findsOneWidget,
+    );
+    expect(find.text('No entries this month yet'), findsOneWidget);
+
+    // Returning and tapping a day with entries filters the timeline.
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    final todayKey = ValueKey(
+      'month-day-${today.year}-${today.month}-${today.day}',
+    );
+    await tester.ensureVisible(find.byKey(todayKey));
+    await tester.tap(find.byKey(todayKey));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Calendar entry'), findsOneWidget);
+    expect(find.byIcon(Icons.filter_alt_off_outlined), findsOneWidget);
+  });
+
   testWidgets('handles actions from the timer notification', (tester) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+    addTearDown(() => SharedPreferencesAsyncPlatform.instance = null);
 
     final repository = _FakeWorkTrackerRepository(
       snapshot: const WorkspaceSnapshot(

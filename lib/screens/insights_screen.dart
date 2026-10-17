@@ -279,6 +279,21 @@ class _InsightsScreenState extends State<InsightsScreen> {
               ),
               const SizedBox(height: 30),
               Text(
+                'Month view',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              _MonthCalendar(
+                entries: widget.entries,
+                now: _effectiveNow,
+                weekStartsMonday: widget.weekStartsMonday,
+                onOpenDay: (day) => widget.onOpenTimelineFiltered?.call(
+                  from: day,
+                  through: day,
+                ),
+              ),
+              const SizedBox(height: 30),
+              Text(
                 'Last 4 weeks',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
@@ -671,6 +686,242 @@ class _WeekNavigator extends StatelessWidget {
     final end = DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
     return '${months[weekStart.month - 1]} ${weekStart.day} - '
         '${months[end.month - 1]} ${end.day}';
+  }
+}
+
+class _MonthCalendar extends StatefulWidget {
+  const _MonthCalendar({
+    required this.entries,
+    required this.now,
+    required this.weekStartsMonday,
+    this.onOpenDay,
+  });
+
+  final List<WorkEntry> entries;
+  final DateTime now;
+  final bool weekStartsMonday;
+  final ValueChanged<DateTime>? onOpenDay;
+
+  @override
+  State<_MonthCalendar> createState() => _MonthCalendarState();
+}
+
+class _MonthCalendarState extends State<_MonthCalendar> {
+  int _monthOffset = 0;
+
+  DateTime get _monthStart =>
+      DateTime(widget.now.year, widget.now.month - _monthOffset, 1);
+
+  Map<DateTime, int> _minutesByDay(DateTime monthStart, DateTime monthEnd) {
+    final minutes = <DateTime, int>{};
+    for (final entry in widget.entries) {
+      final day = calendarDate(entry.date);
+      if (day.isBefore(monthStart) || !day.isBefore(monthEnd)) continue;
+      minutes.update(
+        day,
+        (value) => value + entry.minutes,
+        ifAbsent: () => entry.minutes,
+      );
+    }
+    return minutes;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final today = calendarDate(widget.now);
+    final monthStart = _monthStart;
+    final monthEnd = DateTime(monthStart.year, monthStart.month + 1, 1);
+    final minutesByDay = _minutesByDay(monthStart, monthEnd);
+    final totalMinutes = minutesByDay.values.fold(
+      0,
+      (sum, value) => sum + value,
+    );
+    final activeDays = minutesByDay.length;
+
+    final gridStart = weekStartFor(monthStart, monday: widget.weekStartsMonday);
+    final leadingDays = monthStart.difference(gridStart).inDays;
+    final daysInMonth = monthEnd.difference(monthStart).inDays;
+    final cellCount = ((leadingDays + daysInMonth + 6) ~/ 7) * 7;
+    final cells = List.generate(
+      cellCount,
+      (index) =>
+          DateTime(gridStart.year, gridStart.month, gridStart.day + index),
+    );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+      decoration: BoxDecoration(
+        color: theme.appSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: theme.appLine),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                onPressed: () => setState(() => _monthOffset++),
+                tooltip: 'Previous month',
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+              Expanded(
+                child: Text(
+                  '${monthName(monthStart.month)} ${monthStart.year}',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              IconButton(
+                onPressed: _monthOffset == 0
+                    ? null
+                    : () => setState(() => _monthOffset--),
+                tooltip: 'Next month',
+                icon: Icon(
+                  Icons.chevron_right_rounded,
+                  color: _monthOffset == 0 ? theme.appLine : null,
+                ),
+              ),
+            ],
+          ),
+          Text(
+            activeDays == 0
+                ? 'No entries this month yet'
+                : '$activeDays active ${activeDays == 1 ? 'day' : 'days'} · '
+                      '${formatDuration(Duration(minutes: totalMinutes))}',
+            style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: List.generate(7, (index) {
+              final weekday = ((gridStart.weekday - 1 + index) % 7) + 1;
+              return Expanded(
+                child: Text(
+                  shortWeekday(weekday),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 10,
+                    color: theme.appMutedInk,
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 6),
+          for (var row = 0; row < cellCount ~/ 7; row++)
+            Row(
+              children: List.generate(7, (column) {
+                final day = cells[row * 7 + column];
+                return Expanded(
+                  child: _MonthDayCell(
+                    key: ValueKey(
+                      'month-day-${day.year}-${day.month}-${day.day}',
+                    ),
+                    day: day,
+                    today: today,
+                    monthStart: monthStart,
+                    minutes: minutesByDay[day] ?? 0,
+                    onOpenDay: widget.onOpenDay,
+                  ),
+                );
+              }),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthDayCell extends StatelessWidget {
+  const _MonthDayCell({
+    required this.day,
+    required this.today,
+    required this.monthStart,
+    required this.minutes,
+    this.onOpenDay,
+    super.key,
+  });
+
+  final DateTime day;
+  final DateTime today;
+  final DateTime monthStart;
+  final int minutes;
+  final ValueChanged<DateTime>? onOpenDay;
+
+  String get _compactMinutes {
+    if (minutes < 60) return '${minutes}m';
+    final hours = minutes / 60;
+    if (hours == hours.roundToDouble()) return '${hours.round()}h';
+    return '${hours.toStringAsFixed(1)}h';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isCurrentMonth = day.month == monthStart.month;
+    final isToday = day == today;
+    final isFuture = day.isAfter(today);
+    final intensity = minutes == 0
+        ? 0.0
+        : (0.35 + 0.65 * (minutes / 180)).clamp(0.0, 1.0);
+    final base = theme.colorScheme.primary;
+    final hasMinutes = minutes > 0;
+    final backgroundColor = hasMinutes
+        ? base.withValues(alpha: isCurrentMonth ? intensity : intensity * 0.4)
+        : theme.colorScheme.surfaceContainerHighest.withValues(
+            alpha: isCurrentMonth ? 0.6 : 0.25,
+          );
+    final contentColor = hasMinutes && intensity > 0.55
+        ? theme.appOnForest
+        : theme.appMutedInk;
+    final tappable = hasMinutes && onOpenDay != null;
+
+    return Tooltip(
+      message: isFuture
+          ? '${shortDayLabel(day, now: today)} · Upcoming'
+          : hasMinutes
+          ? '${shortDayLabel(day, now: today)} · '
+                '${formatDuration(Duration(minutes: minutes))}'
+          : shortDayLabel(day, now: today),
+      child: InkWell(
+        onTap: tappable ? () => onOpenDay!(day) : null,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          height: 50,
+          margin: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: backgroundColor,
+            borderRadius: BorderRadius.circular(10),
+            border: isToday ? Border.all(color: base, width: 1.4) : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '${day.day}',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontSize: 12,
+                  color: isCurrentMonth
+                      ? (hasMinutes && intensity > 0.55
+                            ? theme.appOnForest
+                            : theme.appInk)
+                      : theme.appMutedInk.withValues(alpha: 0.6),
+                  fontWeight: isToday ? FontWeight.w800 : null,
+                ),
+              ),
+              if (hasMinutes)
+                Text(
+                  _compactMinutes,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 9.5,
+                    color: contentColor,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
