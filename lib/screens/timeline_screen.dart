@@ -8,6 +8,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_count.dart';
+import '../widgets/appear_in.dart';
 import '../widgets/work_entry_editor.dart';
 import '../widgets/work_entry_tile.dart';
 
@@ -133,10 +135,6 @@ class TimelineScreenState extends State<TimelineScreen> {
         (_projectFilter == null ? 0 : 1) +
         (_searchQuery.trim().isEmpty ? 0 : 1);
     final totalMinutes = entries.fold(0, (sum, entry) => sum + entry.minutes);
-    final entrySummary = entries.isEmpty
-        ? 'No entries'
-        : '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'}'
-              '  ·  ${formatDuration(Duration(minutes: totalMinutes))}';
 
     return SafeArea(
       child: Center(
@@ -247,8 +245,13 @@ class TimelineScreenState extends State<TimelineScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      entrySummary,
+                    child: AnimatedCount(
+                      value: totalMinutes,
+                      format: (value) => entries.isEmpty
+                          ? 'No entries'
+                          : '${entries.length} '
+                                '${entries.length == 1 ? 'entry' : 'entries'}'
+                                '  ·  ${formatDuration(Duration(minutes: value.round()))}',
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: theme.appMutedInk,
                       ),
@@ -256,7 +259,10 @@ class TimelineScreenState extends State<TimelineScreen> {
                   ),
                   if (_queryError == null && activeFilterCount > 0)
                     TextButton.icon(
-                      onPressed: _clearFilters,
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        _clearFilters();
+                      },
                       style: TextButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -319,24 +325,26 @@ class TimelineScreenState extends State<TimelineScreen> {
         final isFirst = i == 0;
         final isLast = i == dayEntries.length - 1;
         widgets.add(
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: WorkEntryTile(
-              key: ValueKey('timeline-entry-${entry.id}'),
-              entry: entry,
-              showTimelineNode: true,
-              isFirstInGroup: isFirst,
-              isLastInGroup: isLast,
-              onTap: () => showEntryDetailSheet(
-                context,
+          AppearIn(
+            key: ValueKey('timeline-entry-${entry.id}'),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: WorkEntryTile(
                 entry: entry,
+                showTimelineNode: true,
+                isFirstInGroup: isFirst,
+                isLastInGroup: isLast,
+                onTap: () => showEntryDetailSheet(
+                  context,
+                  entry: entry,
+                  onEdit: () => _editEntry(context, entry),
+                  onDuplicate: () => _duplicateEntry(context, entry),
+                  onDelete: () => _deleteEntry(entry),
+                ),
                 onEdit: () => _editEntry(context, entry),
                 onDuplicate: () => _duplicateEntry(context, entry),
                 onDelete: () => _deleteEntry(entry),
               ),
-              onEdit: () => _editEntry(context, entry),
-              onDuplicate: () => _duplicateEntry(context, entry),
-              onDelete: () => _deleteEntry(entry),
             ),
           ),
         );
@@ -632,8 +640,16 @@ class _DateFilterChip extends StatelessWidget {
       avatar: Icon(Icons.date_range_outlined, size: 17, color: foreground),
       label: Text(label),
       selected: active,
-      onPressed: onPressed,
-      onDeleted: active ? onClear : null,
+      onPressed: () {
+        HapticFeedback.selectionClick();
+        onPressed();
+      },
+      onDeleted: active
+          ? () {
+              HapticFeedback.selectionClick();
+              onClear();
+            }
+          : null,
       deleteIcon: active
           ? Icon(Icons.close_rounded, size: 16, color: theme.appOnForest)
           : null,
@@ -727,22 +743,30 @@ class _CategoryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onSelected(label),
-      selectedColor: theme.appForest,
-      backgroundColor: theme.appSurface,
-      side: BorderSide(color: theme.appLine),
-      labelStyle: TextStyle(
-        color: selected ? theme.appOnForest : theme.appInk,
-        fontWeight: FontWeight.w600,
-        fontSize: 13,
+    return AnimatedScale(
+      scale: selected ? 1.05 : 1,
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutBack,
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) {
+          HapticFeedback.selectionClick();
+          onSelected(label);
+        },
+        selectedColor: theme.appForest,
+        backgroundColor: theme.appSurface,
+        side: BorderSide(color: theme.appLine),
+        labelStyle: TextStyle(
+          color: selected ? theme.appOnForest : theme.appInk,
+          fontWeight: FontWeight.w600,
+          fontSize: 13,
+        ),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+        visualDensity: VisualDensity.compact,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        showCheckmark: false,
       ),
-      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      showCheckmark: false,
     );
   }
 }
@@ -801,7 +825,10 @@ class _ProjectFilterChip extends StatelessWidget {
             (project) => Text(project, style: selectedStyle),
           ),
         ],
-        onChanged: onSelected,
+        onChanged: (value) {
+          HapticFeedback.selectionClick();
+          onSelected(value);
+        },
         underline: const SizedBox.shrink(),
         isDense: true,
         borderRadius: BorderRadius.circular(14),

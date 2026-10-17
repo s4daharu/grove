@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../data/work_tracker_repository.dart';
@@ -29,15 +30,28 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+class _AppShellState extends State<AppShell>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   WorkspaceController get _workspace => widget.workspace;
   int _selectedIndex = 0;
+  int _targetIndex = 0;
+  bool _tabSwitching = false;
+  late final AnimationController _tabFade;
+  late final Animation<double> _tabOpacity;
+  late final Animation<double> _tabScale;
   final GlobalKey<TimelineScreenState> _timelineKey = GlobalKey();
   bool _launchActionHandled = false;
 
   @override
   void initState() {
     super.initState();
+    _tabFade = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 150),
+      value: 1,
+    );
+    _tabOpacity = CurvedAnimation(parent: _tabFade, curve: Curves.easeInOut);
+    _tabScale = Tween<double>(begin: 0.985, end: 1).animate(_tabOpacity);
     _workspace.onSaveError = _showSaveError;
     _workspace.addListener(_onWorkspaceChanged);
     NotificationService.onAction = _handleNotificationAction;
@@ -50,6 +64,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _tabFade.dispose();
     _workspace.removeListener(_onWorkspaceChanged);
     if (NotificationService.onAction == _handleNotificationAction) {
       NotificationService.onAction = null;
@@ -108,12 +123,30 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       );
   }
 
+  /// Switches tabs with a quick fade-through so the change of context is
+  /// visible while every screen keeps its state.
+  Future<void> _selectTab(int index) async {
+    if (index == _targetIndex && !_tabSwitching) return;
+    HapticFeedback.selectionClick();
+    _targetIndex = index;
+    if (_tabSwitching) return;
+    _tabSwitching = true;
+    while (mounted && _targetIndex != _selectedIndex) {
+      final next = _targetIndex;
+      await _tabFade.reverse(from: 1);
+      if (!mounted) break;
+      setState(() => _selectedIndex = next);
+      await _tabFade.forward(from: 0);
+    }
+    _tabSwitching = false;
+  }
+
   void _openTimeline() {
-    setState(() => _selectedIndex = 1);
+    unawaited(_selectTab(1));
   }
 
   void _openInsights() {
-    setState(() => _selectedIndex = 2);
+    unawaited(_selectTab(2));
   }
 
   void _openTimelineFiltered({
@@ -122,7 +155,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     DateTime? from,
     DateTime? through,
   }) {
-    setState(() => _selectedIndex = 1);
+    unawaited(_selectTab(1));
     _timelineKey.currentState?.applyFilter(
       category: category,
       project: project,
@@ -431,6 +464,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void _removeEntry(WorkEntry entry) {
     final removedIndex = _workspace.removeEntry(entry);
     if (removedIndex == null) return;
+    HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -548,85 +582,97 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               if (useRail)
                 _SideNavigation(
                   selectedIndex: _selectedIndex,
-                  onDestinationSelected: (index) {
-                    setState(() => _selectedIndex = index);
-                  },
+                  onDestinationSelected: (index) =>
+                      unawaited(_selectTab(index)),
                 ),
               Expanded(
-                child: IndexedStack(
-                  index: _selectedIndex,
-                  children: [
-                    HomeScreen(
-                      workspace: _workspace,
-                      entries: _workspace.entries,
-                      projects: _workspace.projects,
-                      weekStartsMonday: _workspace.weekStartsMonday,
-                      weeklyGoalHours: _workspace.weeklyGoalHours,
-                      onAddEntry: _workspace.addEntry,
-                      onEditEntry: _workspace.updateEntry,
-                      onOpenTimeline: _openTimeline,
-                      onOpenInsights: _openInsights,
-                      onDeleteEntry: _removeEntry,
+                child: FadeTransition(
+                  opacity: _tabOpacity,
+                  child: ScaleTransition(
+                    scale: _tabScale,
+                    child: IndexedStack(
+                      index: _selectedIndex,
+                      children: [
+                        HomeScreen(
+                          workspace: _workspace,
+                          entries: _workspace.entries,
+                          projects: _workspace.projects,
+                          weekStartsMonday: _workspace.weekStartsMonday,
+                          weeklyGoalHours: _workspace.weeklyGoalHours,
+                          onAddEntry: _workspace.addEntry,
+                          onEditEntry: _workspace.updateEntry,
+                          onOpenTimeline: _openTimeline,
+                          onOpenInsights: _openInsights,
+                          onDeleteEntry: _removeEntry,
+                        ),
+                        TimelineScreen(
+                          key: _timelineKey,
+                          entries: _workspace.entries,
+                          projects: _workspace.projects,
+                          queryEntries: _workspace.queryEntries,
+                          onAddEntry: _workspace.addEntry,
+                          onEditEntry: _workspace.updateEntry,
+                          onDeleteEntry: _removeEntry,
+                        ),
+                        InsightsScreen(
+                          entries: _workspace.entries,
+                          weekStartsMonday: _workspace.weekStartsMonday,
+                          weeklyGoalHours: _workspace.weeklyGoalHours,
+                          queryEntries: _workspace.queryEntries,
+                          onOpenTimelineFiltered: _openTimelineFiltered,
+                        ),
+                        SettingsScreen(
+                          entries: _workspace.entries,
+                          projects: _workspace.projects,
+                          weekStartsMonday: _workspace.weekStartsMonday,
+                          remindersEnabled: _workspace.remindersEnabled,
+                          reminderHour: _workspace.reminderHour,
+                          reminderMinute: _workspace.reminderMinute,
+                          themeMode: _workspace.themeMode,
+                          weeklyGoalHours: _workspace.weeklyGoalHours,
+                          onWeekStartChanged: _workspace.changeWeekStart,
+                          onRemindersChanged: _workspace.changeReminders,
+                          onReminderTimeChanged: _workspace.changeReminderTime,
+                          onThemeModeChanged: _workspace.changeThemeMode,
+                          onWeeklyGoalHoursChanged:
+                              _workspace.changeWeeklyGoalHours,
+                          onBackupWorkspace: () =>
+                              _backupWorkspace(share: false),
+                          onShareBackup: () => _backupWorkspace(share: true),
+                          onRestoreBackup: _restoreBackup,
+                          onOpenLocalBackups: _showLocalBackups,
+                          onClearWorkspace: _clearWorkspace,
+                          onAddProject: _addProject,
+                          onRenameProject: _renameProject,
+                          onDeleteProject: _deleteProject,
+                        ),
+                      ],
                     ),
-                    TimelineScreen(
-                      key: _timelineKey,
-                      entries: _workspace.entries,
-                      projects: _workspace.projects,
-                      queryEntries: _workspace.queryEntries,
-                      onAddEntry: _workspace.addEntry,
-                      onEditEntry: _workspace.updateEntry,
-                      onDeleteEntry: _removeEntry,
-                    ),
-                    InsightsScreen(
-                      entries: _workspace.entries,
-                      weekStartsMonday: _workspace.weekStartsMonday,
-                      weeklyGoalHours: _workspace.weeklyGoalHours,
-                      queryEntries: _workspace.queryEntries,
-                      onOpenTimelineFiltered: _openTimelineFiltered,
-                    ),
-                    SettingsScreen(
-                      entries: _workspace.entries,
-                      projects: _workspace.projects,
-                      weekStartsMonday: _workspace.weekStartsMonday,
-                      remindersEnabled: _workspace.remindersEnabled,
-                      reminderHour: _workspace.reminderHour,
-                      reminderMinute: _workspace.reminderMinute,
-                      themeMode: _workspace.themeMode,
-                      weeklyGoalHours: _workspace.weeklyGoalHours,
-                      onWeekStartChanged: _workspace.changeWeekStart,
-                      onRemindersChanged: _workspace.changeReminders,
-                      onReminderTimeChanged: _workspace.changeReminderTime,
-                      onThemeModeChanged: _workspace.changeThemeMode,
-                      onWeeklyGoalHoursChanged:
-                          _workspace.changeWeeklyGoalHours,
-                      onBackupWorkspace: () => _backupWorkspace(share: false),
-                      onShareBackup: () => _backupWorkspace(share: true),
-                      onRestoreBackup: _restoreBackup,
-                      onOpenLocalBackups: _showLocalBackups,
-                      onClearWorkspace: _clearWorkspace,
-                      onAddProject: _addProject,
-                      onRenameProject: _renameProject,
-                      onDeleteProject: _deleteProject,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],
           ),
           bottomNavigationBar: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_selectedIndex != 0)
-                TimerMiniPlayer(
-                  workspace: _workspace,
-                  onLogSession: _logLiveSession,
-                ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: _selectedIndex != 0
+                    ? TimerMiniPlayer(
+                        workspace: _workspace,
+                        onLogSession: _logLiveSession,
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
               if (!useRail)
                 _BottomNavigation(
                   selectedIndex: _selectedIndex,
-                  onDestinationSelected: (index) {
-                    setState(() => _selectedIndex = index);
-                  },
+                  onDestinationSelected: (index) =>
+                      unawaited(_selectTab(index)),
                 ),
             ],
           ),

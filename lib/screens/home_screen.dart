@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animated_count.dart';
+import '../widgets/appear_in.dart';
 import '../widgets/radial_goal_gauge.dart';
 import '../widgets/work_entry_editor.dart';
 import '../widgets/work_entry_tile.dart';
@@ -177,6 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final recentEntries = _sortedEntries.take(4).toList();
+    final displayEntries = _isDisplayingToday ? recentEntries : _displayDayEntries;
     final today = calendarDate(_effectiveNow);
 
     final body = SafeArea(
@@ -228,43 +231,87 @@ class _HomeScreenState extends State<HomeScreen> {
                 actionLabel: 'See timeline',
                 trailingSubtitle: _isDisplayingToday
                     ? null
-                    : formatDuration(Duration(minutes: _activeDisplayDayMinutes)),
+                    : AnimatedCount(
+                        value: _activeDisplayDayMinutes,
+                        format: (value) => formatDuration(
+                          Duration(minutes: value.round()),
+                        ),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).appForest,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                      ),
                 onPressed: widget.onOpenTimeline,
               ),
               const SizedBox(height: 12),
-              if ((_isDisplayingToday ? recentEntries : _displayDayEntries).isEmpty)
-                _EmptyEntries(
-                  label: _isDisplayingToday
-                      ? 'Start with the work you finished today.'
-                      : 'No work recorded for ${shortDayLabel(_activeDisplayDay)}.',
-                  onLog: () => _showEntrySheet(
-                    context,
-                    targetDate: _activeDisplayDay,
-                  ),
-                )
-              else
-                ...(_isDisplayingToday ? recentEntries : _displayDayEntries).map(
-                  (entry) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: WorkEntryTile(
-                      key: ValueKey('home-entry-${entry.id}'),
-                      entry: entry,
-                      showDate: !_isDisplayingToday,
-                      onTap: () => showEntryDetailSheet(
-                        context,
-                        entry: entry,
-                        onEdit: () =>
-                            _showEntrySheet(context, initialEntry: entry),
-                        onDuplicate: () => _duplicateEntry(context, entry),
-                        onDelete: () => _confirmDeleteEntry(context, entry),
-                      ),
-                      onEdit: () =>
-                          _showEntrySheet(context, initialEntry: entry),
-                      onDuplicate: () => _duplicateEntry(context, entry),
-                      onDelete: () => _confirmDeleteEntry(context, entry),
-                    ),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.04),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
                   ),
                 ),
+                child: displayEntries.isEmpty
+                    ? _EmptyEntries(
+                        key: ValueKey(
+                          'home-empty-${_activeDisplayDay.toIso8601String()}',
+                        ),
+                        label: _isDisplayingToday
+                            ? 'Start with the work you finished today.'
+                            : 'No work recorded for ${shortDayLabel(_activeDisplayDay)}.',
+                        onLog: () => _showEntrySheet(
+                          context,
+                          targetDate: _activeDisplayDay,
+                        ),
+                      )
+                    : Column(
+                        key: ValueKey(
+                          'home-entries-${_activeDisplayDay.toIso8601String()}',
+                        ),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final entry in displayEntries)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: AppearIn(
+                                key: ValueKey('home-entry-${entry.id}'),
+                                child: WorkEntryTile(
+                                  entry: entry,
+                                  showDate: !_isDisplayingToday,
+                                  onTap: () => showEntryDetailSheet(
+                                    context,
+                                    entry: entry,
+                                    onEdit: () => _showEntrySheet(
+                                      context,
+                                      initialEntry: entry,
+                                    ),
+                                    onDuplicate: () =>
+                                        _duplicateEntry(context, entry),
+                                    onDelete: () =>
+                                        _confirmDeleteEntry(context, entry),
+                                  ),
+                                  onEdit: () => _showEntrySheet(
+                                    context,
+                                    initialEntry: entry,
+                                  ),
+                                  onDuplicate: () =>
+                                      _duplicateEntry(context, entry),
+                                  onDelete: () =>
+                                      _confirmDeleteEntry(context, entry),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () => _showEntrySheet(
@@ -968,7 +1015,7 @@ class _SectionHeader extends StatelessWidget {
 
   final String title;
   final String actionLabel;
-  final String? trailingSubtitle;
+  final Widget? trailingSubtitle;
   final VoidCallback onPressed;
 
   @override
@@ -979,15 +1026,7 @@ class _SectionHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: Theme.of(context).textTheme.titleLarge),
-            if (trailingSubtitle != null)
-              Text(
-                trailingSubtitle!,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).appForest,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
-              ),
+            ?trailingSubtitle,
           ],
         ),
         const Spacer(),
@@ -1016,6 +1055,7 @@ class _EmptyEntries extends StatelessWidget {
   const _EmptyEntries({
     this.label = 'Start with the work you finished today.',
     required this.onLog,
+    super.key,
   });
 
   final String label;
