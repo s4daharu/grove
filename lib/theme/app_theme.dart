@@ -14,14 +14,17 @@ abstract final class AppColors {
   static const blue = Color(0xFFB7D9E8);
   static const danger = Color(0xFFB54747);
 
-  // Dark palette
-  static const darkInk = Color(0xFFE4EBE7);
-  static const darkMutedInk = Color(0xFF9FADA5);
-  static const darkForest = Color(0xFF38B28B);
-  static const darkForestLight = Color(0xFF1E3A34);
-  static const darkPaper = Color(0xFF121815);
-  static const darkSurface = Color(0xFF1B2420);
-  static const darkLine = Color(0xFF2C3832);
+  // Dark palette — graphite surfaces with a whisper of green, a soft sage
+  // accent for text/icons, and deep muted green for solid fills.
+  static const darkInk = Color(0xFFE5EAE6);
+  static const darkMutedInk = Color(0xFF9AA79F);
+  static const darkForest = Color(0xFF8AC5A5);
+  static const darkForestLight = Color(0xFF212C26);
+  static const darkForestFill = Color(0xFF2F6A53);
+  static const darkOnForestFill = Color(0xFFEAF2EC);
+  static const darkPaper = Color(0xFF101412);
+  static const darkSurface = Color(0xFF171C1A);
+  static const darkLine = Color(0xFF303B35);
   static const darkCoral = Color(0xFFE8A98F);
 }
 
@@ -129,8 +132,8 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: colorScheme.primary,
-        foregroundColor: colorScheme.onPrimary,
+        backgroundColor: dark ? AppColors.darkForestFill : AppColors.forest,
+        foregroundColor: dark ? AppColors.darkOnForestFill : AppColors.white,
         minimumSize: const Size(0, 50),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -156,13 +159,13 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
           if (states.contains(WidgetState.selected)) {
-            return dark ? AppColors.darkForest : AppColors.forest;
+            return dark ? AppColors.darkForestFill : AppColors.forest;
           }
           return Colors.transparent;
         }),
         foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
           if (states.contains(WidgetState.selected)) {
-            return dark ? AppColors.darkPaper : AppColors.white;
+            return dark ? AppColors.darkOnForestFill : AppColors.white;
           }
           return dark ? AppColors.darkInk : AppColors.ink;
         }),
@@ -268,4 +271,16 @@ extension AppThemeColors on ThemeData {
       : AppColors.forestLight;
   Color get appLine => colorScheme.outline;
   Color get appOnForest => colorScheme.onPrimary;
+
+  /// Solid brand fill for primary buttons, the FAB, and selected states.
+  /// Light mode keeps the deep forest green; dark mode uses a muted green so
+  /// large filled areas stay calm on dark surfaces.
+  Color get appAccentFill => brightness == Brightness.dark
+      ? AppColors.darkForestFill
+      : AppColors.forest;
+
+  /// Text and icons drawn on top of [appAccentFill].
+  Color get appOnAccentFill => brightness == Brightness.dark
+      ? AppColors.darkOnForestFill
+      : AppColors.white;
 }

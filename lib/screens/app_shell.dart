@@ -793,12 +793,12 @@ class _RailBrand extends StatelessWidget {
       width: 42,
       height: 42,
       decoration: BoxDecoration(
-        color: theme.appForest,
+        color: theme.appAccentFill,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Icon(
         Icons.insights_rounded,
-        color: isDark ? AppColors.darkPaper : AppColors.coral,
+        color: isDark ? AppColors.darkCoral : AppColors.coral,
       ),
     );
 

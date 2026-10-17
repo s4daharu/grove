@@ -14,7 +14,7 @@ Color categoryColor(String category, {bool dark = false}) {
     case 'Learning':
       return AppColors.lavender;
     default:
-      return dark ? AppColors.darkForestLight : AppColors.forestLight;
+      return dark ? AppColors.darkForest : AppColors.forestLight;
   }
 }
 

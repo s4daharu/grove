@@ -342,8 +342,8 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
           FilledButton(
             onPressed: _submit,
             style: FilledButton.styleFrom(
-              backgroundColor: theme.appForest,
-              foregroundColor: theme.appOnForest,
+              backgroundColor: theme.appAccentFill,
+              foregroundColor: theme.appOnAccentFill,
               minimumSize: const Size.fromHeight(54),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -483,11 +483,11 @@ class _DurationChip extends StatelessWidget {
             onTap();
           },
           showCheckmark: false,
-          selectedColor: theme.appForest,
+          selectedColor: theme.appAccentFill,
           backgroundColor: theme.appSurface,
           side: BorderSide(color: theme.appLine),
           labelStyle: TextStyle(
-            color: selected ? theme.appOnForest : theme.appInk,
+            color: selected ? theme.appOnAccentFill : theme.appInk,
             fontWeight: FontWeight.w600,
             fontSize: 12.5,
           ),

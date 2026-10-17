@@ -344,8 +344,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Log work'),
-        backgroundColor: Theme.of(context).appForest,
-        foregroundColor: Theme.of(context).appOnForest,
+        backgroundColor: Theme.of(context).appAccentFill,
+        foregroundColor: Theme.of(context).appOnAccentFill,
       ),
     );
   }
@@ -558,7 +558,7 @@ class _WeekDayStrip extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? theme.appForest
+                      ? theme.appAccentFill
                       : (isToday
                           ? theme.appForestLight.withValues(alpha: 0.5)
                           : Colors.transparent),
@@ -573,7 +573,7 @@ class _WeekDayStrip extends StatelessWidget {
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: isSelected
-                            ? theme.appOnForest
+                            ? theme.appOnAccentFill
                             : (isFuture
                                 ? theme.appMutedInk.withValues(alpha: 0.5)
                                 : theme.appMutedInk),
@@ -588,7 +588,7 @@ class _WeekDayStrip extends StatelessWidget {
                             ? FontWeight.w800
                             : FontWeight.w600,
                         color: isSelected
-                            ? theme.appOnForest
+                            ? theme.appOnAccentFill
                             : (isFuture
                                 ? theme.appInk.withValues(alpha: 0.4)
                                 : theme.appInk),

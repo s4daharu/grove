@@ -635,7 +635,7 @@ class _DateFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final foreground = active ? theme.appOnForest : theme.appForest;
+    final foreground = active ? theme.appOnAccentFill : theme.appForest;
     return InputChip(
       avatar: Icon(Icons.date_range_outlined, size: 17, color: foreground),
       label: Text(label),
@@ -651,14 +651,14 @@ class _DateFilterChip extends StatelessWidget {
             }
           : null,
       deleteIcon: active
-          ? Icon(Icons.close_rounded, size: 16, color: theme.appOnForest)
+          ? Icon(Icons.close_rounded, size: 16, color: theme.appOnAccentFill)
           : null,
       showCheckmark: false,
       backgroundColor: theme.appSurface,
-      selectedColor: theme.appForest,
-      side: BorderSide(color: active ? theme.appForest : theme.appLine),
+      selectedColor: theme.appAccentFill,
+      side: BorderSide(color: active ? theme.appAccentFill : theme.appLine),
       labelStyle: TextStyle(
-        color: active ? theme.appOnForest : theme.appInk,
+        color: active ? theme.appOnAccentFill : theme.appInk,
         fontWeight: FontWeight.w600,
         fontSize: 13,
       ),
@@ -754,11 +754,11 @@ class _CategoryChip extends StatelessWidget {
           HapticFeedback.selectionClick();
           onSelected(label);
         },
-        selectedColor: theme.appForest,
+        selectedColor: theme.appAccentFill,
         backgroundColor: theme.appSurface,
         side: BorderSide(color: theme.appLine),
         labelStyle: TextStyle(
-          color: selected ? theme.appOnForest : theme.appInk,
+          color: selected ? theme.appOnAccentFill : theme.appInk,
           fontWeight: FontWeight.w600,
           fontSize: 13,
         ),
@@ -786,7 +786,7 @@ class _ProjectFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final active = selected != null;
-    final foreground = active ? theme.appOnForest : theme.appInk;
+    final foreground = active ? theme.appOnAccentFill : theme.appInk;
     final selectedStyle = TextStyle(
       color: foreground,
       fontWeight: FontWeight.w600,
@@ -800,9 +800,11 @@ class _ProjectFilterChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: active ? theme.appForest : theme.appSurface,
+        color: active ? theme.appAccentFill : theme.appSurface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: active ? theme.appForest : theme.appLine),
+        border: Border.all(
+          color: active ? theme.appAccentFill : theme.appLine,
+        ),
       ),
       child: DropdownButton<String?>(
         value: selected,

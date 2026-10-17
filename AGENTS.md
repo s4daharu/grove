@@ -12,6 +12,7 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 - `WorkspaceController` holds all workspace state (entries, projects, preferences) and coordinates persistence through the repository; `WorkTrackerApp` owns it and `AppShell` wires it to the screens.
 - Bottom sheets get their drag handle from the global `bottomSheetTheme` (`showDragHandle: true`); never draw a manual handle inside sheet content — that was the source of the old double-handle bug in the entry editor.
 - Micro-interactions to reuse: `AnimatedCount` (rolling totals), `AppearIn` (list entries fade/slide in on insert), and the fade-through tab switch in `_selectTab` (`app_shell.dart`).
+- Dark mode keeps surfaces neutral graphite; `theme.appForest` is the accent for text/icons (soft sage in dark). Solid brand fills (buttons, FAB, selected states) use the `theme.appAccentFill`/`theme.appOnAccentFill` pair, which stays deep green in dark mode so large filled areas don't glow.
 - The live focus timer is persisted through `LiveTimerStore` (SharedPreferences) and deliberately kept out of workspace snapshots/backups.
 - Storage uses a normalized Drift/SQLite database (`WorkTrackerDatabase`); legacy SharedPreferences data is migrated on first access.
 - `LocalBackupService` rotates the newest five JSON snapshots (one daily, plus captures before a restore or reset) in the app documents directory; Settings lists and restores them.
