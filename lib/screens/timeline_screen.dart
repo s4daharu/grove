@@ -125,12 +125,18 @@ class TimelineScreenState extends State<TimelineScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final entries = _filteredEntries;
     final activeFilterCount =
         (_filter == 'All' ? 0 : 1) +
         (_dateRange == null ? 0 : 1) +
         (_projectFilter == null ? 0 : 1) +
         (_searchQuery.trim().isEmpty ? 0 : 1);
+    final totalMinutes = entries.fold(0, (sum, entry) => sum + entry.minutes);
+    final entrySummary = entries.isEmpty
+        ? 'No entries'
+        : '${entries.length} ${entries.length == 1 ? 'entry' : 'entries'}'
+              '  ·  ${formatDuration(Duration(minutes: totalMinutes))}';
 
     return SafeArea(
       child: Center(
@@ -140,175 +146,130 @@ class TimelineScreenState extends State<TimelineScreen> {
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Timeline',
-                          style: Theme.of(context).textTheme.displaySmall,
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          'A record of the work you have moved forward.',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
+                        Text('Timeline', style: theme.textTheme.displaySmall),
+                        if (widget.entries.isEmpty) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            'A record of the work you have moved forward.',
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ],
                       ],
                     ),
                   ),
                   if (entries.isNotEmpty)
-                    IconButton.outlined(
+                    IconButton(
                       tooltip: 'Export CSV',
+                      visualDensity: VisualDensity.compact,
                       onPressed: () => _showExportOptions(context, entries),
                       icon: const Icon(Icons.download_outlined, size: 20),
                     ),
                 ],
               ),
-              const SizedBox(height: 22),
-              TextField(
-                key: const ValueKey('timeline-search'),
-                controller: _searchController,
-                onChanged: _onSearchChanged,
-                decoration: InputDecoration(
-                  hintText: 'Search entries',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _searchQuery.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Clear search',
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() {
-                              _searchQuery = '';
-                              _queriedEntries = null;
-                              _queryError = null;
-                            });
-                            _refreshQuery();
-                          },
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              const SizedBox(height: 14),
+              Row(
                 children: [
-                  if (widget.projects.length > 1)
-                    DropdownButton<String?>(
-                      value: _projectFilter,
-                      hint: const Text('All projects'),
-                      underline: const SizedBox.shrink(),
-                      borderRadius: BorderRadius.circular(14),
-                      items: [
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('All projects'),
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('timeline-search'),
+                      controller: _searchController,
+                      onChanged: _onSearchChanged,
+                      textAlignVertical: TextAlignVertical.center,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: 'Search entries',
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 13,
                         ),
-                        ...widget.projects.map(
-                          (project) => DropdownMenuItem<String?>(
-                            value: project,
-                            child: Text(project),
-                          ),
-                        ),
-                      ],
-                      onChanged: (value) {
-                        setState(() {
-                          _projectFilter = value;
-                          _queriedEntries = null;
-                          _queryError = null;
-                        });
-                        _refreshQuery();
-                      },
-                    ),
-                  OutlinedButton.icon(
-                    onPressed: _selectDateRange,
-                    icon: const Icon(Icons.date_range_outlined, size: 18),
-                    label: Text(_dateRangeLabel),
-                  ),
-                  if (_dateRange != null) ...[
-                    TextButton(
-                      onPressed: () {
-                        setState(() {
-                          _dateRange = null;
-                          _queriedEntries = null;
-                          _queryError = null;
-                        });
-                        _refreshQuery();
-                      },
-                      child: const Text('Clear'),
-                    ),
-                  ],
-                  if (activeFilterCount > 0)
-                    TextButton.icon(
-                      onPressed: _clearFilters,
-                      icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
-                      label: Text('Clear filters ($activeFilterCount)'),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children:
-                      ['All', ...workCategories]
-                          .map(
-                            (filter) => Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(filter),
-                                selected: _filter == filter,
-                                onSelected: (_) {
+                        suffixIcon: _searchQuery.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear search',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () {
+                                  _searchController.clear();
                                   setState(() {
-                                    _filter = filter;
+                                    _searchQuery = '';
                                     _queriedEntries = null;
                                     _queryError = null;
                                   });
                                   _refreshQuery();
                                 },
-                                selectedColor: Theme.of(context).appForest,
-                                backgroundColor: Theme.of(context).appSurface,
-                                side: BorderSide(
-                                  color: Theme.of(context).appLine,
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  size: 20,
                                 ),
-                                labelStyle: TextStyle(
-                                  color: _filter == filter
-                                      ? Theme.of(context).appOnForest
-                                      : Theme.of(context).appInk,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                showCheckmark: false,
                               ),
-                            ),
-                          )
-                          .toList(),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Text(
-                    entries.isEmpty
-                        ? 'No entries'
-                        : '${entries.length} entries',
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: Theme.of(context).appMutedInk,
+                      ),
                     ),
                   ),
-                  const Spacer(),
-                  if (_queryError == null && activeFilterCount > 0)
-                    Text(
-                      'Filtered view',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(context).appForest,
+                  const SizedBox(width: 8),
+                  _DateFilterChip(
+                    label: _dateRangeLabel,
+                    active: _dateRange != null,
+                    onPressed: _selectDateRange,
+                    onClear: _clearDateRange,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _FilterRail(
+                categories: ['All', ...workCategories],
+                selectedCategory: _filter,
+                onCategorySelected: (filter) {
+                  setState(() {
+                    _filter = filter;
+                    _queriedEntries = null;
+                    _queryError = null;
+                  });
+                  _refreshQuery();
+                },
+                projects: widget.projects,
+                selectedProject: _projectFilter,
+                onProjectSelected: (project) {
+                  setState(() {
+                    _projectFilter = project;
+                    _queriedEntries = null;
+                    _queryError = null;
+                  });
+                  _refreshQuery();
+                },
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      entrySummary,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.appMutedInk,
                       ),
+                    ),
+                  ),
+                  if (_queryError == null && activeFilterCount > 0)
+                    TextButton.icon(
+                      onPressed: _clearFilters,
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      icon: const Icon(
+                        Icons.filter_alt_off_outlined,
+                        size: 16,
+                      ),
+                      label: const Text('Clear all'),
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               if (_queryError != null)
                 _QueryError(onRetry: _refreshQuery)
               else if (entries.isEmpty)
@@ -491,6 +452,15 @@ class TimelineScreenState extends State<TimelineScreen> {
     _refreshQuery();
   }
 
+  void _clearDateRange() {
+    setState(() {
+      _dateRange = null;
+      _queriedEntries = null;
+      _queryError = null;
+    });
+    _refreshQuery();
+  }
+
   Future<void> _selectDateRange() async {
     final selected = await showDateRangePicker(
       context: context,
@@ -636,6 +606,207 @@ class TimelineScreenState extends State<TimelineScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _DateFilterChip extends StatelessWidget {
+  const _DateFilterChip({
+    required this.label,
+    required this.active,
+    required this.onPressed,
+    required this.onClear,
+  });
+
+  final String label;
+  final bool active;
+  final VoidCallback onPressed;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final foreground = active ? theme.appOnForest : theme.appForest;
+    return InputChip(
+      avatar: Icon(Icons.date_range_outlined, size: 17, color: foreground),
+      label: Text(label),
+      selected: active,
+      onPressed: onPressed,
+      onDeleted: active ? onClear : null,
+      deleteIcon: active
+          ? Icon(Icons.close_rounded, size: 16, color: theme.appOnForest)
+          : null,
+      showCheckmark: false,
+      backgroundColor: theme.appSurface,
+      selectedColor: theme.appForest,
+      side: BorderSide(color: active ? theme.appForest : theme.appLine),
+      labelStyle: TextStyle(
+        color: active ? theme.appOnForest : theme.appInk,
+        fontWeight: FontWeight.w600,
+        fontSize: 13,
+      ),
+      visualDensity: VisualDensity.compact,
+    );
+  }
+}
+
+class _FilterRail extends StatelessWidget {
+  const _FilterRail({
+    required this.categories,
+    required this.selectedCategory,
+    required this.onCategorySelected,
+    required this.projects,
+    required this.selectedProject,
+    required this.onProjectSelected,
+  });
+
+  final List<String> categories;
+  final String selectedCategory;
+  final ValueChanged<String> onCategorySelected;
+  final List<String> projects;
+  final String? selectedProject;
+  final ValueChanged<String?> onProjectSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [Colors.black, Colors.black, Colors.transparent],
+        stops: [0, 0.88, 1],
+      ).createShader(bounds),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final filter in categories)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: _CategoryChip(
+                  label: filter,
+                  selected: selectedCategory == filter,
+                  onSelected: onCategorySelected,
+                ),
+              ),
+            if (projects.length > 1) ...[
+              Container(
+                width: 1,
+                height: 20,
+                margin: const EdgeInsets.fromLTRB(4, 0, 12, 0),
+                color: theme.appLine,
+              ),
+              _ProjectFilterChip(
+                projects: projects,
+                selected: selectedProject,
+                onSelected: onProjectSelected,
+              ),
+            ],
+            const SizedBox(width: 32),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onSelected(label),
+      selectedColor: theme.appForest,
+      backgroundColor: theme.appSurface,
+      side: BorderSide(color: theme.appLine),
+      labelStyle: TextStyle(
+        color: selected ? theme.appOnForest : theme.appInk,
+        fontWeight: FontWeight.w600,
+        fontSize: 13,
+      ),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      showCheckmark: false,
+    );
+  }
+}
+
+class _ProjectFilterChip extends StatelessWidget {
+  const _ProjectFilterChip({
+    required this.projects,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<String> projects;
+  final String? selected;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final active = selected != null;
+    final foreground = active ? theme.appOnForest : theme.appInk;
+    final selectedStyle = TextStyle(
+      color: foreground,
+      fontWeight: FontWeight.w600,
+      fontSize: 13,
+    );
+    final itemStyle = TextStyle(
+      color: theme.appInk,
+      fontWeight: FontWeight.w600,
+      fontSize: 13,
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: active ? theme.appForest : theme.appSurface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: active ? theme.appForest : theme.appLine),
+      ),
+      child: DropdownButton<String?>(
+        value: selected,
+        hint: Text('All projects', style: selectedStyle),
+        items: [
+          DropdownMenuItem<String?>(
+            value: null,
+            child: Text('All projects', style: itemStyle),
+          ),
+          ...projects.map(
+            (project) => DropdownMenuItem<String?>(
+              value: project,
+              child: Text(project, style: itemStyle),
+            ),
+          ),
+        ],
+        selectedItemBuilder: (context) => [
+          Text('All projects', style: selectedStyle),
+          ...projects.map(
+            (project) => Text(project, style: selectedStyle),
+          ),
+        ],
+        onChanged: onSelected,
+        underline: const SizedBox.shrink(),
+        isDense: true,
+        borderRadius: BorderRadius.circular(14),
+        dropdownColor: theme.appSurface,
+        icon: Icon(Icons.arrow_drop_down, size: 18, color: foreground),
       ),
     );
   }
