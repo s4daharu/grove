@@ -286,13 +286,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
-  /// Opens the local backup rotation and restores the selected snapshot.
+  /// Opens the local backup rotation and restores or saves the chosen
+  /// snapshot.
   Future<void> _showLocalBackups() async {
     final backups = await LocalBackupService.list();
     if (!mounted) return;
-    final selected = await showLocalBackupsSheet(context, backups);
-    if (selected == null || !mounted) return;
-    final imported = await LocalBackupService.read(selected);
+    final selection = await showLocalBackupsSheet(context, backups);
+    if (selection == null || !mounted) return;
+    final imported = await LocalBackupService.read(selection.backup);
     if (!mounted) return;
     if (imported == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -300,7 +301,39 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       );
       return;
     }
+    if (selection.action == LocalBackupAction.export) {
+      await _saveLocalBackupCopy(selection.backup, imported);
+      return;
+    }
     await _applyRestore(imported);
+  }
+
+  /// Saves a local snapshot to a user-chosen file outside the app so the
+  /// copy survives uninstalling.
+  Future<void> _saveLocalBackupCopy(
+    LocalBackup backup,
+    WorkspaceSnapshot snapshot,
+  ) async {
+    try {
+      final stamp = backup.fileName
+          .replaceFirst('backup-', '')
+          .replaceFirst('.json', '');
+      final saved = await WorkspaceBackup.saveToDevice(
+        snapshot,
+        fileName: 'work_tracker_$stamp.json',
+      );
+      if (!mounted || !saved) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Backup copy saved')));
+    } catch (error) {
+      debugPrint('Unable to save local backup copy: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Backup copy could not be saved.')),
+        );
+      }
+    }
   }
 
   WorkspaceSnapshot _mergeWorkspace(WorkspaceSnapshot imported) {

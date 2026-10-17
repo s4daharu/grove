@@ -13,6 +13,7 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 - The live focus timer is persisted through `LiveTimerStore` (SharedPreferences) and deliberately kept out of workspace snapshots/backups.
 - Storage uses a normalized Drift/SQLite database (`WorkTrackerDatabase`); legacy SharedPreferences data is migrated on first access.
 - `LocalBackupService` rotates the newest five JSON snapshots (one daily, plus captures before a restore or reset) in the app documents directory; Settings lists and restores them.
+- Android Auto Backup rules live in `android/app/src/main/res/xml/data_extraction_rules.xml` and `backup_rules.xml`; keep the two in sync. They include the drift database and local snapshots but exclude the live-timer prefs (`files/datastore/FlutterSharedPreferences.preferences_pb`).
 - `WorkspaceSnapshot` is the interchange format for save/load and version-7 JSON backups (`WorkspaceBackup`).
 - Entry forms share one `WorkEntryEditor` widget; week math and active-day counting live in `models/work_entry.dart`.
 - `ReminderScheduler` schedules the daily local notification and degrades silently when unavailable.

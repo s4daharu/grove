@@ -4,12 +4,24 @@ import '../models/work_entry.dart';
 import '../services/local_backup_service.dart';
 import '../theme/app_theme.dart';
 
-/// Shows the stored local backups and resolves to the chosen one.
-Future<LocalBackup?> showLocalBackupsSheet(
+/// What the sheet should do with the chosen snapshot.
+enum LocalBackupAction { restore, export }
+
+/// The snapshot picked in the sheet, plus what to do with it.
+class LocalBackupSelection {
+  const LocalBackupSelection(this.backup, this.action);
+
+  final LocalBackup backup;
+  final LocalBackupAction action;
+}
+
+/// Shows the stored local backups and resolves to the chosen snapshot and
+/// the action to take on it.
+Future<LocalBackupSelection?> showLocalBackupsSheet(
   BuildContext context,
   List<LocalBackup> backups,
 ) {
-  return showModalBottomSheet<LocalBackup>(
+  return showModalBottomSheet<LocalBackupSelection>(
     context: context,
     showDragHandle: true,
     useSafeArea: true,
@@ -58,8 +70,9 @@ class _LocalBackupsSheet extends StatelessWidget {
           Text(
             backups.isEmpty
                 ? 'One is saved automatically the first time the app opens each day.'
-                : 'Daily snapshots, plus one before a restore or reset. '
-                      'The newest ${LocalBackupService.maxBackups} are kept.',
+                : "Daily snapshots, plus captures before a restore or reset; the newest "
+                      '${LocalBackupService.maxBackups} are kept. Tap one to restore it, '
+                      'or save a copy elsewhere.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -109,8 +122,18 @@ class _LocalBackupsSheet extends StatelessWidget {
                     ),
                     title: Text(_formatSavedAt(backup.savedAt)),
                     subtitle: Text(_countLabel(backup)),
-                    trailing: const Icon(Icons.restore_rounded),
-                    onTap: () => Navigator.pop(context, backup),
+                    trailing: IconButton(
+                      tooltip: 'Save a copy',
+                      icon: const Icon(Icons.save_alt_rounded),
+                      onPressed: () => Navigator.pop(
+                        context,
+                        LocalBackupSelection(backup, LocalBackupAction.export),
+                      ),
+                    ),
+                    onTap: () => Navigator.pop(
+                      context,
+                      LocalBackupSelection(backup, LocalBackupAction.restore),
+                    ),
                   );
                 },
               ),

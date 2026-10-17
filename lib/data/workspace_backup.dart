@@ -43,9 +43,12 @@ class WorkspaceBackup {
     }
   }
 
-  static Future<bool> saveToDevice(WorkspaceSnapshot snapshot) async {
+  static Future<bool> saveToDevice(
+    WorkspaceSnapshot snapshot, {
+    String fileName = 'work_tracker_backup.json',
+  }) async {
     final path = await FilePicker.platform.saveFile(
-      fileName: 'work_tracker_backup.json',
+      fileName: fileName,
       type: FileType.custom,
       allowedExtensions: ['json'],
       bytes: WorkspaceBackup.bytes(snapshot),

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Auto Backup rules for devices running Android 12 or higher.
+  Android 11 and lower read backup_rules.xml instead; keep both in sync.
+
+  Includes the drift database (work_tracker.sqlite) and the local JSON
+  snapshots (backups/) under <data dir>/app_flutter, together with any
+  preference files. The live focus timer is excluded in both cloud backups
+  and device-to-device transfers: it is device-local state, and restoring a
+  stale running session on another device would be misleading.
+
+  Cloud backups require encryption support (a device with a lock screen) so
+  personal work logs are never uploaded unencrypted; device-to-device
+  transfers are unaffected.
+-->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="file" path="." />
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="." />
+        <include domain="root" path="app_flutter/" />
+        <exclude domain="file" path="datastore/FlutterSharedPreferences.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="." />
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="." />
+        <include domain="root" path="app_flutter/" />
+        <exclude domain="file" path="datastore/FlutterSharedPreferences.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Auto Backup rules for devices running Android 11 or lower.
+  Android 12+ reads data_extraction_rules.xml instead; keep both in sync.
+
+  The drift database (work_tracker.sqlite) and the local JSON snapshots
+  (backups/) live in <data dir>/app_flutter, which the "root" domain
+  covers. The live focus timer is deliberately excluded: it is device-local
+  state, and restoring a stale running session on another device would be
+  misleading.
+-->
+<full-backup-content>
+    <include domain="file" path="." />
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="." />
+    <include domain="root" path="app_flutter/" />
+    <exclude domain="file" path="datastore/FlutterSharedPreferences.preferences_pb" />
+</full-backup-content>
