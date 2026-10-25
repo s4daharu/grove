@@ -47,12 +47,13 @@ class GoogleDriveBackupService implements DriveBackupStore {
 
   final GoogleSignIn _signIn = GoogleSignIn.instance;
   GoogleSignInAccount? _account;
+  bool _authorized = false;
   // GoogleSignIn.instance is a singleton and may only be initialized once.
   static Future<void>? _sharedInitialization;
   late final DriveBackupApi _api;
 
   @override
-  String? get email => _account?.email;
+  String? get email => _authorized ? _account?.email : null;
 
   Future<void> _initialize() {
     if (!isConfigured) {
@@ -71,7 +72,14 @@ class GoogleDriveBackupService implements DriveBackupStore {
     final previousSession = _signIn.attemptLightweightAuthentication();
     if (previousSession == null) return null;
     _account = await previousSession;
-    return _account?.email;
+    if (_account == null) return null;
+    // Authentication alone does not imply Drive authorization. Showing an
+    // unauthorized account as connected would strand users after consent
+    // expiry or a fresh install.
+    final grant = await _account!.authorizationClient
+        .authorizationForScopes(const [_driveScope]);
+    _authorized = grant != null;
+    return email;
   }
 
   @override
@@ -81,6 +89,7 @@ class GoogleDriveBackupService implements DriveBackupStore {
     final client = _account!.authorizationClient;
     await client.authorizationForScopes(const [_driveScope]) ??
         await client.authorizeScopes(const [_driveScope]);
+    _authorized = true;
     return _account!.email;
   }
 
@@ -92,6 +101,7 @@ class GoogleDriveBackupService implements DriveBackupStore {
     final authorization = await account.authorizationClient
         .authorizationForScopes(const [_driveScope]);
     if (authorization == null) {
+      _authorized = false;
       throw const DriveBackupException(
         'Drive permission is missing or expired. Tap Connect again.',
       );
@@ -104,6 +114,7 @@ class GoogleDriveBackupService implements DriveBackupStore {
     await _initialize();
     await _signIn.signOut();
     _account = null;
+    _authorized = false;
   }
 
   @override
@@ -143,9 +154,15 @@ class DriveBackupApi {
 
   void _check(http.Response response, String action) {
     if (response.statusCode >= 200 && response.statusCode < 300) return;
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    if (response.statusCode == 401) {
       throw const DriveBackupException(
-        'Google Drive access was denied. Reconnect your Google account.',
+        'Google account authorization expired. Reconnect your Google account.',
+      );
+    }
+    if (response.statusCode == 403) {
+      throw const DriveBackupException(
+        'Google Drive rejected this request. Reconnect your account, and '
+        'check that the Drive API is enabled in Google Cloud.',
       );
     }
     throw DriveBackupException(
