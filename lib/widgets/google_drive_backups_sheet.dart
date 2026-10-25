@@ -239,8 +239,7 @@ class _DriveBackupsSheetState extends State<_DriveBackupsSheet> {
                             leading: Icon(Icons.description_outlined,
                                 color: theme.appForest),
                             title: Text(_savedAt(context, backup)),
-                            subtitle: Text(_size(backup.size) +
-                                ' · Tap to restore or merge'),
+                            subtitle: Text('${_size(backup.size)} · Tap to restore or merge'),
                             trailing: IconButton(
                               tooltip: 'Delete backup',
                               onPressed: _busy ? null : () => _delete(backup),
