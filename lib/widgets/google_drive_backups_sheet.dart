@@ -204,6 +204,11 @@ class _DriveBackupsSheetState extends State<_DriveBackupsSheet> {
                   icon: const Icon(Icons.refresh_rounded),
                   label: const Text('Refresh'),
                 ),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _connect,
+                  icon: const Icon(Icons.lock_reset_outlined),
+                  label: const Text('Reconnect access'),
+                ),
               ],
             ),
           ],
