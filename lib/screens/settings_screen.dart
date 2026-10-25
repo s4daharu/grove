@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/work_entry.dart';
 import '../services/local_backup_service.dart';
+import '../services/google_drive_backup_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/work_entry_tile.dart';
 
@@ -29,6 +30,7 @@ class SettingsScreen extends StatelessWidget {
     required this.onShareBackup,
     required this.onRestoreBackup,
     required this.onOpenLocalBackups,
+    required this.onOpenGoogleDriveBackups,
     required this.onClearWorkspace,
     required this.onAddProject,
     required this.onRenameProject,
@@ -53,6 +55,7 @@ class SettingsScreen extends StatelessWidget {
   final VoidCallback onShareBackup;
   final VoidCallback onRestoreBackup;
   final VoidCallback onOpenLocalBackups;
+  final VoidCallback onOpenGoogleDriveBackups;
   final VoidCallback onClearWorkspace;
   final ValueChanged<String> onAddProject;
   final void Function(String oldName, String newName) onRenameProject;
@@ -182,6 +185,14 @@ class SettingsScreen extends StatelessWidget {
                     onTap: onOpenLocalBackups,
                   ),
                   _SettingsTile(
+                    icon: Icons.cloud_outlined,
+                    title: 'Google Drive backups',
+                    subtitle: GoogleDriveBackupService.isConfigured
+                        ? 'Back up and restore private cloud snapshots'
+                        : 'Requires Google Cloud OAuth setup',
+                    onTap: onOpenGoogleDriveBackups,
+                  ),
+                  _SettingsTile(
                     icon: Icons.delete_sweep_outlined,
                     title: 'Clear all workspace data',
                     subtitle: 'Remove entries and projects',
@@ -198,12 +209,12 @@ class SettingsScreen extends StatelessWidget {
                   _SettingsTile(
                     icon: Icons.info_outline_rounded,
                     title: 'About Grove',
-                    subtitle: 'Version 0.3.0',
+                    subtitle: 'Version 0.3.1',
                     onTap: () {
                       showAboutDialog(
                         context: context,
                         applicationName: 'Grove',
-                        applicationVersion: '0.3.0',
+                        applicationVersion: '0.3.1',
                         applicationIcon: Icon(
                           Icons.insights_rounded,
                           color: Theme.of(context).appForest,
