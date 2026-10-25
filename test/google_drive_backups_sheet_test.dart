@@ -21,20 +21,26 @@ class FakeDriveBackupStore implements DriveBackupStore {
   }
 
   @override
-  Future<void> disconnect() async => email = null;
+  Future<void> disconnect() async {
+    email = null;
+  }
 
   @override
   Future<List<DriveBackup>> list() async => List.of(saved);
 
   @override
-  Future<void> upload(WorkspaceSnapshot snapshot) async => uploads++;
+  Future<void> upload(WorkspaceSnapshot snapshot) async {
+    uploads++;
+  }
 
   @override
   Future<WorkspaceSnapshot> download(DriveBackup backup) async =>
       const WorkspaceSnapshot(entries: [], projects: []);
 
   @override
-  Future<void> delete(DriveBackup backup) async => saved.remove(backup);
+  Future<void> delete(DriveBackup backup) async {
+    saved.remove(backup);
+  }
 }
 
 void main() {
