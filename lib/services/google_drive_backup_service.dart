@@ -68,11 +68,18 @@ class GoogleDriveBackupService implements DriveBackupStore {
   @override
   Future<String?> restoreSession() async {
     await _initialize();
-    if (_account != null) return _account!.email;
+    if (_account != null) {
+      return email;
+    }
     final previousSession = _signIn.attemptLightweightAuthentication();
-    if (previousSession == null) return null;
+    if (previousSession == null) {
+      return null;
+    }
     _account = await previousSession;
-    if (_account == null) return null;
+    if (_account == null) {
+      _authorized = false;
+      return null;
+    }
     // Authentication alone does not imply Drive authorization. Showing an
     // unauthorized account as connected would strand users after consent
     // expiry or a fresh install.
