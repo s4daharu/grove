@@ -24,6 +24,8 @@ In **Settings → Data → Google Drive backups**, connect a Google account, upl
 3. Create a **Web application OAuth client** in the same Google Cloud project. Supply its client ID (not a client secret) using `--dart-define=GOOGLE_WEB_CLIENT_ID=... ` when running/building. For GitHub Actions APK releases set the `GOOGLE_WEB_CLIENT_ID` repository secret. The build workflow passes it to Flutter automatically.
 4. Install a build signed with a certificate registered in Google Cloud, and test connection and backup/restore on an Android device. OAuth configuration and Google account consent cannot be completed by changing repository code alone.
 
+If an account is signed in but the Drive scope has not been granted, the sheet asks for consent instead of treating the session as connected. The **Reconnect access** button can renew permissions after an authorization error.
+
 Google does not display these snapshots in the Drive UI. Backups are stored privately in Grove's `appDataFolder`, and Google Drive can delete that folder if the user disconnects or removes the app's data from Drive. Keep an exported JSON copy as an additional safeguard.
 
 ## Checks
