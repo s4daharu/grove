@@ -10,9 +10,11 @@ import '../data/work_tracker_repository.dart';
 import '../data/workspace_backup.dart';
 import '../models/work_entry.dart';
 import '../services/local_backup_service.dart';
+import '../services/google_drive_backup_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/local_backups_sheet.dart';
+import '../widgets/google_drive_backups_sheet.dart';
 import '../widgets/timer_mini_player.dart';
 import '../widgets/work_entry_editor.dart';
 import 'home_screen.dart';
@@ -41,6 +43,8 @@ class _AppShellState extends State<AppShell>
   late final Animation<double> _tabScale;
   final GlobalKey<TimelineScreenState> _timelineKey = GlobalKey();
   bool _launchActionHandled = false;
+  late final GoogleDriveBackupService _driveBackupService =
+      GoogleDriveBackupService();
 
   @override
   void initState() {
@@ -65,6 +69,7 @@ class _AppShellState extends State<AppShell>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _tabFade.dispose();
+    _driveBackupService.dispose();
     _workspace.removeListener(_onWorkspaceChanged);
     if (NotificationService.onAction == _handleNotificationAction) {
       NotificationService.onAction = null;
@@ -339,6 +344,39 @@ class _AppShellState extends State<AppShell>
       return;
     }
     await _applyRestore(imported);
+  }
+
+  /// Cloud backups use the same validated snapshot and restore/merge flow
+  /// as local JSON backups. Never overwrite current work without confirmation.
+  Future<void> _showGoogleDriveBackups() async {
+    final selected = await showGoogleDriveBackupsSheet(
+      context,
+      store: _driveBackupService,
+      onUpload: () async {
+        await _workspace.flushPersistence();
+        await _driveBackupService.upload(_workspace.workspaceSnapshot());
+      },
+    );
+    if (!mounted || selected == null) return;
+    try {
+      final imported = await _driveBackupService.download(selected);
+      if (!mounted) return;
+      await _applyRestore(imported);
+    } on FormatException catch (error) {
+      debugPrint('Invalid Google Drive backup: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('That cloud backup is invalid.')),
+        );
+      }
+    } catch (error) {
+      debugPrint('Unable to download Google Drive backup: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cloud backup could not be loaded.')),
+        );
+      }
+    }
   }
 
   /// Saves a local snapshot to a user-chosen file outside the app so the
@@ -641,6 +679,7 @@ class _AppShellState extends State<AppShell>
                           onShareBackup: () => _backupWorkspace(share: true),
                           onRestoreBackup: _restoreBackup,
                           onOpenLocalBackups: _showLocalBackups,
+                          onOpenGoogleDriveBackups: _showGoogleDriveBackups,
                           onClearWorkspace: _clearWorkspace,
                           onAddProject: _addProject,
                           onRenameProject: _renameProject,
