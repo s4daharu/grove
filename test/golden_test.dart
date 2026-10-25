@@ -199,6 +199,7 @@ void main() {
           onShareBackup: () {},
           onRestoreBackup: () {},
           onOpenLocalBackups: () {},
+          onOpenGoogleDriveBackups: () {},
           onClearWorkspace: () {},
           onAddProject: (_) {},
           onRenameProject: (_, _) {},
