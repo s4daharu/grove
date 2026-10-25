@@ -10,12 +10,15 @@ class FakeDriveBackupStore implements DriveBackupStore {
   String? email;
   final saved = <DriveBackup>[];
   var uploads = 0;
+  var connects = 0;
+  var failNextListing = false;
 
   @override
   Future<String?> restoreSession() async => email;
 
   @override
   Future<String> connect() async {
+    connects++;
     email = 'tester@example.com';
     return email!;
   }
@@ -26,7 +29,13 @@ class FakeDriveBackupStore implements DriveBackupStore {
   }
 
   @override
-  Future<List<DriveBackup>> list() async => List.of(saved);
+  Future<List<DriveBackup>> list() async {
+    if (failNextListing) {
+      failNextListing = false;
+      throw const DriveBackupException('Google authorization expired.');
+    }
+    return List.of(saved);
+  }
 
   @override
   Future<void> upload(WorkspaceSnapshot snapshot) async {
@@ -98,6 +107,20 @@ void main() {
     await tester.tap(find.textContaining('Tap to restore or merge'));
     await tester.pumpAndSettle();
     expect(selected?.id, 'a123');
+  });
+
+  testWidgets('can reconnect access after listing permission expires',
+      (tester) async {
+    store.email = 'tester@example.com';
+    store.failNextListing = true;
+    await showSheet(tester);
+    expect(find.text('Google authorization expired.'), findsOneWidget);
+    expect(find.text('Reconnect access'), findsOneWidget);
+    await tester.tap(find.text('Reconnect access'));
+    await tester.pumpAndSettle();
+    expect(store.connects, 1);
+    expect(find.text('Google authorization expired.'), findsNothing);
+    expect(find.text('Google Drive connected'), findsOneWidget);
   });
 
   testWidgets('deleting a backup requires confirmation', (tester) async {
