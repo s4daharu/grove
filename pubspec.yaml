@@ -1,7 +1,7 @@
 name: work_tracker
 description: A calm, focused workspace for logging work and seeing progress.
 publish_to: 'none'
-version: 0.3.0+1
+version: 0.3.1+1
 
 environment:
   sdk: ^3.11.0
@@ -10,6 +10,8 @@ dependencies:
   drift: ^2.30.0
   drift_flutter: ^0.2.8
   file_picker: ^10.3.3
+  google_sign_in: ^7.2.0
+  http: ^1.6.0
   flutter:
     sdk: flutter
   path_provider: ^2.1.6

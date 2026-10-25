@@ -266,6 +266,7 @@ jobs:
         timeout-minutes: 25
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=false -Dorg.gradle.parallel=true -Dorg.gradle.workers.max=4 -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
           RELEASE_STORE_FILE: ../keystore/release.jks
           RELEASE_STORE_PASSWORD: ${{ env.SIGNING_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ env.SIGNING_KEY_ALIAS }}
@@ -281,6 +282,9 @@ jobs:
           BUILD_FLAGS="--release --build-name=${{ needs.prepare.outputs.version }} --build-number=${{ needs.prepare.outputs.code }} --split-debug-info=build/symbols --no-pub"
           if [ "${APK_ABI}" = "arm64" ]; then
             BUILD_FLAGS="$BUILD_FLAGS --target-platform android-arm64"
+          fi
+          if [ -n "$GOOGLE_WEB_CLIENT_ID" ]; then
+            BUILD_FLAGS="$BUILD_FLAGS --dart-define=GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID"
           fi
           flutter build apk $BUILD_FLAGS
 

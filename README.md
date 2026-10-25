@@ -13,6 +13,21 @@ You can log or edit work with a project, category, duration, date, and note; tra
 
 Entries, projects, and preferences are stored locally in a normalized Drift/SQLite database with indexes for date, project, category, and title queries. Existing v2/v3 SharedPreferences snapshots and legacy per-key data are migrated on first database access and then removed after a successful transaction. Settings can save or share a complete version-7 JSON workspace backup, restore a validated backup transactionally, merge entries without silently overwriting ID conflicts, or clear the workspace. The app also keeps a rotation of the newest five JSON snapshots in its documents directory — one saved the first time it opens each day, plus one taken before a restore or reset — which Settings can restore or save to a chosen file so a copy survives an uninstall. When device backup is enabled, Android includes the database and these snapshots in cloud and device-to-device backups, while the device-local live timer is excluded. Daily reminders are scheduled through local notifications when enabled.
 
+## Optional Google Drive backups
+
+In **Settings → Data → Google Drive backups**, connect a Google account, upload a version-7 JSON snapshot, browse dated copies, restore/merge a copy, or delete a cloud copy. Existing local backups and exports still work when offline. Only the Google Drive `drive.appdata` scope is requested: the snapshots live in app-specific hidden storage, **not** in My Drive. They are manually initiated backups, **not** continuous cross-device sync. Grove never stores OAuth tokens in its own database; the live focus timer is excluded, as with local backups. Cloud copies remain until explicitly deleted.
+
+**One-time Android configuration:**
+
+1. In a Google Cloud project, enable the **Google Drive API** and configure the OAuth consent screen (add test users if the app is in Testing).
+2. Register Android OAuth clients for `com.grove.app` and (if using beta builds) `com.grove.app.beta`, with SHA-1 fingerprints for **each signing certificate** used (debug, and your stable release key). Signing with a fresh CI-generated key for every build will break Google Sign-In; configure persistent release-signing secrets first.
+3. Create a **Web application OAuth client** in the same Google Cloud project. Supply its client ID (not a client secret) using `--dart-define=GOOGLE_WEB_CLIENT_ID=... ` when running/building. For GitHub Actions APK releases set the `GOOGLE_WEB_CLIENT_ID` repository secret. The build workflow passes it to Flutter automatically.
+4. Install a build signed with a certificate registered in Google Cloud, and test connection and backup/restore on an Android device. OAuth configuration and Google account consent cannot be completed by changing repository code alone.
+
+If an account is signed in but the Drive scope has not been granted, the sheet asks for consent instead of treating the session as connected. The **Reconnect access** button can renew permissions after an authorization error.
+
+Google does not display these snapshots in the Drive UI. Backups are stored privately in Grove's `appDataFolder`, and Google Drive can delete that folder if the user disconnects or removes the app's data from Drive. Keep an exported JSON copy as an additional safeguard.
+
 ## Checks
 
 Run `flutter analyze` and `flutter test` before making a release build.
