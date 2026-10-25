@@ -27,11 +27,3 @@ jobs:
         run: flutter analyze
       - name: Run tests
         run: flutter test
-      - name: Generate updated settings golden for review
-        if: failure()
-        run: |
-          flutter test --update-goldens test/golden_test.dart
-          echo "GROVE_GOLDEN_BASE64=$(base64 -w0 test/goldens/settings_screen_dark.png)"
-      - name: Capture dependency lock for review
-        if: always()
-        run: echo "GROVE_LOCK_BASE64=$(base64 -w0 pubspec.lock)"
