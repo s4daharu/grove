@@ -181,126 +181,20 @@ class DriveBackupApi {
         throw const FormatException('Invalid Google Drive file listing');
       }
       for (final value in files) {
-        if (value is! Map) continue;
+        if (value is! Map) {
+          continue;
+        }
         final name = value['name'];
         final id = value['id'];
         if (name is! String || !name.startsWith(_prefix) ||
             !name.endsWith('.json') || id is! String ||
-            !RegExp(r'^[A-Za-z0-9_-]+
-        final date = DateTime.tryParse(value['modifiedTime']?.toString() ?? '');
-        if (date == null) continue;
-        backups.add(DriveBackup(id: id, name: name, savedAt: date.toLocal(),
-          size: int.tryParse(value['size']?.toString() ?? '') ?? 0));
-      }
-      pageToken = data['nextPageToken'] as String?;
-    } while (pageToken != null && pageToken.isNotEmpty);
-    backups.sort((a, b) => b.savedAt.compareTo(a.savedAt));
-    return backups;
-  }
-
-  Future<void> upload(Uint8List bytes) async {
-    if (bytes.length > WorkspaceBackup.maxBytes) {
-      throw const FormatException('Backup file is too large');
-    }
-    final timestamp = DateTime.now().toUtc()
-        .toIso8601String().replaceAll(':', '-');
-    final metadata = <String, dynamic>{
-      'name': '$_prefix$timestamp.json',
-      'mimeType': _mimeType,
-      'parents': ['appDataFolder'],
-    };
-    if (bytes.length <= _multipartLimit) {
-      await _multipartUpload(metadata, bytes);
-    } else {
-      await _resumableUpload(metadata, bytes);
-    }
-  }
-
-  Future<void> _multipartUpload(Map<String, dynamic> metadata,
-      Uint8List bytes) async {
-    final boundary = 'grove_${DateTime.now().microsecondsSinceEpoch}';
-    final body = BytesBuilder(copy: false)
-      ..add(utf8.encode('--$boundary\r\n'
-        'Content-Type: application/json; charset=UTF-8\r\n\r\n'
-        '${jsonEncode(metadata)}\r\n'
-        '--$boundary\r\n'
-        'Content-Type: application/json\r\n\r\n'))
-      ..add(bytes)
-      ..add(utf8.encode('\r\n--$boundary--\r\n'));
-    final response = await _client.post(
-      Uri.https('www.googleapis.com', '/upload/drive/v3/files', {
-        'uploadType': 'multipart', 'fields': 'id',
-      }),
-      headers: {...await _headers(),
-        'Content-Type': 'multipart/related; boundary=$boundary'},
-      body: body.takeBytes(),
-    );
-    _check(response, 'Uploading backup');
-    if (_json(response)['id'] is! String) {
-      throw const FormatException('Drive did not confirm the new backup');
-    }
-  }
-
-  Future<void> _resumableUpload(Map<String, dynamic> metadata,
-      Uint8List bytes) async {
-    final start = await _client.post(
-      Uri.https('www.googleapis.com', '/upload/drive/v3/files', {
-        'uploadType': 'resumable', 'fields': 'id',
-      }),
-      headers: {...await _headers(),
-        'Content-Type': 'application/json; charset=UTF-8',
-        'X-Upload-Content-Type': _mimeType,
-        'X-Upload-Content-Length': '${bytes.length}'},
-      body: jsonEncode(metadata),
-    );
-    _check(start, 'Starting backup upload');
-    final location = Uri.tryParse(start.headers['location'] ?? '');
-    if (location == null || location.scheme != 'https' ||
-        !(location.host == 'www.googleapis.com' ||
-          location.host.endsWith('.googleapis.com'))) {
-      throw const FormatException('Invalid Drive upload location');
-    }
-    final response = await _client.put(location,
-        headers: {...await _headers(), 'Content-Type': _mimeType},
-        body: bytes);
-    _check(response, 'Uploading backup');
-    if (_json(response)['id'] is! String) {
-      throw const FormatException('Drive did not confirm the new backup');
-    }
-  }
-
-  Uri _fileUri(DriveBackup backup, {bool download = false}) {
-    if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(backup.id)) {
-      throw const FormatException('Invalid Drive backup identifier');
-    }
-    return Uri.https('www.googleapis.com', '/drive/v3/files/${backup.id}',
-        download ? {'alt': 'media'} : null);
-  }
-
-  Future<Uint8List> download(DriveBackup backup) async {
-    if (backup.size > WorkspaceBackup.maxBytes) {
-      throw const FormatException('Backup file is too large');
-    }
-    final response = await _client.get(_fileUri(backup, download: true),
-        headers: await _headers());
-    _check(response, 'Downloading backup');
-    if (response.bodyBytes.length > WorkspaceBackup.maxBytes) {
-      throw const FormatException('Backup file is too large');
-    }
-    return response.bodyBytes;
-  }
-
-  Future<void> delete(DriveBackup backup) async {
-    final response = await _client.delete(_fileUri(backup),
-        headers: await _headers());
-    _check(response, 'Deleting backup');
-  }
-}
-).hasMatch(id)) {
+            !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(id)) {
           continue;
         }
         final date = DateTime.tryParse(value['modifiedTime']?.toString() ?? '');
-        if (date == null) continue;
+        if (date == null) {
+          continue;
+        }
         backups.add(DriveBackup(id: id, name: name, savedAt: date.toLocal(),
           size: int.tryParse(value['size']?.toString() ?? '') ?? 0));
       }
