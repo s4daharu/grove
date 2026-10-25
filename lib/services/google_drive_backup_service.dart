@@ -47,7 +47,8 @@ class GoogleDriveBackupService implements DriveBackupStore {
 
   final GoogleSignIn _signIn = GoogleSignIn.instance;
   GoogleSignInAccount? _account;
-  Future<void>? _initialization;
+  // GoogleSignIn.instance is a singleton and may only be initialized once.
+  static Future<void>? _sharedInitialization;
   late final DriveBackupApi _api;
 
   @override
@@ -59,7 +60,8 @@ class GoogleDriveBackupService implements DriveBackupStore {
         'Google Drive needs a configured Google OAuth Web client ID in this build.',
       );
     }
-    return _initialization ??= _signIn.initialize(serverClientId: webClientId);
+    return _sharedInitialization ??=
+        _signIn.initialize(serverClientId: webClientId);
   }
 
   @override
