@@ -37,7 +37,7 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 - Versioning must not depend on Git history, commit counts, or checkout depth.
 
 ## Common Workflows
-- Regenerate the Android launcher icons after replacing `assets/icon/icon.png`: `python3 tool/generate_launcher_icons.py` (needs pillow and numpy).
+- Launcher artwork lives in `assets/icon/`: `icon.png` is the full legacy tile and `mark.png` is the transparent adaptive/themed mark. Regenerate with `python3 tool/generate_launcher_icons.py` (needs pillow and numpy), then validate with `python3 -m unittest discover -s tool -p 'test_generate_launcher_icons.py'`. Keep the adaptive background colors in sync with the generator.
 - Validate before a release build: `flutter analyze && flutter test`.
 - Debug: `flutter run`.
 - Build an arm64 release APK matching CI: `flutter build apk --release --target-platform android-arm64 --build-name=<pubspec semver> --build-number=<MAJOR*10000+MINOR*100+PATCH>`. Do not use `--split-per-abi` for this release channel: Flutter adds ABI versionCode offsets that can block subsequent normal CI updates. Apply the machine's CPU/Gradle resource caps to local builds.

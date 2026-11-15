@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#404484"/>
+      <stop offset="0.45" stop-color="#2B2E64"/>
+      <stop offset="1" stop-color="#151831"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0.13" y1="0" x2="0.85" y2="0.96">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F0E9DE"/>
+    </linearGradient>
+    <linearGradient id="citrus" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFB27E"/>
+      <stop offset="1" stop-color="#FF6C58"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="url(#base)"/>
+  <!-- The broken circular outline is a clock dial and a single work interval. -->
+  <path d="M 698 325 A 270 270 0 1 0 777 462" fill="none" stroke="url(#ring)" stroke-width="82" stroke-linecap="round"/>
+  <!-- Bold tick-shaped hands represent logged, completed time. -->
+  <path d="M 419 499 L 507 586 L 693 391" fill="none" stroke="#121733" stroke-opacity=".16" stroke-width="100" stroke-linejoin="round" stroke-linecap="round" transform="translate(4 12)"/>
+  <path d="M 419 499 L 507 586" fill="none" stroke="#FFF7EA" stroke-width="82" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M 507 586 L 693 391" fill="none" stroke="url(#citrus)" stroke-width="82" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="693" cy="391" r="41" fill="#FFB27E"/>
+</svg>

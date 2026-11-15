@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the Android launcher icons from assets/icon/icon.png.
+"""Regenerate Android launcher icons from the supplied Work Dial artwork.
 
 Writes to android/app/src/main/res:
   mipmap-*/ic_launcher.png            legacy launcher icon (pre-API-26)
@@ -7,7 +7,8 @@ Writes to android/app/src/main/res:
 
 The artwork is centered on a square canvas. The adaptive foreground is scaled
 to fit the 66dp safe circle of the 108dp adaptive-icon canvas so no launcher
-mask crops it; the gradient background lives in drawable/ic_launcher_background.
+mask crops it; the indigo background lives in drawable/ic_launcher_background.
+Legacy icons preserve the supplied full tile; adaptive icons use mark.png.
 
 Requires pillow and numpy (python3 -m pip install pillow numpy).
 """
@@ -18,6 +19,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "assets" / "icon" / "icon.png"
+MARK = ROOT / "assets" / "icon" / "mark.png"
 RES = ROOT / "android" / "app" / "src" / "main" / "res"
 
 # density bucket -> (legacy icon px, adaptive-icon 108dp canvas px)
@@ -30,13 +32,13 @@ DENSITIES = {
 }
 ALPHA_CUTOFF = 8  # drop stray sub-visible pixels left in the transparent margin
 PAD_FRACTION = 0.03  # transparent breathing room added around the artwork
-LEGACY_SCALE = 0.90  # artwork size relative to the legacy icon canvas
-ADAPTIVE_SCALE = 0.48  # artwork size on the 108dp adaptive canvas
+ADAPTIVE_SCALE = 0.58  # circular artwork within the 66dp adaptive safe circle
+BACKGROUND_COLORS = ("#404484", "#2B2E64", "#151831")
 
 
 def load_artwork() -> Image.Image:
     """Load the source art, clean the alpha margin, and center it on a box."""
-    image = Image.open(SOURCE).convert("RGBA")
+    image = Image.open(MARK).convert("RGBA")
     pixels = np.asarray(image).copy()
     pixels[pixels[..., 3] < ALPHA_CUTOFF, 3] = 0
     image = Image.fromarray(pixels, "RGBA")
@@ -72,10 +74,13 @@ def compose(artwork: Image.Image, canvas: int, scale: float) -> Image.Image:
 
 def main() -> None:
     artwork = load_artwork()
+    with Image.open(SOURCE) as image:
+        legacy_artwork = image.convert("RGBA")
     for bucket, (legacy_px, adaptive_px) in DENSITIES.items():
         target = RES / f"mipmap-{bucket}"
         target.mkdir(parents=True, exist_ok=True)
-        compose(artwork, legacy_px, LEGACY_SCALE).save(target / "ic_launcher.png")
+        resize_premultiplied(legacy_artwork, (legacy_px, legacy_px)).save(
+            target / "ic_launcher.png")
         compose(artwork, adaptive_px, ADAPTIVE_SCALE).save(target / "ic_launcher_foreground.png")
         print(f"mipmap-{bucket}: ic_launcher {legacy_px}px, ic_launcher_foreground {adaptive_px}px")
 
