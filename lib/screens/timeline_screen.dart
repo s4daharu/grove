@@ -155,6 +155,7 @@ class TimelineScreenState extends State<TimelineScreen> {
     final totalMinutes = entries.fold(0, (sum, entry) => sum + entry.minutes);
 
     return SafeArea(
+      bottom: false,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
@@ -332,7 +333,11 @@ class TimelineScreenState extends State<TimelineScreen> {
               ),
               if (_queryError == null && entries.isNotEmpty)
                 ..._buildGroupedEntries(context, entries),
-              const SliverToBoxAdapter(child: SizedBox(height: 28)),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 28 + MediaQuery.paddingOf(context).bottom,
+                ),
+              ),
             ],
           ),
         ),

@@ -50,6 +50,20 @@ repositories, services, the controller API, database schema, or backup format.
 - Final visual review corrected clipped numeric editor fields, disabled-looking
   passive category labels, and tonal actions inheriting solid-button colors.
 
+## Floating dock follow-up (0.4.4)
+
+The phone shell now extends its body beneath the dock. All four screen
+viewports keep their bottom edge open and apply the shell-provided bottom
+inset as trailing scroll padding instead of a fixed SafeArea. This removes the
+solid reserved strip around the pill while keeping final content reachable.
+The inset also accounts for the mini player; tablets retain the rail layout.
+Validation: clean analysis and **113 passing tests**, including dock/viewport
+geometry on all four tabs at 320/360 dp with 0/24 dp system insets and the
+mini player visible. Mobile goldens now exercise the extended-body layout.
+The signed arm64 0.4.4 APK (versionCode 404) was verified, archived, and
+installed in place on the Samsung SM-S938B. The floating dock was visually
+checked over existing entries; AndroidRuntime/Flutter error logs were empty.
+
 ## Remaining release acceptance
 
 Final automated audit: `flutter analyze --no-pub` reported no issues;

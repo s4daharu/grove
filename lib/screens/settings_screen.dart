@@ -71,6 +71,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
+      bottom: false,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
@@ -82,7 +83,7 @@ class SettingsScreen extends StatelessWidget {
                   Space.gutter(context),
                   0,
                   Space.gutter(context),
-                  28,
+                  28 + MediaQuery.paddingOf(context).bottom,
                 ),
                 sliver: SliverToBoxAdapter(
                   child: Column(

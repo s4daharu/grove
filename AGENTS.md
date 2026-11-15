@@ -11,6 +11,7 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 ## Architecture Notes
 - Design tokens live in `lib/theme/app_tokens.dart` (`Theme.of(context).grove`); typography is in `app_text.dart`. Prefer semantic tint/ink pairs, not decorative chart solids, for readable labels. Shared UI lives in `lib/widgets/ui/`.
 - Phone navigation uses `GroveNavBar` in the shell's `bottomNavigationBar`, with a central Log action (key `log-work-button`). Its four tab indices remain 0–3. Tablets retain the rail. `HomeScreenState.activeDisplayDay` supplies the dock's entry date.
+- The phone shell uses `extendBody` for the floating dock. Screen SafeAreas must keep `bottom: false`; consume `MediaQuery.paddingOf(context).bottom` as trailing scroll padding instead, so content paints behind the dock while final items can scroll clear of it (including the mini player).
 - `FocusSessionPage` is presentation over the existing workspace timer; mini-player body taps minimize/expand focus, never log. Logging is always an explicit action.
 - `WorkspaceController` holds all workspace state (entries, projects, preferences) and coordinates persistence through the repository; `GroveApp` owns it and `AppShell` wires it to the screens.
 - Bottom sheets get their drag handle from the global `bottomSheetTheme` (`showDragHandle: true`); never draw a manual handle inside sheet content — that was the source of the old double-handle bug in the entry editor.

@@ -685,6 +685,10 @@ class _AppShellState extends State<AppShell>
         final useRail = MediaQuery.sizeOf(context).width >= 600;
 
         return Scaffold(
+          // Keep the dock's margins transparent and paint the scrollable body
+          // beneath it. Each screen consumes the supplied bottom inset as
+          // trailing scroll padding, not as a viewport-sized SafeArea.
+          extendBody: !useRail,
           body: Row(
             children: [
               if (useRail)

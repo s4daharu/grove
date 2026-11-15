@@ -389,6 +389,7 @@ class HomeScreenState extends State<HomeScreen> {
       if (shortViewport) ...[const SizedBox(height: 12), quickLog],
     ];
     final body = SafeArea(
+      bottom: false,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide =
@@ -398,7 +399,7 @@ class HomeScreenState extends State<HomeScreen> {
             Space.gutter(context),
             12,
             Space.gutter(context),
-            24,
+            24 + MediaQuery.paddingOf(context).bottom,
           );
           final recentIndex = content.indexWhere(
             (child) => child is _SectionHeader,

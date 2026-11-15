@@ -202,6 +202,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
               .toList();
 
     final view = SafeArea(
+      bottom: false,
       child: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -229,7 +230,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   Space.gutter(context),
                   0,
                   Space.gutter(context),
-                  28,
+                  28 + MediaQuery.paddingOf(context).bottom,
                 ),
                 sliver: SliverToBoxAdapter(
                   child: _InsightsLayout(

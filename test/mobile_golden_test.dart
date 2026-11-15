@@ -183,6 +183,7 @@ void main() {
             child: child!,
           ),
           home: Scaffold(
+            extendBody: true,
             body: screen,
             bottomNavigationBar:
                 name.contains('editor') ||
