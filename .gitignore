@@ -22,6 +22,7 @@ fvm_config.json
 # Android signing and local SDK configuration
 android/local.properties
 android/keystore.properties
+android/key.properties
 android/app/debug.keystore
 android/app/*.jks
 android/app/*.keystore

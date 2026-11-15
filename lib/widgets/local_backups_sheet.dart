@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../models/work_entry.dart';
 import '../services/local_backup_service.dart';
-import '../theme/app_theme.dart';
+import 'ui/grove_card.dart';
+import 'ui/empty_state.dart';
 
 /// What the sheet should do with the chosen snapshot.
 enum LocalBackupAction { restore, export }
@@ -77,62 +78,52 @@ class _LocalBackupsSheet extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           if (backups.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Center(
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.history_rounded,
-                      size: 36,
-                      color: theme.appMutedInk,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'No local backups yet',
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ],
-                ),
-              ),
+            const EmptyState(
+              icon: Icons.history_rounded,
+              title: 'No local backups yet',
             )
           else
             Flexible(
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: backups.length,
-                separatorBuilder: (context, index) =>
-                    Divider(height: 1, color: theme.appLine),
+                separatorBuilder: (context, index) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final backup = backups[index];
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primaryContainer,
-                        shape: BoxShape.circle,
+                  return GroveCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primaryContainer,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.history_rounded,
+                          size: 19,
+                          color: theme.colorScheme.onPrimaryContainer,
+                        ),
                       ),
-                      child: Icon(
-                        Icons.history_rounded,
-                        size: 19,
-                        color: theme.colorScheme.onPrimaryContainer,
+                      title: Text(_formatSavedAt(backup.savedAt)),
+                      subtitle: Text(_countLabel(backup)),
+                      trailing: IconButton(
+                        tooltip: 'Save a copy',
+                        icon: const Icon(Icons.save_alt_rounded),
+                        onPressed: () => Navigator.pop(
+                          context,
+                          LocalBackupSelection(
+                            backup,
+                            LocalBackupAction.export,
+                          ),
+                        ),
                       ),
-                    ),
-                    title: Text(_formatSavedAt(backup.savedAt)),
-                    subtitle: Text(_countLabel(backup)),
-                    trailing: IconButton(
-                      tooltip: 'Save a copy',
-                      icon: const Icon(Icons.save_alt_rounded),
-                      onPressed: () => Navigator.pop(
+                      onTap: () => Navigator.pop(
                         context,
-                        LocalBackupSelection(backup, LocalBackupAction.export),
+                        LocalBackupSelection(backup, LocalBackupAction.restore),
                       ),
-                    ),
-                    onTap: () => Navigator.pop(
-                      context,
-                      LocalBackupSelection(backup, LocalBackupAction.restore),
                     ),
                   );
                 },

@@ -32,14 +32,14 @@ class RadialGoalGauge extends StatelessWidget {
 
     return Material(
       color: theme.appSurface,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(Radii.lg),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(Radii.lg),
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(Radii.lg),
             border: Border.all(color: theme.appLine),
           ),
           child: Row(
@@ -51,7 +51,9 @@ class RadialGoalGauge extends StatelessWidget {
                   painter: _RadialGoalPainter(
                     progress: progress,
                     trackColor: theme.colorScheme.surfaceContainerHighest,
-                    progressColor: isGoalReached ? reachedColor : theme.appForest,
+                    progressColor: isGoalReached
+                        ? reachedColor
+                        : theme.appForest,
                     glowColor: (isGoalReached ? reachedColor : theme.appForest)
                         .withValues(alpha: 0.3),
                   ),
@@ -112,18 +114,13 @@ class RadialGoalGauge extends StatelessWidget {
                       isGoalReached
                           ? 'Target crushed for this week! 🎉'
                           : '${formatDuration(Duration(minutes: remainingMinutes))} remaining to goal',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontSize: 12,
-                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 6),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: theme.appMutedInk,
-              ),
+              Icon(Icons.chevron_right_rounded, color: theme.appMutedInk),
             ],
           ),
         ),

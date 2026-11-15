@@ -139,11 +139,11 @@ void main() {
     expect(find.text('GROVE'), findsOneWidget);
     expect(find.text('Shipped the build'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Log work'),
+      find.byKey(const ValueKey('log-work-button')),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Log work'), findsOneWidget);
+    expect(find.byKey(const ValueKey('log-work-button')), findsOneWidget);
   });
 
   testWidgets('shows entry notes in the log list', (tester) async {
@@ -336,10 +336,7 @@ void main() {
       find.byKey(const ValueKey('timeline-entry-saved-1')),
       findsOneWidget,
     );
-    expect(
-      find.byKey(const ValueKey('timeline-entry-saved-2')),
-      findsNothing,
-    );
+    expect(find.byKey(const ValueKey('timeline-entry-saved-2')), findsNothing);
   });
 
   testWidgets('can add a project from settings', (tester) async {
@@ -380,7 +377,9 @@ void main() {
     expect(repository.snapshot?.projects, contains('Client work'));
   });
 
-  testWidgets('can duplicate / log again today an existing entry', (tester) async {
+  testWidgets('can duplicate / log again today an existing entry', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -454,7 +453,9 @@ void main() {
     expect(repository.snapshot?.entries?.length, 1);
   });
 
-  testWidgets('shows weekly goal progress and allows toggle in insights', (tester) async {
+  testWidgets('shows weekly goal progress and allows toggle in insights', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -504,6 +505,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.text('Activity heatmap'), 300);
+    await tester.ensureVisible(find.text('Activity heatmap'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Activity heatmap'));
     await tester.pumpAndSettle();
 
@@ -511,7 +514,9 @@ void main() {
     expect(find.textContaining('in the last 12 weeks'), findsOneWidget);
   });
 
-  testWidgets('can log work from dashboard button and save entry', (tester) async {
+  testWidgets('can log work from dashboard button and save entry', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -526,8 +531,8 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('Log work'), findsOneWidget);
-    await tester.tap(find.text('Log work'));
+    expect(find.byKey(const ValueKey('log-work-button')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('log-work-button')));
     await tester.pumpAndSettle();
 
     expect(find.text('Save entry'), findsOneWidget);
@@ -542,7 +547,10 @@ void main() {
     expect(repository.saveWorkspaceCalls, 1);
     expect(repository.snapshot?.entries?.length, 1);
     expect(repository.snapshot?.entries?.first.id.isNotEmpty, isTrue);
-    expect(repository.snapshot?.entries?.first.title, 'Implemented new feature');
+    expect(
+      repository.snapshot?.entries?.first.title,
+      'Implemented new feature',
+    );
   });
 
   testWidgets('can log work using quick preset and save entry', (tester) async {
@@ -617,7 +625,9 @@ void main() {
     expect(find.text('Resume'), findsOneWidget);
   });
 
-  testWidgets('browses the month calendar and opens a filtered day', (tester) async {
+  testWidgets('browses the month calendar and opens a filtered day', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -658,6 +668,7 @@ void main() {
       'month-day-${today.year}-${today.month}-${today.day}',
     );
     await tester.ensureVisible(find.byKey(todayKey));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(todayKey));
     await tester.pumpAndSettle();
 
@@ -686,7 +697,11 @@ void main() {
     await tester.tap(find.byIcon(Icons.tune_outlined));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.text('Local backups'), 300);
+    await tester.scrollUntilVisible(
+      find.text('Local backups'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
 
     expect(find.text('Local backups'), findsOneWidget);
     expect(

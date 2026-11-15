@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import 'app_tokens.dart';
+import 'app_text.dart';
 
+export 'app_tokens.dart';
+export 'app_text.dart';
+
+@Deprecated('Use Theme.of(context).grove semantic tokens.')
 abstract final class AppColors {
   static const ink = Color(0xFF17211F);
   static const mutedInk = Color(0xFF68736E);
@@ -30,75 +36,48 @@ abstract final class AppColors {
 
 ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
   final dark = brightness == Brightness.dark;
+  final g = dark ? GroveTokens.night : GroveTokens.light;
   final colorScheme =
       ColorScheme.fromSeed(
-        seedColor: AppColors.forest,
+        seedColor: GroveTokens.light.brand,
         brightness: brightness,
       ).copyWith(
-        primary: dark ? AppColors.darkForest : AppColors.forest,
-        onPrimary: dark ? AppColors.darkPaper : AppColors.white,
-        primaryContainer: dark ? AppColors.darkForestLight : AppColors.forestLight,
-        onPrimaryContainer: dark ? AppColors.darkForest : AppColors.forest,
-        secondary: dark ? AppColors.darkCoral : AppColors.coral,
-        onSecondary: dark ? AppColors.darkPaper : AppColors.ink,
-        secondaryContainer: dark ? AppColors.darkForestLight : AppColors.forestLight,
-        onSecondaryContainer: dark ? AppColors.darkInk : AppColors.ink,
-        surface: dark ? AppColors.darkSurface : AppColors.white,
-        onSurface: dark ? AppColors.darkInk : AppColors.ink,
-        surfaceContainerHighest: dark ? AppColors.darkForestLight : const Color(0xFFEBEFEA),
-        outline: dark ? AppColors.darkLine : AppColors.line,
+        primary: g.brand,
+        onPrimary: dark ? g.canvas : g.onBrandFill,
+        primaryContainer: g.brandSoft,
+        onPrimaryContainer: g.brand,
+        secondary: g.accent,
+        onSecondary: g.onAccent,
+        secondaryContainer: g.brandSoft,
+        onSecondaryContainer: g.ink,
+        surface: g.surface,
+        onSurface: g.ink,
+        onSurfaceVariant: g.inkMuted,
+        surfaceContainerHighest: g.surfaceSunken,
+        outline: g.hairline,
+        error: g.danger,
+        onError: dark ? g.canvas : g.surface,
       );
 
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'Inter',
+    extensions: [g],
     brightness: brightness,
     colorScheme: colorScheme,
-    scaffoldBackgroundColor: dark ? AppColors.darkPaper : AppColors.paper,
+    scaffoldBackgroundColor: g.canvas,
     textTheme: TextTheme(
-      displaySmall: TextStyle(
-        color: colorScheme.onSurface,
-        fontSize: 32,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -1.1,
-      ),
-      headlineSmall: TextStyle(
-        color: colorScheme.onSurface,
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.5,
-      ),
-      titleLarge: TextStyle(
-        color: colorScheme.onSurface,
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-      ),
-      titleMedium: TextStyle(
-        color: colorScheme.onSurface,
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-      ),
-      bodyLarge: TextStyle(
-        color: colorScheme.onSurface,
-        fontSize: 16,
-        height: 1.4,
-      ),
-      bodyMedium: TextStyle(
-        color: dark ? AppColors.darkMutedInk : AppColors.mutedInk,
-        fontSize: 14,
-        height: 1.35,
-      ),
-      labelLarge: TextStyle(
-        color: colorScheme.onSurface,
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-      ),
-      labelSmall: TextStyle(
-        color: dark ? AppColors.darkMutedInk : AppColors.mutedInk,
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.3,
-      ),
-    ),
+      displaySmall: AppText.title1.copyWith(color: g.ink),
+      headlineSmall: AppText.title2.copyWith(color: g.ink),
+      titleLarge: AppText.title2.copyWith(color: g.ink),
+      titleMedium: AppText.title3.copyWith(color: g.ink),
+      bodyLarge: AppText.body.copyWith(color: g.ink),
+      bodyMedium: AppText.caption.copyWith(color: g.inkMuted),
+      bodySmall: AppText.caption.copyWith(color: g.inkSubtle),
+      labelLarge: AppText.label.copyWith(color: g.ink),
+      labelMedium: AppText.label.copyWith(color: g.ink),
+      labelSmall: AppText.eyebrow.copyWith(color: g.inkSubtle),
+    ).apply(fontFamily: 'Inter'),
     appBarTheme: AppBarTheme(
       backgroundColor: colorScheme.surface,
       foregroundColor: colorScheme.onSurface,
@@ -107,36 +86,38 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: dark ? AppColors.darkSurface : AppColors.paper,
+      fillColor: g.surfaceSunken,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(14)),
+        borderRadius: BorderRadius.all(Radius.circular(Radii.sm)),
         borderSide: BorderSide(color: colorScheme.outline),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(14)),
+        borderRadius: BorderRadius.all(Radius.circular(Radii.sm)),
         borderSide: BorderSide(color: colorScheme.outline),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(14)),
+        borderRadius: BorderRadius.all(Radius.circular(Radii.sm)),
         borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
       ),
-      errorBorder: const OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(14)),
-        borderSide: BorderSide(color: Colors.redAccent),
+      errorBorder: OutlineInputBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(Radii.sm)),
+        borderSide: BorderSide(color: g.danger),
       ),
-      focusedErrorBorder: const OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(14)),
-        borderSide: BorderSide(color: Colors.redAccent, width: 1.5),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(Radii.sm)),
+        borderSide: BorderSide(color: g.danger, width: 1.5),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: dark ? AppColors.darkForestFill : AppColors.forest,
-        foregroundColor: dark ? AppColors.darkOnForestFill : AppColors.white,
+        backgroundColor: g.brandFill,
+        foregroundColor: g.onBrandFill,
         minimumSize: const Size(0, 50),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -145,11 +126,14 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
         minimumSize: const Size(0, 50),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         side: BorderSide(color: colorScheme.outline),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
         foregroundColor: colorScheme.primary,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -159,19 +143,17 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
           if (states.contains(WidgetState.selected)) {
-            return dark ? AppColors.darkForestFill : AppColors.forest;
+            return g.brandFill;
           }
           return Colors.transparent;
         }),
         foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
           if (states.contains(WidgetState.selected)) {
-            return dark ? AppColors.darkOnForestFill : AppColors.white;
+            return g.onBrandFill;
           }
-          return dark ? AppColors.darkInk : AppColors.ink;
+          return g.ink;
         }),
-        side: WidgetStatePropertyAll(
-          BorderSide(color: dark ? AppColors.darkLine : AppColors.line),
-        ),
+        side: WidgetStatePropertyAll(BorderSide(color: g.hairline)),
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
@@ -189,18 +171,22 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     dialogTheme: DialogThemeData(
       backgroundColor: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.xl),
+      ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: dark ? AppColors.darkForestLight : AppColors.forest,
+      backgroundColor: dark ? g.ink : const Color(0xFF17211F),
       contentTextStyle: TextStyle(
-        color: dark ? AppColors.darkInk : AppColors.white,
+        color: dark ? g.canvas : g.surface,
         fontSize: 14,
       ),
-      actionTextColor: dark ? AppColors.darkCoral : AppColors.coral,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      actionTextColor: dark ? g.brandFill : g.accent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+      ),
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     ),
     dividerTheme: DividerThemeData(
@@ -210,9 +196,7 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: colorScheme.surface,
-      indicatorColor: dark
-          ? AppColors.darkForestLight
-          : AppColors.forestLight,
+      indicatorColor: g.brandSoft,
       height: 72,
       labelTextStyle: WidgetStatePropertyAll(
         TextStyle(
@@ -224,21 +208,17 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     ),
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: colorScheme.surface,
-      indicatorColor: dark
-          ? AppColors.darkForestLight
-          : AppColors.forestLight,
+      indicatorColor: g.brandSoft,
       selectedIconTheme: IconThemeData(color: colorScheme.primary),
-      unselectedIconTheme: IconThemeData(
-        color: dark ? AppColors.darkMutedInk : AppColors.mutedInk,
-      ),
+      unselectedIconTheme: IconThemeData(color: g.inkMuted),
       selectedLabelTextStyle: TextStyle(
         color: colorScheme.primary,
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: FontWeight.w700,
       ),
       unselectedLabelTextStyle: TextStyle(
-        color: dark ? AppColors.darkMutedInk : AppColors.mutedInk,
-        fontSize: 12,
+        color: g.inkMuted,
+        fontSize: 13,
         fontWeight: FontWeight.w600,
       ),
     ),
@@ -263,24 +243,16 @@ extension AppThemeColors on ThemeData {
   Color get appPaper => scaffoldBackgroundColor;
   Color get appForest => colorScheme.primary;
   Color get appInk => colorScheme.onSurface;
-  Color get appMutedInk => brightness == Brightness.dark
-      ? AppColors.darkMutedInk
-      : AppColors.mutedInk;
-  Color get appForestLight => brightness == Brightness.dark
-      ? AppColors.darkForestLight
-      : AppColors.forestLight;
+  Color get appMutedInk => grove.inkMuted;
+  Color get appForestLight => grove.brandSoft;
   Color get appLine => colorScheme.outline;
   Color get appOnForest => colorScheme.onPrimary;
 
   /// Solid brand fill for primary buttons, the FAB, and selected states.
   /// Light mode keeps the deep forest green; dark mode uses a muted green so
   /// large filled areas stay calm on dark surfaces.
-  Color get appAccentFill => brightness == Brightness.dark
-      ? AppColors.darkForestFill
-      : AppColors.forest;
+  Color get appAccentFill => grove.brandFill;
 
   /// Text and icons drawn on top of [appAccentFill].
-  Color get appOnAccentFill => brightness == Brightness.dark
-      ? AppColors.darkOnForestFill
-      : AppColors.white;
+  Color get appOnAccentFill => grove.onBrandFill;
 }

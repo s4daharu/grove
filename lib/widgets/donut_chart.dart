@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import 'work_entry_tile.dart';
 
@@ -13,6 +14,15 @@ class DonutSegment {
   final String label;
   final int value;
   final Color color;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DonutSegment &&
+      label == other.label &&
+      value == other.value &&
+      color == other.color;
+  @override
+  int get hashCode => Object.hash(label, value, color);
 }
 
 class DonutChart extends StatefulWidget {
@@ -36,15 +46,14 @@ class DonutChart extends StatefulWidget {
 class _DonutChartState extends State<DonutChart>
     with SingleTickerProviderStateMixin {
   late AnimationController _animController;
-  late Animation<double> _animation;
-  int? _hoveredIndex;
+  late CurvedAnimation _animation;
 
   @override
   void initState() {
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 650),
+      duration: const Duration(milliseconds: 450),
     );
     _animation = CurvedAnimation(
       parent: _animController,
@@ -57,13 +66,24 @@ class _DonutChartState extends State<DonutChart>
   void didUpdateWidget(covariant DonutChart oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.totalMinutes != widget.totalMinutes ||
-        oldWidget.segments.length != widget.segments.length) {
-      _animController.forward(from: 0.0);
+        !listEquals(oldWidget.segments, widget.segments)) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _animController.value = 1;
+      } else {
+        _animController.forward(from: 0.0);
+      }
     }
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) _animController.value = 1;
+  }
+
+  @override
   void dispose() {
+    _animation.dispose();
     _animController.dispose();
     super.dispose();
   }
@@ -71,10 +91,12 @@ class _DonutChartState extends State<DonutChart>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final activeIndex = widget.selectedIndex ?? _hoveredIndex;
+    final activeIndex = widget.selectedIndex;
 
     String centerTitle = 'Total';
-    String centerSubtitle = formatDuration(Duration(minutes: widget.totalMinutes));
+    String centerSubtitle = formatDuration(
+      Duration(minutes: widget.totalMinutes),
+    );
 
     if (activeIndex != null &&
         activeIndex >= 0 &&
@@ -84,24 +106,23 @@ class _DonutChartState extends State<DonutChart>
           ? 0
           : ((seg.value / widget.totalMinutes) * 100).round();
       centerTitle = seg.label;
-      centerSubtitle = '${formatDuration(Duration(minutes: seg.value))} ($pct%)';
+      centerSubtitle =
+          '${formatDuration(Duration(minutes: seg.value))} ($pct%)';
     }
 
     return Column(
       children: [
         Center(
           child: SizedBox(
-            width: 170,
-            height: 170,
+            width: 176,
+            height: 176,
             child: AnimatedBuilder(
               animation: _animation,
               builder: (context, _) {
                 return GestureDetector(
                   onTapUp: (details) {
-                    final box = context.findRenderObject() as RenderBox?;
-                    if (box == null) return;
                     final local = details.localPosition;
-                    final center = Offset(box.size.width / 2, box.size.height / 2);
+                    const center = Offset(88, 88);
                     final diff = local - center;
                     final distance = diff.distance;
                     if (distance < 45 || distance > 85) {
@@ -112,10 +133,13 @@ class _DonutChartState extends State<DonutChart>
                     if (angle < 0) angle += 2 * math.pi;
 
                     var curAngle = 0.0;
-                    final total = widget.totalMinutes == 0 ? 1 : widget.totalMinutes;
+                    final total = widget.totalMinutes == 0
+                        ? 1
+                        : widget.totalMinutes;
                     int? foundIndex;
                     for (var i = 0; i < widget.segments.length; i++) {
-                      final sweep = (widget.segments[i].value / total) * 2 * math.pi;
+                      final sweep =
+                          (widget.segments[i].value / total) * 2 * math.pi;
                       if (angle >= curAngle && angle <= curAngle + sweep) {
                         foundIndex = i;
                         break;
@@ -130,7 +154,9 @@ class _DonutChartState extends State<DonutChart>
                     painter: _DonutChartPainter(
                       segments: widget.segments,
                       totalMinutes: widget.totalMinutes,
-                      progress: _animation.value,
+                      progress: MediaQuery.disableAnimationsOf(context)
+                          ? 1
+                          : _animation.value,
                       selectedIndex: activeIndex,
                       trackColor: theme.colorScheme.surfaceContainerHighest,
                     ),
@@ -193,7 +219,7 @@ class _DonutChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = (size.width - 24) / 2;
-    const baseStrokeWidth = 18.0;
+    const baseStrokeWidth = 20.0;
 
     if (segments.isEmpty || totalMinutes == 0) {
       final emptyPaint = Paint()
@@ -217,16 +243,16 @@ class _DonutChartPainter extends CustomPainter {
         ..color = isSelected
             ? seg.color
             : (selectedIndex != null
-                ? seg.color.withValues(alpha: 0.45)
-                : seg.color)
+                  ? seg.color.withValues(alpha: 0.45)
+                  : seg.color)
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.butt;
+        ..strokeCap = StrokeCap.round;
 
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),
-        startAngle,
-        sweepAngle,
+        startAngle + math.min(sweepAngle / 2, .026),
+        math.max(0, sweepAngle - .052),
         false,
         paint,
       );
@@ -240,6 +266,7 @@ class _DonutChartPainter extends CustomPainter {
     return oldDelegate.progress != progress ||
         oldDelegate.selectedIndex != selectedIndex ||
         oldDelegate.totalMinutes != totalMinutes ||
-        oldDelegate.segments != segments;
+        !listEquals(oldDelegate.segments, segments) ||
+        oldDelegate.trackColor != trackColor;
   }
 }

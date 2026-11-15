@@ -23,7 +23,9 @@ class AnimatedCount extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: value.toDouble()),
-      duration: duration,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : duration,
       curve: Curves.easeOutCubic,
       builder: (context, animatedValue, _) =>
           Text(format(animatedValue), style: style),

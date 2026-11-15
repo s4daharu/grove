@@ -9,13 +9,23 @@ Grove is an Android-first Flutter app for recording the work you complete, revie
 3. Start an emulator or connect an Android device.
 4. Run `flutter run`.
 
-You can log or edit work with a project, category, duration, date, and note; track work in real time with a persistent live focus stopwatch that survives restarts and mirrors itself in a notification with Pause, Resume, and Save actions; manage projects; quickly log with 1-tap smart presets; inspect work with an interactive 7-day week calendar strip; search the connected vertical timeline with a debounced query; filter by category, project, or date range; review weekly insights with a month calendar of per-day totals, an interactive animated donut chart, time-of-day distribution, and 4-week trend; track weekly hour targets with a radial goal gauge; delete entries with confirmation and undo or swipe-to-action; duplicate past tasks for today; choose the week boundary; toggle daily reminders at a custom time; pick a light, dark, or system theme; and save, share, or copy CSV summaries.
+You can log or edit work with a project, category, duration, date, and note; track work in real time with a persistent live focus stopwatch that survives restarts and mirrors itself in a notification with Pause, Resume, and Save actions; manage projects; quickly log with 1-tap smart presets; inspect work with an interactive 7-day week calendar strip; search the connected vertical timeline with a debounced query; filter by category, project, or date range; review weekly insights with a month calendar of per-day totals, an interactive animated donut chart, weekday patterns, and 4-week trend; track weekly hour targets with a progress ring; delete entries with confirmation and undo or swipe-to-action; duplicate past tasks for today; choose the week boundary; toggle daily reminders at a custom time; pick a light, dark, or system theme; and save, share, or copy CSV summaries.
+
+### Quiet instrument UI
+
+- Semantic light/dark palettes, bundled Inter typography, tinted category labels, and tabular duration numerals.
+- A floating navigation dock with one central **Log work** action; long-press it for timer and yesterday shortcuts. Tablets retain a navigation rail.
+- Daily and weekly summary heroes, compact quick-log cards (long-press to customize), and recent work prioritized on short phones.
+- Full-screen **Focus** mode with pause/resume, explicit logging, and confirmed discard. Tapping the mini player opens Focus rather than logging accidentally.
+- A lazy-built Timeline with sticky day totals and a filter sheet.
+- Duration steppers, project/category chips, pinned save actions, and an unsaved-changes guard in the editor.
+- Inline preferences, a separate danger zone, and tonal backup feedback. Motion honors the system reduce-animation preference.
 
 Entries, projects, and preferences are stored locally in a normalized Drift/SQLite database with indexes for date, project, category, and title queries. Existing v2/v3 SharedPreferences snapshots and legacy per-key data are migrated on first database access and then removed after a successful transaction. Settings can save or share a complete version-7 JSON workspace backup, restore a validated backup transactionally, merge entries without silently overwriting ID conflicts, or clear the workspace. The app also keeps a rotation of the newest five JSON snapshots in its documents directory — one saved the first time it opens each day, plus one taken before a restore or reset — which Settings can restore or save to a chosen file so a copy survives an uninstall. When device backup is enabled, Android includes the database and these snapshots in cloud and device-to-device backups, while the device-local live timer is excluded. Daily reminders are scheduled through local notifications when enabled.
 
 ## Optional Google Drive backups
 
-In **Settings → Data → Google Drive backups**, connect a Google account, upload a version-7 JSON snapshot, browse dated copies, restore/merge a copy, or delete a cloud copy. Existing local backups and exports still work when offline. Only the Google Drive `drive.appdata` scope is requested: the snapshots live in app-specific hidden storage, **not** in My Drive. They are manually initiated backups, **not** continuous cross-device sync. Grove never stores OAuth tokens in its own database; the live focus timer is excluded, as with local backups. Cloud copies remain until explicitly deleted.
+In **Settings → Backup & data → Google Drive backups**, connect a Google account, upload a version-7 JSON snapshot, browse dated copies, restore/merge a copy, or delete a cloud copy. Existing local backups and exports still work when offline. Only the Google Drive `drive.appdata` scope is requested: the snapshots live in app-specific hidden storage, **not** in My Drive. They are manually initiated backups, **not** continuous cross-device sync. Grove never stores OAuth tokens in its own database; the live focus timer is excluded, as with local backups. Cloud copies remain until explicitly deleted.
 
 **One-time Android configuration:**
 
@@ -33,5 +43,12 @@ Google does not display these snapshots in the Drive UI. Backups are stored priv
 Run `flutter analyze` and `flutter test` before making a release build.
 
 ## Android release signing
+
+Local release builds must match CI's version numbering: pass `--build-name`
+from the pubspec semver and `--build-number=MAJOR*10000+MINOR*100+PATCH`.
+For example, version `0.4.2` uses build number `402`. Use
+`--target-platform android-arm64` without `--split-per-abi` for the normal
+arm64 release channel; ABI split offsets otherwise block later CI updates.
+On this machine, apply the resource caps in `AGENTS.md` when building.
 
 For a distributable build, copy `android/key.properties.example` to `android/key.properties`, fill in `keyAlias`, `keyPassword`, `storeFile`, and `storePassword`, and place the referenced keystore under the ignored Android signing paths. Without that file, the release artifact is intentionally unsigned rather than silently using the debug key. The Gradle wrapper scripts and wrapper JAR are committed so a clean clone can build without relying on a local Flutter-generated wrapper.

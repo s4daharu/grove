@@ -17,6 +17,12 @@ import '../widgets/local_backups_sheet.dart';
 import '../widgets/google_drive_backups_sheet.dart';
 import '../widgets/timer_mini_player.dart';
 import '../widgets/work_entry_editor.dart';
+import '../widgets/ui/grove_nav_bar.dart';
+import '../widgets/ui/empty_state.dart';
+import '../widgets/ui/grove_sheet.dart';
+import '../widgets/ui/action_tile.dart';
+import '../widgets/ui/skeleton.dart';
+import 'focus_session_page.dart';
 import 'home_screen.dart';
 import 'insights_screen.dart';
 import 'settings_screen.dart';
@@ -40,7 +46,7 @@ class _AppShellState extends State<AppShell>
   bool _tabSwitching = false;
   late final AnimationController _tabFade;
   late final Animation<double> _tabOpacity;
-  late final Animation<double> _tabScale;
+  late final Animation<Offset> _tabSlide;
   final GlobalKey<TimelineScreenState> _timelineKey = GlobalKey();
   bool _launchActionHandled = false;
   late final GoogleDriveBackupService _driveBackupService =
@@ -51,11 +57,15 @@ class _AppShellState extends State<AppShell>
     super.initState();
     _tabFade = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 150),
+      duration: const Duration(milliseconds: 220),
+      reverseDuration: const Duration(milliseconds: 180),
       value: 1,
     );
     _tabOpacity = CurvedAnimation(parent: _tabFade, curve: Curves.easeInOut);
-    _tabScale = Tween<double>(begin: 0.985, end: 1).animate(_tabOpacity);
+    _tabSlide = Tween<Offset>(
+      begin: const Offset(0, .012),
+      end: Offset.zero,
+    ).animate(_tabOpacity);
     _workspace.onSaveError = _showSaveError;
     _workspace.addListener(_onWorkspaceChanged);
     NotificationService.onAction = _handleNotificationAction;
@@ -137,11 +147,16 @@ class _AppShellState extends State<AppShell>
     if (_tabSwitching) return;
     _tabSwitching = true;
     while (mounted && _targetIndex != _selectedIndex) {
-      final next = _targetIndex;
-      await _tabFade.reverse(from: 1);
       if (!mounted) break;
-      setState(() => _selectedIndex = next);
-      await _tabFade.forward(from: 0);
+      final reduceMotion = MediaQuery.disableAnimationsOf(context);
+      if (!reduceMotion) await _tabFade.reverse(from: 1);
+      if (!mounted) break;
+      setState(() => _selectedIndex = _targetIndex);
+      if (reduceMotion) {
+        _tabFade.value = 1;
+      } else {
+        await _tabFade.forward(from: 0);
+      }
     }
     _tabSwitching = false;
   }
@@ -152,6 +167,62 @@ class _AppShellState extends State<AppShell>
 
   void _openInsights() {
     unawaited(_selectTab(2));
+  }
+
+  Future<void> _logWork({DateTime? date}) async {
+    final entry = await showWorkEntryEditorSheet(
+      context: context,
+      builder: (_) => WorkEntryEditor(
+        projects: _workspace.projects,
+        initialDate: date ?? _homeKey.currentState?.activeDisplayDay,
+      ),
+    );
+    if (mounted && entry != null) _workspace.addEntry(entry);
+  }
+
+  final _homeKey = GlobalKey<HomeScreenState>();
+
+  void _openFocus() => unawaited(
+    showFocusSession(context, workspace: _workspace, onLog: _logLiveSession),
+  );
+
+  Future<void> _logOptions() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (context) => GroveSheet(
+        title: 'Make time for your work',
+        child: Column(
+          children: [
+            ActionTile(
+              icon: Icons.play_arrow_rounded,
+              title: 'Start timer',
+              onTap: () => Navigator.pop(context, 'timer'),
+            ),
+            ActionTile(
+              icon: Icons.add_rounded,
+              title: 'Log work',
+              onTap: () => Navigator.pop(context, 'log'),
+            ),
+            ActionTile(
+              icon: Icons.history_rounded,
+              title: 'Log yesterday',
+              onTap: () => Navigator.pop(context, 'yesterday'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'timer') {
+      _workspace.startTimer();
+      _openFocus();
+    }
+    if (action == 'log') await _logWork();
+    if (action == 'yesterday') {
+      final now = DateTime.now();
+      await _logWork(date: DateTime(now.year, now.month, now.day - 1));
+    }
   }
 
   void _openTimelineFiltered({
@@ -186,10 +257,8 @@ class _AppShellState extends State<AppShell>
       category: _workspace.timerCategory,
     );
 
-    final updated = await showModalBottomSheet<WorkEntry>(
+    final updated = await showWorkEntryEditorSheet(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (_) => WorkEntryEditor(
         projects: _workspace.projects,
         entry: entry,
@@ -480,6 +549,10 @@ class _AppShellState extends State<AppShell>
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).grove.danger,
+              foregroundColor: Theme.of(context).grove.canvas,
+            ),
             child: const Text('Clear all data'),
           ),
         ],
@@ -553,9 +626,7 @@ class _AppShellState extends State<AppShell>
       listenable: _workspace,
       builder: (context, _) {
         if (_workspace.isLoading) {
-          return const Scaffold(
-            body: SafeArea(child: Center(child: CircularProgressIndicator())),
-          );
+          return const Scaffold(body: SafeArea(child: HomeLoadingState()));
         }
 
         if (_workspace.loadError != null) {
@@ -564,26 +635,13 @@ class _AppShellState extends State<AppShell>
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(28),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.cloud_off_outlined,
-                        color: Theme.of(context).appForest,
-                        size: 38,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        _workspace.loadError!,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: _workspace.retryLoad,
-                        child: const Text('Try again'),
-                      ),
-                    ],
+                  child: EmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: _workspace.loadError!,
+                    action: FilledButton(
+                      onPressed: _workspace.retryLoad,
+                      child: const Text('Try again'),
+                    ),
                   ),
                 ),
               ),
@@ -595,17 +653,29 @@ class _AppShellState extends State<AppShell>
           return Scaffold(
             body: SafeArea(
               child: Center(
-                child: FilledButton(
-                  onPressed: () => _workspace.replaceWorkspace(
-                    const WorkspaceSnapshot(
-                      entries: [],
-                      projects: [],
-                      weekStartsMonday: true,
-                      remindersEnabled: false,
-                      isInitialized: true,
+                child: SingleChildScrollView(
+                  child: EmptyState(
+                    icon: Icons.spa_rounded,
+                    title: 'A calmer way to see\nwhere your time goes',
+                    body:
+                        'Log work in seconds\nTrack focus sessions live\nSee weekly patterns',
+                    secondaryAction: TextButton(
+                      onPressed: _restoreBackup,
+                      child: const Text('Restore from a backup'),
+                    ),
+                    action: FilledButton(
+                      onPressed: () => _workspace.replaceWorkspace(
+                        const WorkspaceSnapshot(
+                          entries: [],
+                          projects: [],
+                          weekStartsMonday: true,
+                          remindersEnabled: false,
+                          isInitialized: true,
+                        ),
+                      ),
+                      child: const Text('Start your workspace'),
                     ),
                   ),
-                  child: const Text('Start your workspace'),
                 ),
               ),
             ),
@@ -619,6 +689,7 @@ class _AppShellState extends State<AppShell>
             children: [
               if (useRail)
                 _SideNavigation(
+                  onLog: _logWork,
                   selectedIndex: _selectedIndex,
                   onDestinationSelected: (index) =>
                       unawaited(_selectTab(index)),
@@ -626,12 +697,13 @@ class _AppShellState extends State<AppShell>
               Expanded(
                 child: FadeTransition(
                   opacity: _tabOpacity,
-                  child: ScaleTransition(
-                    scale: _tabScale,
+                  child: SlideTransition(
+                    position: _tabSlide,
                     child: IndexedStack(
                       index: _selectedIndex,
                       children: [
                         HomeScreen(
+                          key: _homeKey,
                           workspace: _workspace,
                           entries: _workspace.entries,
                           projects: _workspace.projects,
@@ -647,6 +719,7 @@ class _AppShellState extends State<AppShell>
                           key: _timelineKey,
                           entries: _workspace.entries,
                           projects: _workspace.projects,
+                          weekStartsMonday: _workspace.weekStartsMonday,
                           queryEntries: _workspace.queryEntries,
                           onAddEntry: _workspace.addEntry,
                           onEditEntry: _workspace.updateEntry,
@@ -704,14 +777,16 @@ class _AppShellState extends State<AppShell>
                     ? TimerMiniPlayer(
                         workspace: _workspace,
                         onLogSession: _logLiveSession,
+                        onOpenFocus: _openFocus,
                       )
                     : const SizedBox(width: double.infinity),
               ),
               if (!useRail)
-                _BottomNavigation(
+                GroveNavBar(
                   selectedIndex: _selectedIndex,
-                  onDestinationSelected: (index) =>
-                      unawaited(_selectTab(index)),
+                  onLog: _logWork,
+                  onLogLongPress: _logOptions,
+                  onSelect: (index) => unawaited(_selectTab(index)),
                 ),
             ],
           ),
@@ -721,54 +796,16 @@ class _AppShellState extends State<AppShell>
   }
 }
 
-class _BottomNavigation extends StatelessWidget {
-  const _BottomNavigation({
-    required this.selectedIndex,
-    required this.onDestinationSelected,
-  });
-
-  final int selectedIndex;
-  final ValueChanged<int> onDestinationSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return NavigationBar(
-      selectedIndex: selectedIndex,
-      onDestinationSelected: onDestinationSelected,
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.grid_view_outlined),
-          selectedIcon: Icon(Icons.grid_view_rounded),
-          label: 'Overview',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.view_agenda_outlined),
-          selectedIcon: Icon(Icons.view_agenda_rounded),
-          label: 'Timeline',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.insights_outlined),
-          selectedIcon: Icon(Icons.insights_rounded),
-          label: 'Insights',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.tune_outlined),
-          selectedIcon: Icon(Icons.tune_rounded),
-          label: 'Settings',
-        ),
-      ],
-    );
-  }
-}
-
 class _SideNavigation extends StatelessWidget {
   const _SideNavigation({
     required this.selectedIndex,
     required this.onDestinationSelected,
+    required this.onLog,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
+  final VoidCallback onLog;
 
   @override
   Widget build(BuildContext context) {
@@ -789,7 +826,26 @@ class _SideNavigation extends StatelessWidget {
           labelType: extended ? null : NavigationRailLabelType.all,
           leading: Padding(
             padding: const EdgeInsets.only(top: 8, bottom: 28),
-            child: _RailBrand(extended: extended),
+            child: Column(
+              children: [
+                _RailBrand(extended: extended),
+                const SizedBox(height: 20),
+                if (extended)
+                  FilledButton.icon(
+                    key: const ValueKey('log-work-button'),
+                    onPressed: onLog,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Log work'),
+                  )
+                else
+                  IconButton.filled(
+                    key: const ValueKey('log-work-button'),
+                    onPressed: onLog,
+                    tooltip: 'Log work',
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+              ],
+            ),
           ),
           destinations: const [
             NavigationRailDestination(
@@ -827,18 +883,14 @@ class _RailBrand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final mark = Container(
       width: 42,
       height: 42,
       decoration: BoxDecoration(
         color: theme.appAccentFill,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Radii.sm),
       ),
-      child: Icon(
-        Icons.insights_rounded,
-        color: isDark ? AppColors.darkCoral : AppColors.coral,
-      ),
+      child: Icon(Icons.insights_rounded, color: theme.grove.accent),
     );
 
     if (!extended) return mark;
@@ -850,8 +902,10 @@ class _RailBrand extends StatelessWidget {
         const SizedBox(width: 11),
         Text(
           'GROVE',
-          style: theme.textTheme.labelLarge
-              ?.copyWith(letterSpacing: 1.1, fontSize: 11),
+          style: theme.textTheme.labelLarge?.copyWith(
+            letterSpacing: 1.1,
+            fontSize: 11,
+          ),
         ),
       ],
     );

@@ -10,6 +10,13 @@ import '../services/local_backup_service.dart';
 import '../services/google_drive_backup_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/work_entry_tile.dart';
+import '../app_info.dart';
+import '../widgets/ui/segmented_pill.dart';
+import '../widgets/ui/chip_row.dart';
+import '../widgets/ui/grove_card.dart';
+import '../widgets/ui/grove_sliver_header.dart';
+import '../widgets/ui/grove_sheet.dart';
+import '../widgets/ui/action_tile.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
@@ -66,169 +73,325 @@ class SettingsScreen extends StatelessWidget {
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 780),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-            children: [
-              Text('Settings', style: Theme.of(context).textTheme.displaySmall),
-              const SizedBox(height: 5),
-              Text(
-                'Shape Grove around the way you work.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 22),
-              _SettingsGroup(
-                title: 'Preferences',
-                children: [
-                  _SettingsTile(
-                    icon: Icons.brightness_6_outlined,
-                    title: 'Theme',
-                    subtitle: switch (themeMode) {
-                      'light' => 'Light',
-                      'dark' => 'Dark',
-                      _ => 'Follow system',
-                    },
-                    onTap: () => _showThemeModePicker(context),
-                  ),
-                  _SettingsTile(
-                    icon: Icons.calendar_month_outlined,
-                    title: 'Week starts on',
-                    subtitle: weekStartsMonday ? 'Monday' : 'Sunday',
-                    onTap: () => _showWeekStartPicker(context),
-                  ),
-                  _SettingsTile(
-                    icon: Icons.flag_outlined,
-                    title: 'Weekly goal',
-                    subtitle: weeklyGoalHours > 0
-                        ? '$weeklyGoalHours hours / week'
-                        : 'Off',
-                    onTap: () => _showWeeklyGoalPicker(context),
-                  ),
-                  _SettingsTile(
-                    icon: Icons.notifications_none_rounded,
-                    title: 'Reminders',
-                    subtitle: remindersEnabled
-                        ? 'Daily at ${_formatReminderTime()}'
-                        : 'Off',
-                    trailing: Switch.adaptive(
-                      value: remindersEnabled,
-                      onChanged: onRemindersChanged,
-                    ),
-                    onTap: () => onRemindersChanged(!remindersEnabled),
-                  ),
-                  _SettingsTile(
-                    icon: Icons.schedule_rounded,
-                    title: 'Reminder time',
-                    subtitle: _formatReminderTime(),
-                    onTap: () => _showReminderTimePicker(context),
-                    isLast: true,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _SettingsGroup(
-                title: 'Projects',
-                children: [
-                  if (projects.isEmpty) const _SettingsEmptyRow(),
-                  _SettingsTile(
-                    icon: Icons.add_business_outlined,
-                    title: 'Add project',
-                    subtitle: 'Create a project for new work',
-                    onTap: () => _showAddProject(context),
-                    isLast: projects.isEmpty,
-                  ),
-                  ...projects.asMap().entries.map(
-                    (item) => _SettingsTile(
-                      icon: Icons.folder_outlined,
-                      title: item.value,
-                      subtitle: _projectSubtitle(item.value),
-                      onTap: () => _showProjectActions(context, item.value),
-                      isLast: item.key == projects.length - 1,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _SettingsGroup(
-                title: 'Data',
-                children: [
-                  _SettingsTile(
-                    icon: Icons.download_outlined,
-                    title: 'Export entries (CSV)',
-                    subtitle: 'Save, share, or copy CSV summary',
-                    onTap: () => _exportEntries(context),
-                  ),
-                  _SettingsTile(
-                    icon: Icons.save_alt_outlined,
-                    title: 'Back up workspace',
-                    subtitle: 'Save all local data as JSON',
-                    onTap: onBackupWorkspace,
-                  ),
-                  _SettingsTile(
-                    icon: Icons.ios_share_outlined,
-                    title: 'Share workspace backup',
-                    subtitle: 'Send a JSON backup to another app',
-                    onTap: onShareBackup,
-                  ),
-                  _SettingsTile(
-                    icon: Icons.upload_file_outlined,
-                    title: 'Restore workspace',
-                    subtitle: 'Replace local data from a JSON backup',
-                    onTap: onRestoreBackup,
-                  ),
-                  _SettingsTile(
-                    icon: Icons.history_rounded,
-                    title: 'Local backups',
-                    subtitle:
-                        'Automatic daily snapshots, newest '
-                        '${LocalBackupService.maxBackups} kept',
-                    onTap: onOpenLocalBackups,
-                  ),
-                  _SettingsTile(
-                    icon: Icons.cloud_outlined,
-                    title: 'Google Drive backups',
-                    subtitle: GoogleDriveBackupService.isConfigured
-                        ? 'Back up and restore private cloud snapshots'
-                        : 'Requires Google Cloud OAuth setup',
-                    onTap: onOpenGoogleDriveBackups,
-                  ),
-                  _SettingsTile(
-                    icon: Icons.delete_sweep_outlined,
-                    title: 'Clear all workspace data',
-                    subtitle: 'Remove entries and projects',
-                    onTap: onClearWorkspace,
-                    accentColor: AppColors.danger,
-                    isLast: true,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _SettingsGroup(
-                title: 'About',
-                children: [
-                  _SettingsTile(
-                    icon: Icons.info_outline_rounded,
-                    title: 'About Grove',
-                    subtitle: 'Version 0.4.0',
-                    onTap: () {
-                      showAboutDialog(
-                        context: context,
-                        applicationName: 'Grove',
-                        applicationVersion: '0.4.0',
-                        applicationIcon: Icon(
-                          Icons.insights_rounded,
-                          color: Theme.of(context).appForest,
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: CustomScrollView(
+            slivers: [
+              const GroveSliverHeader(title: 'Settings'),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  Space.gutter(context),
+                  0,
+                  Space.gutter(context),
+                  28,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 5),
+                      Text(
+                        'Shape Grove around the way you work.',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 22),
+                      GroveCard(
+                        tone: GroveCardTone.tinted,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.spa_rounded,
+                              color: Theme.of(context).grove.brand,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Grove $kAppVersion',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
+                                  ),
+                                  Text(
+                                    'Your data stays on this device',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodyMedium,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        children: const [
-                          Text(
-                            'A quiet space for recording the work you complete and learning where your time goes.',
+                      ),
+                      const SizedBox(height: 24),
+                      _SettingsGroup(
+                        title: 'Appearance',
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Theme',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
+                                const SizedBox(height: 8),
+                                SegmentedPill<String>(
+                                  options: const {
+                                    'system': 'System',
+                                    'light': 'Light',
+                                    'dark': 'Dark',
+                                  },
+                                  value: themeMode,
+                                  onChanged: onThemeModeChanged,
+                                ),
+                              ],
+                            ),
                           ),
                         ],
-                      );
-                    },
-                    isLast: true,
+                      ),
+                      const SizedBox(height: 24),
+                      _SettingsGroup(
+                        title: 'Work week',
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Week starts on',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
+                                const SizedBox(height: 8),
+                                SegmentedPill<bool>(
+                                  options: const {true: 'Mon', false: 'Sun'},
+                                  value: weekStartsMonday,
+                                  onChanged: onWeekStartChanged,
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Weekly goal',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
+                                ChipRow(
+                                  selectedIndex: const [
+                                    0,
+                                    20,
+                                    30,
+                                    35,
+                                    40,
+                                    45,
+                                    50,
+                                  ].indexOf(weeklyGoalHours),
+                                  children: [
+                                    for (final hours in [
+                                      0,
+                                      20,
+                                      30,
+                                      35,
+                                      40,
+                                      45,
+                                      50,
+                                    ])
+                                      ChoiceChip(
+                                        label: Text(
+                                          hours == 0 ? 'Off' : '${hours}h',
+                                        ),
+                                        selected: hours == weeklyGoalHours,
+                                        onSelected: (_) =>
+                                            onWeeklyGoalHoursChanged?.call(
+                                              hours,
+                                            ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      _SettingsGroup(
+                        title: 'Reminders',
+                        children: [
+                          _SettingsTile(
+                            icon: Icons.notifications_none_rounded,
+                            title: 'Daily reminder',
+                            subtitle: remindersEnabled
+                                ? 'Daily at ${_formatReminderTime()}'
+                                : 'Off',
+                            trailing: Switch.adaptive(
+                              value: remindersEnabled,
+                              onChanged: onRemindersChanged,
+                            ),
+                            onTap: () => onRemindersChanged(!remindersEnabled),
+                          ),
+                          AnimatedSize(
+                            duration: Motion.duration(context),
+                            child: remindersEnabled
+                                ? _SettingsTile(
+                                    icon: Icons.schedule_rounded,
+                                    title: 'Reminder time',
+                                    subtitle: _formatReminderTime(),
+                                    onTap: () =>
+                                        _showReminderTimePicker(context),
+                                    isLast: true,
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      _SettingsGroup(
+                        title: 'Projects',
+                        children: [
+                          if (projects.isEmpty) const _SettingsEmptyRow(),
+                          _SettingsTile(
+                            icon: Icons.add_business_outlined,
+                            title: 'Add project',
+                            subtitle: 'Create a project for new work',
+                            onTap: () => _showAddProject(context),
+                            isLast: projects.isEmpty,
+                          ),
+                          ...projects.asMap().entries.map(
+                            (item) => _SettingsTile(
+                              icon: Icons.folder_outlined,
+                              title: item.value,
+                              subtitle: _projectSubtitle(item.value),
+                              onTap: () =>
+                                  _showProjectActions(context, item.value),
+                              isLast: item.key == projects.length - 1,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      _SettingsGroup(
+                        title: 'Backup & data',
+                        children: [
+                          _SettingsTile(
+                            icon: Icons.download_outlined,
+                            title: 'Export entries (CSV)',
+                            subtitle: 'Save, share, or copy CSV summary',
+                            onTap: () => _exportEntries(context),
+                          ),
+                          _SettingsTile(
+                            icon: Icons.save_alt_outlined,
+                            title: 'Back up workspace',
+                            subtitle: 'Save all local data as JSON',
+                            onTap: onBackupWorkspace,
+                          ),
+                          _SettingsTile(
+                            icon: Icons.ios_share_outlined,
+                            title: 'Share workspace backup',
+                            subtitle: 'Send a JSON backup to another app',
+                            onTap: onShareBackup,
+                          ),
+                          _SettingsTile(
+                            icon: Icons.upload_file_outlined,
+                            title: 'Restore workspace',
+                            subtitle: 'Replace local data from a JSON backup',
+                            onTap: onRestoreBackup,
+                          ),
+                          _SettingsTile(
+                            icon: Icons.history_rounded,
+                            title: 'Local backups',
+                            subtitle:
+                                'Automatic daily snapshots, newest '
+                                '${LocalBackupService.maxBackups} kept',
+                            onTap: onOpenLocalBackups,
+                          ),
+                          _SettingsTile(
+                            icon: Icons.cloud_outlined,
+                            title: 'Google Drive backups',
+                            subtitle: GoogleDriveBackupService.isConfigured
+                                ? 'Back up and restore private cloud snapshots'
+                                : 'Requires Google Cloud OAuth setup',
+                            onTap: onOpenGoogleDriveBackups,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      _SettingsGroup(
+                        title: 'Danger zone',
+                        children: [
+                          _SettingsTile(
+                            icon: Icons.delete_sweep_outlined,
+                            title: 'Clear all workspace data',
+                            subtitle: 'Remove entries and projects',
+                            onTap: onClearWorkspace,
+                            accentColor: Theme.of(context).grove.danger,
+                            isLast: true,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      _SettingsGroup(
+                        title: 'About',
+                        children: [
+                          _SettingsTile(
+                            icon: Icons.info_outline_rounded,
+                            title: 'About Grove',
+                            subtitle: 'Version $kAppVersion',
+                            onTap: () {
+                              showModalBottomSheet<void>(
+                                context: context,
+                                useSafeArea: true,
+                                builder: (context) => GroveSheet(
+                                  title: 'About Grove',
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(
+                                        Icons.spa_rounded,
+                                        color: Theme.of(context).grove.brand,
+                                        size: 48,
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        'Grove',
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.displaySmall,
+                                      ),
+                                      const Text('Version $kAppVersion'),
+                                      const SizedBox(height: 16),
+                                      const Text(
+                                        'A quiet space for recording the work you complete and learning where your time goes.',
+                                      ),
+                                      TextButton(
+                                        onPressed: () => showLicensePage(
+                                          context: context,
+                                          applicationName: 'Grove',
+                                          applicationVersion: kAppVersion,
+                                        ),
+                                        child: const Text(
+                                          'Open-source licenses',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                            isLast: true,
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ],
           ),
@@ -300,46 +463,6 @@ class SettingsScreen extends StatelessWidget {
     onRenameProject(project, renamed);
   }
 
-  Future<void> _showThemeModePicker(BuildContext context) async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => _OptionSheet<String>(
-        title: 'Theme',
-        options: const [
-          _SheetOption(value: 'system', label: 'Follow system'),
-          _SheetOption(value: 'light', label: 'Light'),
-          _SheetOption(value: 'dark', label: 'Dark'),
-        ],
-        selectedValue: themeMode,
-      ),
-    );
-    if (!context.mounted || selected == null) return;
-    onThemeModeChanged(selected);
-  }
-
-  Future<void> _showWeeklyGoalPicker(BuildContext context) async {
-    final selected = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => _OptionSheet<int>(
-        title: 'Weekly Work Goal',
-        options: const [
-          _SheetOption(value: 0, label: 'Off (No goal)'),
-          _SheetOption(value: 20, label: '20 hours / week (Part-time)'),
-          _SheetOption(value: 30, label: '30 hours / week'),
-          _SheetOption(value: 35, label: '35 hours / week'),
-          _SheetOption(value: 40, label: '40 hours / week (Full-time)'),
-          _SheetOption(value: 45, label: '45 hours / week'),
-          _SheetOption(value: 50, label: '50 hours / week'),
-        ],
-        selectedValue: weeklyGoalHours,
-      ),
-    );
-    if (!context.mounted || selected == null) return;
-    onWeeklyGoalHoursChanged?.call(selected);
-  }
-
   Future<void> _showReminderTimePicker(BuildContext context) async {
     final time = await showTimePicker(
       context: context,
@@ -362,23 +485,6 @@ class SettingsScreen extends StatelessWidget {
     final period = reminderHour < 12 ? 'AM' : 'PM';
     final minute = reminderMinute.toString().padLeft(2, '0');
     return '$hour12:$minute $period';
-  }
-
-  Future<void> _showWeekStartPicker(BuildContext context) async {
-    final selectedStart = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => _OptionSheet<bool>(
-        title: 'Week starts on',
-        options: const [
-          _SheetOption(value: true, label: 'Monday'),
-          _SheetOption(value: false, label: 'Sunday'),
-        ],
-        selectedValue: weekStartsMonday,
-      ),
-    );
-    if (!context.mounted || selectedStart == null) return;
-    onWeekStartChanged(selectedStart);
   }
 
   String _generateCsv() {
@@ -422,10 +528,10 @@ class SettingsScreen extends StatelessWidget {
                 style: Theme.of(sheetContext).textTheme.bodyMedium,
               ),
               const SizedBox(height: 16),
-              ListTile(
-                leading: const Icon(Icons.ios_share_outlined),
-                title: const Text('Share CSV file'),
-                subtitle: const Text('Send to another app or contact'),
+              ActionTile(
+                icon: Icons.ios_share_outlined,
+                title: 'Share CSV file',
+                subtitle: 'Send to another app or contact',
                 onTap: () async {
                   Navigator.pop(sheetContext);
                   await SharePlus.instance.share(
@@ -443,10 +549,10 @@ class SettingsScreen extends StatelessWidget {
                   );
                 },
               ),
-              ListTile(
-                leading: const Icon(Icons.save_alt_outlined),
-                title: const Text('Save CSV file to device'),
-                subtitle: const Text('Save as a .csv file'),
+              ActionTile(
+                icon: Icons.save_alt_outlined,
+                title: 'Save CSV file to device',
+                subtitle: 'Save as a .csv file',
                 onTap: () async {
                   Navigator.pop(sheetContext);
                   final path = await FilePicker.platform.saveFile(
@@ -462,10 +568,10 @@ class SettingsScreen extends StatelessWidget {
                   }
                 },
               ),
-              ListTile(
-                leading: const Icon(Icons.copy_rounded),
-                title: const Text('Copy CSV to clipboard'),
-                subtitle: const Text('Copy raw CSV data as text'),
+              ActionTile(
+                icon: Icons.copy_rounded,
+                title: 'Copy CSV to clipboard',
+                subtitle: 'Copy raw CSV data as text',
                 onTap: () async {
                   Navigator.pop(sheetContext);
                   await Clipboard.setData(ClipboardData(text: csvContent));
@@ -474,7 +580,8 @@ class SettingsScreen extends StatelessWidget {
                       ..hideCurrentSnackBar()
                       ..showSnackBar(
                         const SnackBar(
-                            content: Text('CSV summary copied to clipboard')),
+                          content: Text('CSV summary copied to clipboard'),
+                        ),
                       );
                   }
                 },
@@ -487,7 +594,10 @@ class SettingsScreen extends StatelessWidget {
   }
 
   String _csvValue(String value) {
-    final escaped = value.replaceAll('"', '""').replaceAll('\r\n', ' ').replaceAll('\n', ' ');
+    final escaped = value
+        .replaceAll('"', '""')
+        .replaceAll('\r\n', ' ')
+        .replaceAll('\n', ' ');
     return '"$escaped"';
   }
 
@@ -546,22 +656,23 @@ class _ProjectNameDialogState extends State<_ProjectNameDialog> {
   }
 }
 
-class _SheetOption<T> {
-  const _SheetOption({required this.value, required this.label});
+class GroveSheetOption<T> {
+  const GroveSheetOption({required this.value, required this.label});
 
   final T value;
   final String label;
 }
 
-class _OptionSheet<T> extends StatelessWidget {
-  const _OptionSheet({
+class GroveOptionSheet<T> extends StatelessWidget {
+  const GroveOptionSheet({
+    super.key,
     required this.title,
     required this.options,
     required this.selectedValue,
   });
 
   final String title;
-  final List<_SheetOption<T>> options;
+  final List<GroveSheetOption<T>> options;
   final T selectedValue;
 
   @override
@@ -627,7 +738,7 @@ class _SettingsGroup extends StatelessWidget {
           color: theme.appSurface,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(19),
+            borderRadius: BorderRadius.circular(Radii.md),
             side: BorderSide(color: theme.appLine),
           ),
           child: Column(children: children),
@@ -663,7 +774,29 @@ class _SettingsTile extends StatelessWidget {
       children: [
         ListTile(
           onTap: onTap,
-          leading: Icon(icon, color: accentColor ?? theme.appForest),
+          tileColor: accentColor == null ? null : theme.grove.dangerSoft,
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: accentColor == null
+                  ? theme.grove.brandSoft
+                  : theme.grove.dangerSoft,
+              borderRadius: BorderRadius.circular(Radii.sm),
+            ),
+            child: icon == Icons.folder_outlined
+                ? Center(
+                    child: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: theme.grove.projectColor(title),
+                      ),
+                    ),
+                  )
+                : Icon(icon, size: 20, color: accentColor ?? theme.appForest),
+          ),
           title: Text(
             title,
             style: theme.textTheme.titleMedium?.copyWith(color: accentColor),
@@ -671,10 +804,16 @@ class _SettingsTile extends StatelessWidget {
           subtitle: Text(subtitle),
           trailing:
               trailing ??
-              Icon(
-                Icons.chevron_right_rounded,
-                color: theme.appMutedInk,
-              ),
+              (icon == Icons.folder_outlined
+                  ? IconButton(
+                      tooltip: 'Project actions',
+                      onPressed: onTap,
+                      icon: const Icon(Icons.more_horiz_rounded),
+                    )
+                  : Icon(
+                      Icons.chevron_right_rounded,
+                      color: theme.appMutedInk,
+                    )),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 3,

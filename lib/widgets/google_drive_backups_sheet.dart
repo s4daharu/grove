@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../services/google_drive_backup_service.dart';
 import '../theme/app_theme.dart';
+import 'ui/inline_banner.dart';
+import 'ui/grove_card.dart';
+import 'ui/empty_state.dart';
 
 /// Returns the chosen backup; the parent closes the sheet before displaying
 /// the existing replace/merge confirmation dialog.
@@ -61,9 +64,11 @@ class _DriveBackupsSheetState extends State<_DriveBackupsSheet> {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _error =
-          'Google Drive could not complete that request. Check your '
-          'connection and Google OAuth configuration.');
+        setState(
+          () => _error =
+              'Google Drive could not complete that request. Check your '
+              'connection and Google OAuth configuration.',
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -121,10 +126,12 @@ class _DriveBackupsSheetState extends State<_DriveBackupsSheet> {
   }
 
   String _savedAt(BuildContext context, DriveBackup backup) {
-    final date = MaterialLocalizations.of(context)
-        .formatMediumDate(backup.savedAt);
-    final time = MaterialLocalizations.of(context)
-        .formatTimeOfDay(TimeOfDay.fromDateTime(backup.savedAt));
+    final date = MaterialLocalizations.of(
+      context,
+    ).formatMediumDate(backup.savedAt);
+    final time = MaterialLocalizations.of(
+      context,
+    ).formatTimeOfDay(TimeOfDay.fromDateTime(backup.savedAt));
     return '$date · $time';
   }
 
@@ -140,8 +147,7 @@ class _DriveBackupsSheetState extends State<_DriveBackupsSheet> {
     final email = widget.store.email;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: ListView(
         children: [
           Text('Google Drive backups', style: theme.textTheme.titleLarge),
           const SizedBox(height: 6),
@@ -160,24 +166,22 @@ class _DriveBackupsSheetState extends State<_DriveBackupsSheet> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Text(_error!,
-                style: TextStyle(color: theme.colorScheme.error)),
+              child: InlineBanner(message: _error!, error: true),
             ),
           if (_notice != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Text(_notice!,
-                style: TextStyle(color: theme.appForest)),
+              child: InlineBanner(message: _notice!),
             ),
           if (email == null) ...[
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.cloud_outlined),
-              title: const Text('Connect Google account'),
-              subtitle: const Text('Grant access only to Grove backup data'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              enabled: !_busy,
-              onTap: _connect,
+            EmptyState(
+              icon: Icons.cloud_outlined,
+              title: 'Keep a private copy',
+              body: 'Grant access only to Grove backup data',
+              action: FilledButton(
+                onPressed: _busy ? null : _connect,
+                child: const Text('Connect Google account'),
+              ),
             ),
           ] else ...[
             ListTile(
@@ -217,45 +221,54 @@ class _DriveBackupsSheetState extends State<_DriveBackupsSheet> {
           const SizedBox(height: 8),
           Text('Saved snapshots', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
-          Expanded(
-            child: email == null
-                ? Center(
-                    child: Text('Connect an account to see cloud backups.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium),
-                  )
-                : _backups.isEmpty
-                    ? Center(
-                        child: Text(
-                          _busy ? 'Loading backups…' :
-                          'No cloud backups yet. Use Back up now to save one.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium,
+          email == null
+              ? Center(
+                  child: Text(
+                    'Connect an account to see cloud backups.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                )
+              : _backups.isEmpty
+              ? Center(
+                  child: Text(
+                    _busy
+                        ? 'Loading backups…'
+                        : 'No cloud backups yet. Use Back up now to save one.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                )
+              : ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _backups.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final backup = _backups[index];
+                    return GroveCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          Icons.description_outlined,
+                          color: theme.appForest,
                         ),
-                      )
-                    : ListView.separated(
-                        itemCount: _backups.length,
-                        separatorBuilder: (_, _) =>
-                            Divider(height: 1, color: theme.appLine),
-                        itemBuilder: (context, index) {
-                          final backup = _backups[index];
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(Icons.description_outlined,
-                                color: theme.appForest),
-                            title: Text(_savedAt(context, backup)),
-                            subtitle: Text('${_size(backup.size)} · Tap to restore or merge'),
-                            trailing: IconButton(
-                              tooltip: 'Delete backup',
-                              onPressed: _busy ? null : () => _delete(backup),
-                              icon: const Icon(Icons.delete_outline_rounded),
-                            ),
-                            enabled: !_busy,
-                            onTap: () => Navigator.pop(context, backup),
-                          );
-                        },
+                        title: Text(_savedAt(context, backup)),
+                        subtitle: Text(
+                          '${_size(backup.size)} · Tap to restore or merge',
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Delete backup',
+                          onPressed: _busy ? null : () => _delete(backup),
+                          icon: const Icon(Icons.delete_outline_rounded),
+                        ),
+                        enabled: !_busy,
+                        onTap: () => Navigator.pop(context, backup),
                       ),
-          ),
+                    );
+                  },
+                ),
         ],
       ),
     );

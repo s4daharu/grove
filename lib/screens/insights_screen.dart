@@ -5,6 +5,12 @@ import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ui/hero_card.dart';
+import '../widgets/ui/grove_card.dart';
+import '../widgets/ui/grove_sliver_header.dart';
+import '../widgets/ui/segmented_pill.dart';
+import '../widgets/animated_count.dart';
+import '../widgets/ui/inline_banner.dart';
 import '../widgets/activity_heatmap.dart';
 import '../widgets/donut_chart.dart';
 import '../widgets/work_entry_tile.dart';
@@ -53,35 +59,40 @@ class _InsightsScreenState extends State<InsightsScreen> {
   int _weekOffset = 0;
   _BreakdownMode _breakdownMode = _BreakdownMode.category;
   int? _selectedDonutIndex;
+  List<WorkEntry>? _aggregateSource;
+  DateTime? _aggregateWeek;
+  _WeekSummary? _cachedSummary;
+  Object? _viewSignature;
+  Widget? _cachedView;
+
+  _WeekSummary get _summary {
+    final source = _queriedEntries ?? widget.entries;
+    final week = _weekStart;
+    if (!identical(source, _aggregateSource) || week != _aggregateWeek) {
+      _aggregateSource = source;
+      _aggregateWeek = week;
+      _cachedSummary = _WeekSummary(source, week);
+    }
+    return _cachedSummary!;
+  }
 
   DateTime get _effectiveNow => widget.now ?? DateTime.now();
 
-  DateTime get _anchorDay => calendarDate(
-    _effectiveNow.subtract(Duration(days: _weekOffset * 7)),
+  DateTime get _anchorDay => DateTime(
+    _effectiveNow.year,
+    _effectiveNow.month,
+    _effectiveNow.day - _weekOffset * 7,
   );
 
-  DateTime get _weekStart => weekStartFor(
-    _anchorDay,
-    monday: widget.weekStartsMonday,
-  );
+  DateTime get _weekStart =>
+      weekStartFor(_anchorDay, monday: widget.weekStartsMonday);
 
-  DateTime get _weekEnd => DateTime(
-    _weekStart.year,
-    _weekStart.month,
-    _weekStart.day + 7,
-  );
+  DateTime get _weekEnd =>
+      DateTime(_weekStart.year, _weekStart.month, _weekStart.day + 7);
 
   bool get _isCurrentWeek =>
       !_weekStart.isAfter(calendarDate(_effectiveNow)) &&
       calendarDate(_effectiveNow).isBefore(_weekEnd);
-
-  List<WorkEntry> get _thisWeek => (_queriedEntries ?? widget.entries)
-      .where(
-        (entry) =>
-            !calendarDate(entry.date).isBefore(_weekStart) &&
-            calendarDate(entry.date).isBefore(_weekEnd),
-      )
-      .toList();
 
   @override
   void initState() {
@@ -115,8 +126,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final queryEntries = widget.queryEntries;
     if (queryEntries == null) return;
     final version = ++_queryVersion;
-    final from = _weekStart.subtract(const Duration(days: 28));
-    queryEntries(from: from, through: calendarDate(_effectiveNow))
+    final from = DateTime(
+      _weekStart.year,
+      _weekStart.month,
+      _weekStart.day - 28,
+    );
+    final today = calendarDate(_effectiveNow);
+    final lastDay = DateTime(_weekEnd.year, _weekEnd.month, _weekEnd.day - 1);
+    queryEntries(from: from, through: lastDay.isAfter(today) ? today : lastDay)
         .then((entries) {
           if (!mounted || version != _queryVersion) return;
           setState(() {
@@ -132,355 +149,407 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final weekEntries = _thisWeek;
-    final totalMinutes = weekEntries.fold(
-      0,
-      (sum, entry) => sum + entry.minutes,
+    // The shell also listens to timer ticks. Reuse unchanged chart subtrees
+    // rather than re-aggregating/repainting them once per second.
+    final signature = (
+      widget.entries,
+      _queriedEntries,
+      _weekStart,
+      calendarDate(_effectiveNow),
+      _breakdownMode,
+      _selectedDonutIndex,
+      _queryError,
+      widget.weeklyGoalHours,
+      widget.weekStartsMonday,
+      Theme.of(context),
+      MediaQuery.of(context),
     );
-    final activeDays = activeDaysIn(weekEntries);
-    final average = weekEntries.isEmpty
-        ? 0
-        : totalMinutes ~/ math.max(activeDays, 1);
-
-    final categoryTotals = <String, int>{};
-    final projectTotals = <String, int>{};
-    for (final entry in weekEntries) {
-      categoryTotals.update(
-        entry.category,
-        (minutes) => minutes + entry.minutes,
-        ifAbsent: () => entry.minutes,
-      );
-      projectTotals.update(
-        entry.project,
-        (minutes) => minutes + entry.minutes,
-        ifAbsent: () => entry.minutes,
-      );
-    }
-    final categories = categoryTotals.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final projects = projectTotals.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    if (signature == _viewSignature && _cachedView != null) return _cachedView!;
+    final summary = _summary;
+    final weekEntries = summary.entries;
+    final totalMinutes = summary.totalMinutes;
+    final activeDays = summary.activeDays;
+    final categories = summary.categories;
+    final projects = summary.projects;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final g = Theme.of(context).grove;
     final projectColors = [
-      isDark ? AppColors.darkCoral : AppColors.coral,
-      AppColors.yellow,
-      AppColors.lavender,
-      AppColors.blue,
-      isDark ? AppColors.darkForest : AppColors.forest,
+      for (final project in projects) g.projectColor(project.key),
     ];
+    final previousTotal = summary.previousTotal;
 
     final donutSegments = _breakdownMode == _BreakdownMode.category
-        ? categories.map((c) => DonutSegment(
-              label: c.key,
-              value: c.value,
-              color: categoryColor(c.key, dark: isDark),
-            )).toList()
-        : projects.asMap().entries.map((p) => DonutSegment(
-              label: p.value.key,
-              value: p.value.value,
-              color: projectColors[p.key % projectColors.length],
-            )).toList();
+        ? categories
+              .map(
+                (c) => DonutSegment(
+                  label: c.key,
+                  value: c.value,
+                  color: categoryColor(c.key, dark: isDark),
+                ),
+              )
+              .toList()
+        : projects
+              .asMap()
+              .entries
+              .map(
+                (p) => DonutSegment(
+                  label: p.value.key,
+                  value: p.value.value,
+                  color: projectColors[p.key % projectColors.length],
+                ),
+              )
+              .toList();
 
-    return SafeArea(
+    final view = SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 780),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-            children: [
-              Text('Insights', style: Theme.of(context).textTheme.displaySmall),
-              const SizedBox(height: 5),
-              Text(
-                'Patterns from the time you chose to record.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 12),
-              _InsightsSummary(
-                totalMinutes: totalMinutes,
-                entryCount: weekEntries.length,
-                activeDays: activeDays,
-                goalHours: widget.weeklyGoalHours,
-              ),
-              if (_queryError != null) ...[
-                const SizedBox(height: 12),
-                _InsightsQueryError(onRetry: _refreshQuery),
-              ],
-              const SizedBox(height: 22),
-              _WeekNavigator(
-                weekStart: _weekStart,
-                isCurrentWeek: _isCurrentWeek,
-                onPrevious: () => _shiftWeek(-1),
-                onNext: _isCurrentWeek ? null : () => _shiftWeek(1),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).appSurface,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Theme.of(context).appLine),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          _isCurrentWeek ? 'This week' : 'Week view',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const Spacer(),
-                        Text(
-                          formatDuration(Duration(minutes: totalMinutes)),
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(color: Theme.of(context).appForest),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    _WeeklyChart(
-                      entries: weekEntries,
-                      weekStartsMonday: widget.weekStartsMonday,
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width >= 840 ? 1200 : 640,
+          ),
+          child: CustomScrollView(
+            slivers: [
+              GroveSliverHeader(
+                title: 'Insights',
+                pinnedBottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(64),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: _WeekNavigator(
                       weekStart: _weekStart,
-                      now: _effectiveNow,
-                      onTapDay: (day) => widget.onOpenTimelineFiltered?.call(
-                        from: day,
-                        through: day,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _InsightMetric(
-                      value: '${weekEntries.length}',
-                      label: 'entries',
+                      isCurrentWeek: _isCurrentWeek,
+                      onPrevious: () => _shiftWeek(-1),
+                      onNext: _isCurrentWeek ? null : () => _shiftWeek(1),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _InsightMetric(
-                      value: formatDuration(Duration(minutes: average)),
-                      label: 'avg / active day',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _InsightMetric(
-                      value: '$activeDays',
-                      label: 'active days',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 30),
-              Text(
-                'Month view',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              _MonthCalendar(
-                entries: widget.entries,
-                now: _effectiveNow,
-                weekStartsMonday: widget.weekStartsMonday,
-                onOpenDay: (day) => widget.onOpenTimelineFiltered?.call(
-                  from: day,
-                  through: day,
                 ),
               ),
-              const SizedBox(height: 30),
-              Text(
-                'Last 4 weeks',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).appSurface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Theme.of(context).appLine),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  Space.gutter(context),
+                  0,
+                  Space.gutter(context),
+                  28,
                 ),
-                child: _TrendChart(
-                  entries: _queriedEntries ?? widget.entries,
-                  anchorWeekStart: _weekStart,
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () => showActivityHeatmap(
-                  context,
-                  widget.entries,
-                  now: _effectiveNow,
-                ),
-                icon: const Icon(Icons.grid_view_rounded),
-                label: const Text('Activity heatmap'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                ),
-              ),
-              const SizedBox(height: 30),
-              Row(
-                children: [
-                  Text(
-                    'Where time went',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const Spacer(),
-                  SegmentedButton<_BreakdownMode>(
-                    segments: const [
-                      ButtonSegment(
-                        value: _BreakdownMode.category,
-                        label: Text('Category', style: TextStyle(fontSize: 12)),
-                      ),
-                      ButtonSegment(
-                        value: _BreakdownMode.project,
-                        label: Text('Project', style: TextStyle(fontSize: 12)),
-                      ),
-                    ],
-                    selected: {_breakdownMode},
-                    onSelectionChanged: (selected) {
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        _breakdownMode = selected.first;
-                        _selectedDonutIndex = null;
-                      });
-                    },
-                    style: const ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).appSurface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Theme.of(context).appLine),
-                ),
-                child: Column(
-                  children: [
-                    if (totalMinutes > 0) ...[
-                      DonutChart(
-                        segments: donutSegments,
+                sliver: SliverToBoxAdapter(
+                  child: _InsightsLayout(
+                    children: [
+                      const SizedBox(height: 12),
+                      _InsightsSummary(
                         totalMinutes: totalMinutes,
-                        selectedIndex: _selectedDonutIndex,
-                        onSegmentSelected: (index) {
-                          HapticFeedback.selectionClick();
-                          setState(() => _selectedDonutIndex = index);
-                        },
+                        entryCount: weekEntries.length,
+                        activeDays: activeDays,
+                        goalHours: widget.weeklyGoalHours,
+                        previousTotal: previousTotal,
+                        isCurrentWeek: _isCurrentWeek,
+                      ),
+                      if (_queryError != null) ...[
+                        const SizedBox(height: 12),
+                        _InsightsQueryError(onRetry: _refreshQuery),
+                      ],
+                      const SizedBox(height: 22),
+                      const SizedBox(height: 12),
+                      _InsightSection(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).appSurface,
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: Theme.of(context).appLine,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 12,
+                                  runSpacing: 4,
+                                  children: [
+                                    Text(
+                                      'Daily rhythm',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleLarge,
+                                    ),
+                                    Text(
+                                      formatDuration(
+                                        Duration(minutes: totalMinutes),
+                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge
+                                          ?.copyWith(
+                                            color: Theme.of(context).appForest,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 20),
+                                _WeeklyChart(
+                                  entries: weekEntries,
+                                  weekStartsMonday: widget.weekStartsMonday,
+                                  weekStart: _weekStart,
+                                  now: _effectiveNow,
+                                  onTapDay: (day) => widget
+                                      .onOpenTimelineFiltered
+                                      ?.call(from: day, through: day),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 30),
+                      _InsightSection(
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Where time went',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 12),
+                              SegmentedPill<_BreakdownMode>(
+                                options: const {
+                                  _BreakdownMode.category: 'Category',
+                                  _BreakdownMode.project: 'Project',
+                                },
+                                value: _breakdownMode,
+                                onChanged: (selected) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() {
+                                    _breakdownMode = selected;
+                                    _selectedDonutIndex = null;
+                                  });
+                                },
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).appSurface,
+                              borderRadius: BorderRadius.circular(Radii.lg),
+                              border: Border.all(
+                                color: Theme.of(context).appLine,
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                if (totalMinutes > 0) ...[
+                                  Semantics(
+                                    label:
+                                        'Time breakdown: ${donutSegments.map((segment) => '${segment.label}: ${formatDuration(Duration(minutes: segment.value))}').join(', ')}',
+                                    child: DonutChart(
+                                      segments: donutSegments,
+                                      totalMinutes: totalMinutes,
+                                      selectedIndex: _selectedDonutIndex,
+                                      onSegmentSelected: (index) {
+                                        HapticFeedback.selectionClick();
+                                        setState(
+                                          () => _selectedDonutIndex = index,
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                  const Divider(height: 1),
+                                  const SizedBox(height: 16),
+                                ],
+                                _breakdownMode == _BreakdownMode.category
+                                    ? (categories.isEmpty
+                                          ? Text(
+                                              'Log a few entries to see your category breakdown.',
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.bodyMedium,
+                                            )
+                                          : Column(
+                                              children: categories
+                                                  .asMap()
+                                                  .entries
+                                                  .map(
+                                                    (entry) => Padding(
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                            bottom: 15,
+                                                          ),
+                                                      child: _CategoryRow(
+                                                        category:
+                                                            entry.value.key,
+                                                        minutes:
+                                                            entry.value.value,
+                                                        totalMinutes:
+                                                            totalMinutes,
+                                                        isSelected:
+                                                            _selectedDonutIndex ==
+                                                            entry.key,
+                                                        onTap: () => widget
+                                                            .onOpenTimelineFiltered
+                                                            ?.call(
+                                                              category: entry
+                                                                  .value
+                                                                  .key,
+                                                              from: _weekStart,
+                                                              through: _weekEnd
+                                                                  .subtract(
+                                                                    const Duration(
+                                                                      days: 1,
+                                                                    ),
+                                                                  ),
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  )
+                                                  .toList(),
+                                            ))
+                                    : (projects.isEmpty
+                                          ? Text(
+                                              'Log a few entries to see your project breakdown.',
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.bodyMedium,
+                                            )
+                                          : Column(
+                                              children: projects
+                                                  .asMap()
+                                                  .entries
+                                                  .map(
+                                                    (entry) => Padding(
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                            bottom: 15,
+                                                          ),
+                                                      child: _ProjectRow(
+                                                        project:
+                                                            entry.value.key,
+                                                        minutes:
+                                                            entry.value.value,
+                                                        totalMinutes:
+                                                            totalMinutes,
+                                                        color:
+                                                            projectColors[entry
+                                                                    .key %
+                                                                projectColors
+                                                                    .length],
+                                                        isSelected:
+                                                            _selectedDonutIndex ==
+                                                            entry.key,
+                                                        onTap: () => widget
+                                                            .onOpenTimelineFiltered
+                                                            ?.call(
+                                                              project: entry
+                                                                  .value
+                                                                  .key,
+                                                              from: _weekStart,
+                                                              through: _weekEnd
+                                                                  .subtract(
+                                                                    const Duration(
+                                                                      days: 1,
+                                                                    ),
+                                                                  ),
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  )
+                                                  .toList(),
+                                            )),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 30),
+                      _InsightSection(
+                        children: [
+                          Text(
+                            'Trend · last 4 weeks',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 12),
+                          GroveCard(
+                            child: _TrendChart(
+                              entries: _queriedEntries ?? widget.entries,
+                              anchorWeekStart: _weekStart,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 28),
+                      _InsightSection(
+                        children: [
+                          Text(
+                            'Month view',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 12),
+                          _MonthCalendar(
+                            entries: widget.entries,
+                            now: _effectiveNow,
+                            weekStartsMonday: widget.weekStartsMonday,
+                            onOpenDay: (day) => widget.onOpenTimelineFiltered
+                                ?.call(from: day, through: day),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      OutlinedButton.icon(
+                        onPressed: () => showActivityHeatmap(
+                          context,
+                          widget.entries,
+                          now: _effectiveNow,
+                        ),
+                        icon: const Icon(Icons.grid_view_rounded),
+                        label: const Text('Activity heatmap'),
+                      ),
+                      const SizedBox(height: 28),
+                      _InsightSection(
+                        children: [
+                          Text(
+                            'Weekday pattern',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 12),
+                          _WeekdayPattern(
+                            entries: _queriedEntries ?? widget.entries,
+                            weekStart: _weekStart,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 18),
-                      const Divider(height: 1),
-                      const SizedBox(height: 16),
-                    ],
-                    _breakdownMode == _BreakdownMode.category
-                        ? (categories.isEmpty
-                            ? Text(
-                                'Log a few entries to see your category breakdown.',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              )
-                            : Column(
-                                children: categories.asMap().entries
-                                    .map(
-                                      (entry) => Padding(
-                                        padding:
-                                            const EdgeInsets.only(bottom: 15),
-                                        child: _CategoryRow(
-                                          category: entry.value.key,
-                                          minutes: entry.value.value,
-                                          totalMinutes: totalMinutes,
-                                          isSelected:
-                                              _selectedDonutIndex == entry.key,
-                                          onTap: () => widget
-                                              .onOpenTimelineFiltered
-                                              ?.call(
-                                                category: entry.value.key,
-                                                from: _weekStart,
-                                                through: _weekEnd.subtract(
-                                                  const Duration(days: 1),
-                                                ),
-                                              ),
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                              ))
-                        : (projects.isEmpty
-                            ? Text(
-                                'Log a few entries to see your project breakdown.',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              )
-                            : Column(
-                                children: projects.asMap().entries
-                                    .map(
-                                      (entry) => Padding(
-                                        padding:
-                                            const EdgeInsets.only(bottom: 15),
-                                        child: _ProjectRow(
-                                          project: entry.value.key,
-                                          minutes: entry.value.value,
-                                          totalMinutes: totalMinutes,
-                                          color: projectColors[
-                                              entry.key % projectColors.length],
-                                          isSelected:
-                                              _selectedDonutIndex == entry.key,
-                                          onTap: () => widget
-                                              .onOpenTimelineFiltered
-                                              ?.call(
-                                                project: entry.value.key,
-                                                from: _weekStart,
-                                                through: _weekEnd.subtract(
-                                                  const Duration(days: 1),
-                                                ),
-                                              ),
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                              )),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 30),
-              Text(
-                'Time of Day Distribution',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              _TimeOfDayBreakdown(entries: weekEntries),
-              const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).appForestLight,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.lightbulb_outline_rounded,
-                      color: Theme.of(context).appForest,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _insightText(categories, projects),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).appForest,
-                          fontWeight: FontWeight.w600,
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).appForestLight,
+                          borderRadius: BorderRadius.circular(Radii.lg),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.lightbulb_outline_rounded,
+                              color: Theme.of(context).appForest,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _insightText(categories, projects),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: Theme.of(context).appForest,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -488,6 +557,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ),
       ),
     );
+    _viewSignature = signature;
+    _cachedView = view;
+    return view;
   }
 
   String _insightText(
@@ -504,123 +576,179 @@ class _InsightsScreenState extends State<InsightsScreen> {
   }
 }
 
-class _TimeOfDayBreakdown extends StatelessWidget {
-  const _TimeOfDayBreakdown({required this.entries});
+class _InsightSection extends StatelessWidget {
+  const _InsightSection({required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: children,
+  );
+}
+
+class _InsightsLayout extends StatelessWidget {
+  const _InsightsLayout({required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (constraints.maxWidth < 700) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        );
+      }
+      final rows = <Widget>[];
+      Widget? pending;
+      void flush() {
+        if (pending == null) return;
+        rows.add(pending!);
+        rows.add(const SizedBox(height: 28));
+        pending = null;
+      }
+
+      for (final child in children) {
+        if (child is SizedBox) continue;
+        if (child is _InsightSection) {
+          if (pending == null) {
+            pending = child;
+          } else {
+            rows.add(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: pending!),
+                  const SizedBox(width: 28),
+                  Expanded(child: child),
+                ],
+              ),
+            );
+            rows.add(const SizedBox(height: 28));
+            pending = null;
+          }
+        } else {
+          flush();
+          rows.add(child);
+          rows.add(const SizedBox(height: 28));
+        }
+      }
+      flush();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows,
+      );
+    },
+  );
+}
+
+class _WeekSummary {
+  _WeekSummary(List<WorkEntry> source, DateTime start) {
+    final end = DateTime(start.year, start.month, start.day + 7);
+    final previous = DateTime(start.year, start.month, start.day - 7);
+    final categoryTotals = <String, int>{};
+    final projectTotals = <String, int>{};
+    final days = <DateTime>{};
+    for (final entry in source) {
+      final day = calendarDate(entry.date);
+      if (!day.isBefore(start) && day.isBefore(end)) {
+        entries.add(entry);
+        totalMinutes += entry.minutes;
+        days.add(day);
+        categoryTotals.update(
+          entry.category,
+          (value) => value + entry.minutes,
+          ifAbsent: () => entry.minutes,
+        );
+        projectTotals.update(
+          entry.project,
+          (value) => value + entry.minutes,
+          ifAbsent: () => entry.minutes,
+        );
+      } else if (!day.isBefore(previous) && day.isBefore(start)) {
+        previousTotal += entry.minutes;
+      }
+    }
+    activeDays = days.length;
+    categories = categoryTotals.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    projects = projectTotals.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+  }
+  final entries = <WorkEntry>[];
+  int totalMinutes = 0, previousTotal = 0, activeDays = 0;
+  late final List<MapEntry<String, int>> categories, projects;
+}
+
+class _WeekdayPattern extends StatelessWidget {
+  const _WeekdayPattern({required this.entries, required this.weekStart});
 
   final List<WorkEntry> entries;
+  final DateTime weekStart;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    var morningMinutes = 0;
-    var afternoonMinutes = 0;
-    var eveningMinutes = 0;
-
+    final totals = List<int>.filled(7, 0);
+    final beginning = DateTime(
+      weekStart.year,
+      weekStart.month,
+      weekStart.day - 28,
+    );
+    final end = DateTime(weekStart.year, weekStart.month, weekStart.day + 7);
     for (final entry in entries) {
-      final hour = entry.date.hour;
-      if (hour < 12) {
-        morningMinutes += entry.minutes;
-      } else if (hour < 17) {
-        afternoonMinutes += entry.minutes;
-      } else {
-        eveningMinutes += entry.minutes;
+      if (!entry.date.isBefore(beginning) && entry.date.isBefore(end)) {
+        totals[entry.date.weekday - 1] += entry.minutes;
       }
     }
-
-    final total = morningMinutes + afternoonMinutes + eveningMinutes;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: theme.appSurface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.appLine),
-      ),
+    final total = totals.fold(0, (sum, value) => sum + value);
+    final maxMinutes = math.max(1, totals.reduce(math.max));
+    return GroveCard(
       child: total == 0
           ? Text(
-              'No activity recorded for this period yet.',
+              'Log a few entries to see your busiest days.',
               style: theme.textTheme.bodyMedium,
             )
           : Column(
               children: [
-                _TimeOfDayItem(
-                  label: 'Morning (before 12 PM)',
-                  icon: Icons.wb_twilight_rounded,
-                  minutes: morningMinutes,
-                  totalMinutes: total,
-                  color: AppColors.yellow,
-                ),
-                const SizedBox(height: 12),
-                _TimeOfDayItem(
-                  label: 'Afternoon (12 PM - 5 PM)',
-                  icon: Icons.wb_sunny_outlined,
-                  minutes: afternoonMinutes,
-                  totalMinutes: total,
-                  color: theme.brightness == Brightness.dark
-                      ? AppColors.darkCoral
-                      : AppColors.coral,
-                ),
-                const SizedBox(height: 12),
-                _TimeOfDayItem(
-                  label: 'Evening & Night (5 PM+)',
-                  icon: Icons.bedtime_outlined,
-                  minutes: eveningMinutes,
-                  totalMinutes: total,
-                  color: AppColors.lavender,
-                ),
+                for (var day = 0; day < 7; day++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Semantics(
+                      label:
+                          '${shortWeekday(day + 1)} average '
+                          '${totals[day] ~/ 5} minutes',
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 40,
+                            child: Text(shortWeekday(day + 1)),
+                          ),
+                          Expanded(
+                            child: LinearProgressIndicator(
+                              value: totals[day] / maxMinutes,
+                              minHeight: 6,
+                              borderRadius: BorderRadius.circular(Radii.xs),
+                              backgroundColor: theme.grove.brandSoft,
+                              color: theme.grove.brand,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          SizedBox(
+                            width: 68,
+                            child: Text(
+                              formatDuration(
+                                Duration(minutes: totals[day] ~/ 5),
+                              ),
+                              textAlign: TextAlign.end,
+                              style: AppText.caption,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
-    );
-  }
-}
-
-class _TimeOfDayItem extends StatelessWidget {
-  const _TimeOfDayItem({
-    required this.label,
-    required this.icon,
-    required this.minutes,
-    required this.totalMinutes,
-    required this.color,
-  });
-
-  final String label;
-  final IconData icon;
-  final int minutes;
-  final int totalMinutes;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = totalMinutes == 0 ? 0.0 : minutes / totalMinutes;
-    final theme = Theme.of(context);
-
-    return Column(
-      children: [
-        Row(
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 8),
-            Text(label, style: theme.textTheme.bodyMedium),
-            const Spacer(),
-            Text(
-              '${(pct * 100).round()}% · ${formatDuration(Duration(minutes: minutes))}',
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: pct,
-            minHeight: 6,
-            backgroundColor: theme.colorScheme.surfaceContainerHighest,
-            valueColor: AlwaysStoppedAnimation(color),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -740,8 +868,8 @@ class _MonthCalendarState extends State<_MonthCalendar> {
     final activeDays = minutesByDay.length;
 
     final gridStart = weekStartFor(monthStart, monday: widget.weekStartsMonday);
-    final leadingDays = monthStart.difference(gridStart).inDays;
-    final daysInMonth = monthEnd.difference(monthStart).inDays;
+    final leadingDays = (monthStart.weekday - gridStart.weekday + 7) % 7;
+    final daysInMonth = DateTime(monthStart.year, monthStart.month + 1, 0).day;
     final cellCount = ((leadingDays + daysInMonth + 6) ~/ 7) * 7;
     final cells = List.generate(
       cellCount,
@@ -753,7 +881,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
       decoration: BoxDecoration(
         color: theme.appSurface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(Radii.lg),
         border: Border.all(color: theme.appLine),
       ),
       child: Column(
@@ -789,7 +917,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                 ? 'No entries this month yet'
                 : '$activeDays active ${activeDays == 1 ? 'day' : 'days'} · '
                       '${formatDuration(Duration(minutes: totalMinutes))}',
-            style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
+            style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 14),
           Row(
@@ -799,10 +927,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                 child: Text(
                   shortWeekday(weekday),
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 10,
-                    color: theme.appMutedInk,
-                  ),
+                  style: theme.textTheme.bodyMedium,
                 ),
               );
             }),
@@ -826,6 +951,29 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                 );
               }),
             ),
+          const SizedBox(height: 12),
+          Semantics(
+            label: 'Activity intensity, from no entries to four or more hours',
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text('Less', style: theme.textTheme.bodyMedium),
+                const SizedBox(width: 8),
+                for (final color in theme.grove.heatRamp)
+                  Container(
+                    width: 12,
+                    height: 12,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                const SizedBox(width: 8),
+                Text('More', style: theme.textTheme.bodyMedium),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -858,22 +1006,18 @@ class _MonthDayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isCurrentMonth = day.month == monthStart.month;
     final isToday = day == today;
     final isFuture = day.isAfter(today);
-    final intensity = minutes == 0
-        ? 0.0
-        : (0.35 + 0.65 * (minutes / 180)).clamp(0.0, 1.0);
     final base = theme.colorScheme.primary;
     final hasMinutes = minutes > 0;
-    final backgroundColor = hasMinutes
-        ? base.withValues(alpha: isCurrentMonth ? intensity : intensity * 0.4)
-        : theme.colorScheme.surfaceContainerHighest.withValues(
-            alpha: isCurrentMonth ? 0.6 : 0.25,
-          );
-    final contentColor = hasMinutes && intensity > 0.55
-        ? theme.appOnForest
-        : theme.appMutedInk;
+    final backgroundColor = theme.grove.heat(minutes);
+    final darkInk = GroveTokens.light.ink;
+    final darkContrast =
+        (backgroundColor.computeLuminance() + .05) /
+        (darkInk.computeLuminance() + .05);
+    final contentColor = darkContrast >= 4.5
+        ? darkInk
+        : GroveTokens.night.heroText;
     final tappable = hasMinutes && onOpenDay != null;
 
     return Tooltip(
@@ -885,13 +1029,15 @@ class _MonthDayCell extends StatelessWidget {
           : shortDayLabel(day, now: today),
       child: InkWell(
         onTap: tappable ? () => onOpenDay!(day) : null,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Radii.sm),
         child: Container(
-          height: 50,
+          constraints: BoxConstraints(
+            minHeight: 48 * MediaQuery.textScalerOf(context).scale(1),
+          ),
           margin: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             color: backgroundColor,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(Radii.sm),
             border: isToday ? Border.all(color: base, width: 1.4) : null,
           ),
           child: Column(
@@ -901,11 +1047,7 @@ class _MonthDayCell extends StatelessWidget {
                 '${day.day}',
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontSize: 12,
-                  color: isCurrentMonth
-                      ? (hasMinutes && intensity > 0.55
-                            ? theme.appOnForest
-                            : theme.appInk)
-                      : theme.appMutedInk.withValues(alpha: 0.6),
+                  color: contentColor,
                   fontWeight: isToday ? FontWeight.w800 : null,
                 ),
               ),
@@ -913,7 +1055,7 @@ class _MonthDayCell extends StatelessWidget {
                 Text(
                   _compactMinutes,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 9.5,
+                    fontSize: 10,
                     color: contentColor,
                   ),
                 ),
@@ -964,78 +1106,86 @@ class _WeeklyChart extends StatelessWidget {
     const mondayLabels = <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     const sundayLabels = <String>['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     final labels = weekStartsMonday ? mondayLabels : sundayLabels;
-    final todayIndex = calendarDate(effectiveNow).difference(start).inDays;
+    final todayIndex = DateTime.utc(
+      effectiveNow.year,
+      effectiveNow.month,
+      effectiveNow.day,
+    ).difference(startUtc).inDays;
 
-    return SizedBox(
-      height: 180,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: List.generate(7, (index) {
-          final minutes = minutesByDay[index];
-          final isToday =
-              index == todayIndex && todayIndex >= 0 && todayIndex < 7;
-          final height = minutes == 0
-              ? 8.0
-              : (18.0 + (96 * minutes / maxMinutes)).toDouble();
-          return Expanded(
-            child: InkWell(
-              onTap: minutes > 0 && onTapDay != null
-                  ? () => onTapDay!(start.add(Duration(days: index)))
-                  : null,
-              borderRadius: BorderRadius.circular(8),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  if (minutes > 0)
-                    Text(
-                      formatDuration(Duration(minutes: minutes)),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.w700,
+    return Semantics(
+      label:
+          'Daily rhythm: ${List.generate(7, (index) => '${labels[index]} ${minutesByDay[index]} minutes').join(', ')}',
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: 168 * MediaQuery.textScalerOf(context).scale(1),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: List.generate(7, (index) {
+            final minutes = minutesByDay[index];
+            final isToday =
+                index == todayIndex && todayIndex >= 0 && todayIndex < 7;
+            final height = minutes == 0
+                ? 8.0
+                : (18.0 + (96 * minutes / maxMinutes)).toDouble();
+            return Expanded(
+              child: InkWell(
+                onTap: minutes > 0 && onTapDay != null
+                    ? () => onTapDay!(
+                        DateTime(start.year, start.month, start.day + index),
+                      )
+                    : null,
+                borderRadius: BorderRadius.circular(8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (minutes > 0)
+                      Text(
+                        formatDuration(Duration(minutes: minutes)),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
+                    else
+                      const SizedBox(height: 15),
+                    const SizedBox(height: 7),
+                    AnimatedContainer(
+                      duration: Motion.duration(context, Motion.chart),
+                      width: 28,
+                      height: height,
+                      decoration: BoxDecoration(
+                        color: isToday
+                            ? Theme.of(context).grove.accent
+                            : Theme.of(context).appForestLight,
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                    )
-                  else
-                    const SizedBox(height: 15),
-                  const SizedBox(height: 7),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 350),
-                    width: 24,
-                    height: height,
-                    decoration: BoxDecoration(
-                      color: isToday
-                          ? (Theme.of(context).brightness == Brightness.dark
-                              ? AppColors.darkCoral
-                              : AppColors.coral)
-                          : Theme.of(context).appForestLight,
-                      borderRadius: BorderRadius.circular(8),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    labels[index],
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: isToday
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                    const SizedBox(height: 8),
+                    Text(
+                      labels[index],
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: isToday
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        }),
+            );
+          }),
+        ),
       ),
     );
   }
 }
 
 class _TrendChart extends StatelessWidget {
-  const _TrendChart({
-    required this.entries,
-    required this.anchorWeekStart,
-  });
+  const _TrendChart({required this.entries, required this.anchorWeekStart});
 
   final List<WorkEntry> entries;
   final DateTime anchorWeekStart;
@@ -1062,76 +1212,121 @@ class _TrendChart extends StatelessWidget {
     }
 
     final totals = weeks
-        .map(
-          (week) => week.fold(0, (sum, entry) => sum + entry.minutes),
-        )
+        .map((week) => week.fold(0, (sum, entry) => sum + entry.minutes))
         .toList();
     final maxMinutes = math.max(60, totals.reduce((a, b) => a > b ? a : b));
+    final average = totals.fold(0, (sum, value) => sum + value) ~/ 4;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: List.generate(4, (index) {
-            final total = totals[index];
-            final isAnchor = index == 3;
-            final height = total == 0
-                ? 8.0
-                : (14.0 + (48 * total / maxMinutes)).toDouble();
-            return Expanded(
-              child: Column(
+    return Semantics(
+      label:
+          'Last four weeks: ${totals.join(', ')} minutes; average $average minutes',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Average ${formatDuration(Duration(minutes: average))}',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final total in totals)
+                Expanded(
+                  child: Text(
+                    formatDuration(Duration(minutes: total)),
+                    textAlign: TextAlign.center,
+                    style: AppText.caption.copyWith(
+                      color: Theme.of(context).grove.brand,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 80,
+            child: CustomPaint(
+              foregroundPainter: _AverageGuide(
+                average / maxMinutes,
+                Theme.of(context).grove.inkMuted,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  if (total > 0)
-                    Text(
-                      formatDuration(Duration(minutes: total)),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: 10,
-                        color: Theme.of(context).appForest,
-                        fontWeight: FontWeight.w700,
+                  for (var index = 0; index < totals.length; index++)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: AnimatedContainer(
+                          duration: Motion.duration(context, Motion.chart),
+                          height: 6 + 66 * totals[index] / maxMinutes,
+                          decoration: BoxDecoration(
+                            color: index == 3
+                                ? Theme.of(context).grove.accent
+                                : Theme.of(context).grove.brandSoft,
+                            borderRadius: BorderRadius.circular(Radii.xs),
+                          ),
+                        ),
                       ),
-                    )
-                  else
-                    const SizedBox(height: 15),
-                  const SizedBox(height: 7),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 350),
-                    height: height,
-                    decoration: BoxDecoration(
-                      color: isAnchor
-                          ? (Theme.of(context).brightness == Brightness.dark
-                              ? AppColors.darkCoral
-                              : AppColors.coral)
-                          : Theme.of(context).appForestLight,
-                      borderRadius: BorderRadius.circular(8),
                     ),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    _weekLabel(weeks[index], index),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontSize: 10,
-                      color: isAnchor
-                          ? Theme.of(context).appForest
-                          : Theme.of(context).appMutedInk,
-                      fontWeight: isAnchor ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
                 ],
               ),
-            );
-          }),
-        ),
-      ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var index = 0; index < totals.length; index++)
+                Expanded(
+                  child: Text(
+                    _weekLabel(index),
+                    textAlign: TextAlign.center,
+                    style: AppText.caption.copyWith(
+                      color: Theme.of(context).grove.inkMuted,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  String _weekLabel(List<WorkEntry> weekEntries, int index) {
-    if (weekEntries.isEmpty) return 'W${index + 1}';
-    final first = weekEntries
-        .map((entry) => calendarDate(entry.date))
-        .reduce((a, b) => a.isBefore(b) ? a : b);
-    return '${first.month}/${first.day}';
+  String _weekLabel(int index) {
+    final start = DateTime(
+      anchorWeekStart.year,
+      anchorWeekStart.month,
+      anchorWeekStart.day - (3 - index) * 7,
+    );
+    return '${monthName(start.month).substring(0, 3)} ${start.day}';
   }
+}
+
+class _AverageGuide extends CustomPainter {
+  const _AverageGuide(this.fraction, this.color);
+  final double fraction;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (fraction <= 0) return;
+    final y = size.height - (6 + 66 * fraction);
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    for (var x = 0.0; x < size.width; x += 8) {
+      canvas.drawLine(
+        Offset(x, y),
+        Offset(math.min(x + 4, size.width), y),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AverageGuide oldDelegate) =>
+      fraction != oldDelegate.fraction || color != oldDelegate.color;
 }
 
 class _InsightMetric extends StatelessWidget {
@@ -1143,24 +1338,19 @@ class _InsightMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
-      decoration: BoxDecoration(
-        color: theme.appSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: theme.appLine),
-      ),
-      child: Column(
-        children: [
-          Text(value, style: theme.textTheme.titleLarge),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
-          ),
-        ],
-      ),
+    return Column(
+      children: [
+        Text(
+          value,
+          style: AppText.numeralM.copyWith(color: theme.grove.heroText),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: AppText.caption.copyWith(color: theme.grove.heroMuted),
+        ),
+      ],
     );
   }
 }
@@ -1185,18 +1375,20 @@ class _CategoryRow extends StatelessWidget {
     final percentage = totalMinutes == 0 ? 0.0 : minutes / totalMinutes;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(Radii.sm),
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: isSelected
               ? Theme.of(context).appForestLight.withValues(alpha: 0.4)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(Radii.sm),
         ),
         child: Column(
           children: [
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
               children: [
                 Container(
                   width: 10,
@@ -1211,7 +1403,6 @@ class _CategoryRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 9),
                 Text(category, style: Theme.of(context).textTheme.titleMedium),
-                const Spacer(),
                 Text(
                   '${(percentage * 100).round()}%  ·  ${formatDuration(Duration(minutes: minutes))}',
                   style: Theme.of(context).textTheme.bodyMedium,
@@ -1232,8 +1423,9 @@ class _CategoryRow extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: percentage,
                 minHeight: 7,
-                backgroundColor:
-                    Theme.of(context).colorScheme.surfaceContainerHighest,
+                backgroundColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest,
                 valueColor: AlwaysStoppedAnimation(
                   categoryColor(
                     category,
@@ -1271,24 +1463,20 @@ class _ProjectRow extends StatelessWidget {
     final percentage = totalMinutes == 0 ? 0.0 : minutes / totalMinutes;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(Radii.sm),
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: isSelected
               ? Theme.of(context).appForestLight.withValues(alpha: 0.4)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(Radii.sm),
         ),
         child: Column(
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.folder_outlined,
-                  size: 15,
-                  color: color,
-                ),
+                Icon(Icons.folder_outlined, size: 15, color: color),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
@@ -1319,8 +1507,9 @@ class _ProjectRow extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: percentage,
                 minHeight: 7,
-                backgroundColor:
-                    Theme.of(context).colorScheme.surfaceContainerHighest,
+                backgroundColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest,
                 valueColor: AlwaysStoppedAnimation(color),
               ),
             ),
@@ -1338,21 +1527,10 @@ class _InsightsQueryError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.yellow.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.storage_outlined, color: theme.appForest),
-          const SizedBox(width: 10),
-          const Expanded(child: Text('Insights could not refresh.')),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
-        ],
-      ),
+    return InlineBanner(
+      message: 'Insights could not refresh.',
+      error: true,
+      action: TextButton(onPressed: onRetry, child: const Text('Retry')),
     );
   }
 }
@@ -1363,47 +1541,71 @@ class _InsightsSummary extends StatelessWidget {
     required this.entryCount,
     required this.activeDays,
     this.goalHours = 0,
+    this.previousTotal = 0,
+    this.isCurrentWeek = true,
   });
 
   final int totalMinutes;
   final int entryCount;
   final int activeDays;
   final int goalHours;
+  final int previousTotal;
+  final bool isCurrentWeek;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    String subtitle;
-    if (entryCount == 0) {
-      subtitle = 'Your week is ready for its first entry.';
-    } else if (goalHours > 0) {
-      final goalMinutes = goalHours * 60;
-      final pct = ((totalMinutes / goalMinutes) * 100).round();
-      subtitle =
-          '$activeDays active ${activeDays == 1 ? 'day' : 'days'}  ·  ${formatDuration(Duration(minutes: totalMinutes))} logged ($pct% of ${goalHours}h goal)';
-    } else {
-      subtitle =
-          '$activeDays active ${activeDays == 1 ? 'day' : 'days'}  ·  ${formatDuration(Duration(minutes: totalMinutes))} logged';
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      decoration: BoxDecoration(
-        color: theme.appForestLight,
-        borderRadius: BorderRadius.circular(16),
+    final delta = previousTotal == 0
+        ? null
+        : ((totalMinutes - previousTotal) / previousTotal * 100).round();
+    return HeroCard(
+      eyebrow: isCurrentWeek ? 'THIS WEEK' : 'WEEK TOTAL',
+      numeral: AnimatedCount(
+        value: totalMinutes,
+        format: (value) => formatDuration(Duration(minutes: value.round())),
       ),
-      child: Row(
+      caption: delta == null
+          ? null
+          : '${delta >= 0 ? '▲' : '▼'} ${delta.abs()}% vs last week',
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.insights_outlined, color: theme.appForest),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              subtitle,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.appForest,
-                fontWeight: FontWeight.w700,
-              ),
+          if (goalHours > 0) ...[
+            LinearProgressIndicator(
+              value: (totalMinutes / (goalHours * 60)).clamp(0, 1),
+              color: theme.grove.accent,
+              backgroundColor: theme.grove.heroMuted.withValues(alpha: .2),
+              borderRadius: BorderRadius.circular(Radii.xs),
             ),
+            const SizedBox(height: 8),
+            Text(
+              '${(totalMinutes / (goalHours * 60) * 100).round()}% of ${goalHours}h goal',
+            ),
+            const SizedBox(height: 16),
+          ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _InsightMetric(value: '$entryCount', label: 'entries'),
+              ),
+              Expanded(
+                child: _InsightMetric(
+                  value: formatDuration(
+                    Duration(
+                      minutes: activeDays == 0 ? 0 : totalMinutes ~/ activeDays,
+                    ),
+                  ),
+                  label: 'avg / day',
+                ),
+              ),
+              Expanded(
+                child: _InsightMetric(
+                  value: '$activeDays',
+                  label: 'active days',
+                ),
+              ),
+            ],
           ),
         ],
       ),

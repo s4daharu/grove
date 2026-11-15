@@ -12,11 +12,16 @@ import '../widgets/animated_count.dart';
 import '../widgets/appear_in.dart';
 import '../widgets/work_entry_editor.dart';
 import '../widgets/work_entry_tile.dart';
+import '../widgets/ui/grove_sliver_header.dart';
+import '../widgets/ui/grove_sheet.dart';
+import '../widgets/ui/chip_row.dart';
+import '../widgets/ui/action_tile.dart';
 
 class TimelineScreen extends StatefulWidget {
   const TimelineScreen({
     required this.entries,
     required this.projects,
+    this.weekStartsMonday = true,
     this.queryEntries,
     this.onAddEntry,
     required this.onEditEntry,
@@ -26,6 +31,7 @@ class TimelineScreen extends StatefulWidget {
 
   final List<WorkEntry> entries;
   final List<String> projects;
+  final bool weekStartsMonday;
   final Future<List<WorkEntry>> Function({
     DateTime? from,
     DateTime? through,
@@ -52,6 +58,11 @@ class TimelineScreenState extends State<TimelineScreen> {
   List<WorkEntry>? _queriedEntries;
   Object? _queryError;
   int _queryVersion = 0;
+  List<WorkEntry>? _cachedSource;
+  (String, String?, String, DateTimeRange?)? _cachedFilter;
+  List<WorkEntry>? _cachedResults;
+  List<WorkEntry>? _groupSource;
+  Map<DateTime, List<WorkEntry>> _groups = {};
 
   @override
   void initState() {
@@ -102,6 +113,10 @@ class TimelineScreenState extends State<TimelineScreen> {
 
   List<WorkEntry> get _filteredEntries {
     if (_queriedEntries != null) return _queriedEntries!;
+    final filter = (_filter, _projectFilter, _searchQuery, _dateRange);
+    if (identical(widget.entries, _cachedSource) && filter == _cachedFilter) {
+      return _cachedResults!;
+    }
     final filtered = widget.entries.where((entry) {
       final matchesCategory = _filter == 'All' || entry.category == _filter;
       final query = _searchQuery.trim().toLowerCase();
@@ -122,6 +137,9 @@ class TimelineScreenState extends State<TimelineScreen> {
       return matchesCategory && matchesSearch && matchesDate && matchesProject;
     }).toList();
     filtered.sort((a, b) => b.date.compareTo(a.date));
+    _cachedSource = widget.entries;
+    _cachedFilter = filter;
+    _cachedResults = filtered;
     return filtered;
   }
 
@@ -139,153 +157,182 @@ class TimelineScreenState extends State<TimelineScreen> {
     return SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 780),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Timeline', style: theme.textTheme.displaySmall),
-                        if (widget.entries.isEmpty) ...[
-                          const SizedBox(height: 5),
-                          Text(
-                            'A record of the work you have moved forward.',
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: CustomScrollView(
+            slivers: [
+              GroveSliverHeader(
+                title: 'Timeline',
+                subtitle: widget.entries.isEmpty
+                    ? 'A record of the work you have moved forward.'
+                    : null,
+                actions: [
                   if (entries.isNotEmpty)
                     IconButton(
                       tooltip: 'Export CSV',
-                      visualDensity: VisualDensity.compact,
                       onPressed: () => _showExportOptions(context, entries),
-                      icon: const Icon(Icons.download_outlined, size: 20),
+                      icon: const Icon(Icons.download_outlined),
                     ),
                 ],
+                pinnedBottom: PreferredSize(
+                  preferredSize: Size.fromHeight(
+                    64 * MediaQuery.textScalerOf(context).scale(1),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      Space.gutter(context),
+                      4,
+                      Space.gutter(context),
+                      8,
+                    ),
+                    child: _searchBar(activeFilterCount),
+                  ),
+                ),
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const ValueKey('timeline-search'),
-                      controller: _searchController,
-                      onChanged: _onSearchChanged,
-                      textAlignVertical: TextAlignVertical.center,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: 'Search entries',
-                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 13,
-                        ),
-                        suffixIcon: _searchQuery.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Clear search',
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() {
-                                    _searchQuery = '';
-                                    _queriedEntries = null;
-                                    _queryError = null;
-                                  });
-                                  _refreshQuery();
-                                },
-                                icon: const Icon(
-                                  Icons.close_rounded,
-                                  size: 20,
+              SliverPadding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: Space.gutter(context),
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
+                      _FilterRail(
+                        categories: ['All', ...workCategories],
+                        selectedCategory: _filter,
+                        onCategorySelected: (filter) {
+                          setState(() {
+                            _filter = filter;
+                            _queriedEntries = null;
+                            _queryError = null;
+                          });
+                          _refreshQuery();
+                        },
+                        projects: widget.projects,
+                        selectedProject: _projectFilter,
+                        onProjectSelected: (project) {
+                          setState(() {
+                            _projectFilter = project;
+                            _queriedEntries = null;
+                            _queryError = null;
+                          });
+                          _refreshQuery();
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      if (_filter != 'All' ||
+                          _dateRange != null ||
+                          _projectFilter != null)
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            if (_filter != 'All')
+                              InputChip(
+                                label: Text(_filter),
+                                onDeleted: () => _applyUiFilters(
+                                  project: _projectFilter,
+                                  from: _dateRange?.start,
+                                  through: _dateRange?.end,
                                 ),
                               ),
+                            if (_dateRange != null)
+                              _DateFilterChip(
+                                label: _dateRangeLabel,
+                                active: true,
+                                onPressed: _selectDateRange,
+                                onClear: _clearDateRange,
+                              ),
+                            if (_projectFilter != null)
+                              InputChip(
+                                label: Text(_projectFilter!),
+                                onDeleted: () => _applyUiFilters(
+                                  category: _filter == 'All' ? null : _filter,
+                                  from: _dateRange?.start,
+                                  through: _dateRange?.end,
+                                ),
+                              ),
+                          ],
+                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: AnimatedCount(
+                              value: totalMinutes,
+                              format: (value) => entries.isEmpty
+                                  ? 'No entries'
+                                  : '${entries.length} '
+                                        '${entries.length == 1 ? 'entry' : 'entries'}'
+                                        '  ·  ${formatDuration(Duration(minutes: value.round()))}',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: theme.appMutedInk,
+                              ),
+                            ),
+                          ),
+                          if (_queryError == null && activeFilterCount > 0)
+                            TextButton.icon(
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                _clearFilters();
+                              },
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.filter_alt_off_outlined,
+                                size: 16,
+                              ),
+                              label: const Text('Clear all'),
+                            ),
+                        ],
                       ),
-                    ),
+                      if (totalMinutes > 0)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(Radii.xs),
+                          child: Row(
+                            children: [
+                              for (final category in workCategories)
+                                if (entries.any(
+                                  (entry) => entry.category == category,
+                                ))
+                                  Expanded(
+                                    flex: entries
+                                        .where(
+                                          (entry) => entry.category == category,
+                                        )
+                                        .fold(
+                                          0,
+                                          (sum, entry) => sum + entry.minutes,
+                                        ),
+                                    child: Container(
+                                      height: 6,
+                                      color: theme.grove
+                                          .category(category)
+                                          .solid,
+                                    ),
+                                  ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                      if (_queryError != null)
+                        _QueryError(onRetry: _refreshQuery)
+                      else if (entries.isEmpty)
+                        _NoResults(
+                          hasSearch: _searchQuery.trim().isNotEmpty,
+                          hasDateRange: _dateRange != null,
+                          hasCategoryFilter: _filter != 'All',
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  _DateFilterChip(
-                    label: _dateRangeLabel,
-                    active: _dateRange != null,
-                    onPressed: _selectDateRange,
-                    onClear: _clearDateRange,
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 12),
-              _FilterRail(
-                categories: ['All', ...workCategories],
-                selectedCategory: _filter,
-                onCategorySelected: (filter) {
-                  setState(() {
-                    _filter = filter;
-                    _queriedEntries = null;
-                    _queryError = null;
-                  });
-                  _refreshQuery();
-                },
-                projects: widget.projects,
-                selectedProject: _projectFilter,
-                onProjectSelected: (project) {
-                  setState(() {
-                    _projectFilter = project;
-                    _queriedEntries = null;
-                    _queryError = null;
-                  });
-                  _refreshQuery();
-                },
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: AnimatedCount(
-                      value: totalMinutes,
-                      format: (value) => entries.isEmpty
-                          ? 'No entries'
-                          : '${entries.length} '
-                                '${entries.length == 1 ? 'entry' : 'entries'}'
-                                '  ·  ${formatDuration(Duration(minutes: value.round()))}',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: theme.appMutedInk,
-                      ),
-                    ),
-                  ),
-                  if (_queryError == null && activeFilterCount > 0)
-                    TextButton.icon(
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        _clearFilters();
-                      },
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      icon: const Icon(
-                        Icons.filter_alt_off_outlined,
-                        size: 16,
-                      ),
-                      label: const Text('Clear all'),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              if (_queryError != null)
-                _QueryError(onRetry: _refreshQuery)
-              else if (entries.isEmpty)
-                _NoResults(
-                  hasSearch: _searchQuery.trim().isNotEmpty,
-                  hasDateRange: _dateRange != null,
-                  hasCategoryFilter: _filter != 'All',
-                )
-              else
+              if (_queryError == null && entries.isNotEmpty)
                 ..._buildGroupedEntries(context, entries),
+              const SliverToBoxAdapter(child: SizedBox(height: 28)),
             ],
           ),
         ),
@@ -293,16 +340,64 @@ class TimelineScreenState extends State<TimelineScreen> {
     );
   }
 
+  Widget _searchBar(int activeFilterCount) => Row(
+    children: [
+      Expanded(
+        child: TextField(
+          key: const ValueKey('timeline-search'),
+          controller: _searchController,
+          onChanged: _onSearchChanged,
+          decoration: InputDecoration(
+            hintText: 'Search entries',
+            prefixIcon: const Icon(Icons.search_rounded),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(Radii.full),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(Radii.full),
+              borderSide: BorderSide.none,
+            ),
+            suffixIcon: _searchQuery.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear search',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () {
+                      _searchController.clear();
+                      _onSearchChanged('');
+                    },
+                  ),
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      IconButton.filledTonal(
+        tooltip: 'Filters',
+        onPressed: _showFilters,
+        icon: Badge(
+          isLabelVisible: activeFilterCount > 0,
+          label: Text('$activeFilterCount'),
+          child: const Icon(Icons.filter_list_rounded),
+        ),
+      ),
+    ],
+  );
+
   List<Widget> _buildGroupedEntries(
     BuildContext context,
     List<WorkEntry> entries,
   ) {
     final widgets = <Widget>[];
-    final groups = <DateTime, List<WorkEntry>>{};
-    for (final entry in entries) {
-      final day = calendarDate(entry.date);
-      groups.putIfAbsent(day, () => []).add(entry);
+    if (!identical(_groupSource, entries)) {
+      _groupSource = entries;
+      _groups = {};
+      for (final entry in entries) {
+        final day = calendarDate(entry.date);
+        _groups.putIfAbsent(day, () => []).add(entry);
+      }
     }
+    final groups = _groups;
     final days = groups.keys.toList()..sort((a, b) => b.compareTo(a));
     for (final day in days) {
       final dayEntries = groups[day]!;
@@ -311,53 +406,66 @@ class TimelineScreenState extends State<TimelineScreen> {
         (sum, entry) => sum + entry.minutes,
       );
       widgets.add(
-        Padding(
-          padding: const EdgeInsets.only(top: 10, bottom: 8),
-          child: _DayHeader(
-            day: day,
-            totalMinutes: totalMinutes,
-            showTotal: true,
-          ),
-        ),
-      );
-      for (var i = 0; i < dayEntries.length; i++) {
-        final entry = dayEntries[i];
-        final isFirst = i == 0;
-        final isLast = i == dayEntries.length - 1;
-        widgets.add(
-          AppearIn(
-            key: ValueKey('timeline-entry-${entry.id}'),
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: WorkEntryTile(
-                entry: entry,
-                showTimelineNode: true,
-                isFirstInGroup: isFirst,
-                isLastInGroup: isLast,
-                onTap: () => showEntryDetailSheet(
-                  context,
-                  entry: entry,
-                  onEdit: () => _editEntry(context, entry),
-                  onDuplicate: () => _duplicateEntry(context, entry),
-                  onDelete: () => _deleteEntry(entry),
+        SliverMainAxisGroup(
+          slivers: [
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: GrovePinnedHeader(
+                height: 48 * MediaQuery.textScalerOf(context).scale(1),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: Space.gutter(context),
+                  ),
+                  child: _DayHeader(
+                    day: day,
+                    totalMinutes: totalMinutes,
+                    showTotal: true,
+                  ),
                 ),
-                onEdit: () => _editEntry(context, entry),
-                onDuplicate: () => _duplicateEntry(context, entry),
-                onDelete: () => _deleteEntry(entry),
               ),
             ),
-          ),
-        );
-      }
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: Space.gutter(context)),
+              sliver: SliverList.builder(
+                itemCount: dayEntries.length,
+                itemBuilder: (context, i) {
+                  final entry = dayEntries[i];
+                  return AppearIn(
+                    key: ValueKey('timeline-entry-${entry.id}'),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: WorkEntryTile(
+                        entry: entry,
+                        showDate: false,
+                        showTimelineNode: true,
+                        isFirstInGroup: i == 0,
+                        isLastInGroup: i == dayEntries.length - 1,
+                        onTap: () => showEntryDetailSheet(
+                          context,
+                          entry: entry,
+                          onEdit: () => _editEntry(context, entry),
+                          onDuplicate: () => _duplicateEntry(context, entry),
+                          onDelete: () => _deleteEntry(entry),
+                        ),
+                        onEdit: () => _editEntry(context, entry),
+                        onDuplicate: () => _duplicateEntry(context, entry),
+                        onDelete: () => _deleteEntry(entry),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      );
     }
     return widgets;
   }
 
   Future<void> _editEntry(BuildContext context, WorkEntry entry) async {
-    final updated = await showModalBottomSheet<WorkEntry>(
+    final updated = await showWorkEntryEditorSheet(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       backgroundColor: Theme.of(context).appSurface,
       builder: (_) => WorkEntryEditor(entry: entry, projects: widget.projects),
     );
@@ -365,11 +473,201 @@ class TimelineScreenState extends State<TimelineScreen> {
     widget.onEditEntry(updated);
   }
 
-  Future<void> _duplicateEntry(BuildContext context, WorkEntry entry) async {
-    final duplicated = await showModalBottomSheet<WorkEntry>(
+  Future<void> _showFilters() async {
+    var category = _filter;
+    var project = _projectFilter;
+    var range = _dateRange;
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => GroveSheet(
+          title: 'Filters',
+          actions: Row(
+            children: [
+              TextButton(
+                onPressed: () {
+                  _clearFilters();
+                  Navigator.pop(context);
+                },
+                child: const Text('Reset'),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () {
+                    _applyUiFilters(
+                      category: category == 'All' ? null : category,
+                      project: project,
+                      from: range?.start,
+                      through: range?.end,
+                    );
+                    Navigator.pop(context);
+                  },
+                  child: Text(_filterActionLabel(category, project, range)),
+                ),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Category', style: Theme.of(context).textTheme.titleMedium),
+              ChipRow(
+                selectedIndex: ['All', ...workCategories].indexOf(category),
+                children: [
+                  for (final name in ['All', ...workCategories])
+                    ChoiceChip(
+                      label: Text(name),
+                      selected: category == name,
+                      onSelected: (_) => update(() => category = name),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text('Project', style: Theme.of(context).textTheme.titleMedium),
+              ChipRow(
+                selectedIndex: project == null
+                    ? 0
+                    : widget.projects.indexOf(project!) + 1,
+                children: [
+                  ChoiceChip(
+                    label: const Text('All projects'),
+                    selected: project == null,
+                    onSelected: (_) => update(() => project = null),
+                  ),
+                  for (final name in widget.projects)
+                    ChoiceChip(
+                      label: Text(name),
+                      selected: project == name,
+                      onSelected: (_) => update(() => project = name),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text('Date', style: Theme.of(context).textTheme.titleMedium),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final label in [
+                    'Any date',
+                    'Today',
+                    'This week',
+                    'Last 7 days',
+                    'This month',
+                  ])
+                    ActionChip(
+                      label: Text(label),
+                      onPressed: () {
+                        final today = calendarDate(DateTime.now());
+                        update(
+                          () => range = switch (label) {
+                            'Today' => DateTimeRange(start: today, end: today),
+                            'This week' => DateTimeRange(
+                              start: weekStartFor(
+                                today,
+                                monday: widget.weekStartsMonday,
+                              ),
+                              end: today,
+                            ),
+                            'Last 7 days' => DateTimeRange(
+                              start: DateTime(
+                                today.year,
+                                today.month,
+                                today.day - 6,
+                              ),
+                              end: today,
+                            ),
+                            'This month' => DateTimeRange(
+                              start: DateTime(today.year, today.month),
+                              end: today,
+                            ),
+                            _ => null,
+                          },
+                        );
+                      },
+                    ),
+                  ActionChip(
+                    label: const Text('Custom…'),
+                    onPressed: () async {
+                      final selected = await showDateRangePicker(
+                        context: context,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime.now(),
+                        initialDateRange: range,
+                      );
+                      if (context.mounted && selected != null) {
+                        update(() => range = selected);
+                      }
+                    },
+                  ),
+                ],
+              ),
+              if (range != null)
+                Text('${_shortDate(range!.start)} – ${_shortDate(range!.end)}'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _applyUiFilters({
+    String? category,
+    String? project,
+    DateTime? from,
+    DateTime? through,
+  }) {
+    _searchDebounce?.cancel();
+    setState(() {
+      _searchQuery = _searchController.text;
+      _filter = category ?? 'All';
+      _projectFilter = project;
+      _dateRange = from == null || through == null
+          ? null
+          : DateTimeRange(start: from, end: through);
+      _queriedEntries = null;
+      _queryError = null;
+    });
+    _refreshQuery();
+  }
+
+  String _filterActionLabel(
+    String category,
+    String? project,
+    DateTimeRange? range,
+  ) {
+    final count = _countFilterResults(category, project, range);
+    return 'Show $count ${count == 1 ? 'entry' : 'entries'}';
+  }
+
+  int _countFilterResults(
+    String category,
+    String? project,
+    DateTimeRange? range,
+  ) => widget.entries.where((entry) {
+    final day = calendarDate(entry.date);
+    final query = _searchController.text.trim().toLowerCase();
+    final matchesSearch =
+        query.isEmpty ||
+        [
+          entry.title,
+          entry.project,
+          entry.category,
+          entry.note,
+        ].any((value) => value.toLowerCase().contains(query));
+    return (category == 'All' || category == entry.category) &&
+        matchesSearch &&
+        (project == null || project == entry.project) &&
+        (range == null ||
+            !day.isBefore(calendarDate(range.start)) &&
+                !day.isAfter(calendarDate(range.end)));
+  }).length;
+
+  Future<void> _duplicateEntry(BuildContext context, WorkEntry entry) async {
+    final duplicated = await showWorkEntryEditorSheet(
+      context: context,
       backgroundColor: Theme.of(context).appSurface,
       builder: (_) => WorkEntryEditor(
         entry: entry,
@@ -398,8 +696,8 @@ class TimelineScreenState extends State<TimelineScreen> {
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(context).grove.danger,
+              foregroundColor: Theme.of(context).grove.canvas,
             ),
             child: const Text('Delete'),
           ),
@@ -423,9 +721,9 @@ class TimelineScreenState extends State<TimelineScreen> {
   }
 
   void _refreshQuery() {
+    final version = ++_queryVersion;
     final queryEntries = widget.queryEntries;
     if (queryEntries == null) return;
-    final version = ++_queryVersion;
     queryEntries(
           from: _dateRange?.start,
           through: _dateRange?.end,
@@ -523,7 +821,10 @@ class TimelineScreenState extends State<TimelineScreen> {
   }
 
   String _csvValue(String value) {
-    final escaped = value.replaceAll('"', '""').replaceAll('\r\n', ' ').replaceAll('\n', ' ');
+    final escaped = value
+        .replaceAll('"', '""')
+        .replaceAll('\r\n', ' ')
+        .replaceAll('\n', ' ');
     return '"$escaped"';
   }
 
@@ -557,10 +858,10 @@ class TimelineScreenState extends State<TimelineScreen> {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 16),
-              ListTile(
-                leading: const Icon(Icons.ios_share_outlined),
-                title: const Text('Share CSV file'),
-                subtitle: const Text('Send to another app or contact'),
+              ActionTile(
+                icon: Icons.ios_share_outlined,
+                title: 'Share CSV file',
+                subtitle: 'Send to another app or contact',
                 onTap: () async {
                   Navigator.pop(context);
                   await SharePlus.instance.share(
@@ -578,10 +879,10 @@ class TimelineScreenState extends State<TimelineScreen> {
                   );
                 },
               ),
-              ListTile(
-                leading: const Icon(Icons.save_alt_outlined),
-                title: const Text('Save CSV file to device'),
-                subtitle: const Text('Save as a .csv file'),
+              ActionTile(
+                icon: Icons.save_alt_outlined,
+                title: 'Save CSV file to device',
+                subtitle: 'Save as a .csv file',
                 onTap: () async {
                   Navigator.pop(context);
                   final path = await FilePicker.platform.saveFile(
@@ -597,10 +898,10 @@ class TimelineScreenState extends State<TimelineScreen> {
                   }
                 },
               ),
-              ListTile(
-                leading: const Icon(Icons.copy_rounded),
-                title: const Text('Copy CSV to clipboard'),
-                subtitle: const Text('Copy raw CSV data as text'),
+              ActionTile(
+                icon: Icons.copy_rounded,
+                title: 'Copy CSV to clipboard',
+                subtitle: 'Copy raw CSV data as text',
                 onTap: () async {
                   Navigator.pop(context);
                   await Clipboard.setData(ClipboardData(text: csvContent));
@@ -802,9 +1103,7 @@ class _ProjectFilterChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: active ? theme.appAccentFill : theme.appSurface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: active ? theme.appAccentFill : theme.appLine,
-        ),
+        border: Border.all(color: active ? theme.appAccentFill : theme.appLine),
       ),
       child: DropdownButton<String?>(
         value: selected,
@@ -823,9 +1122,7 @@ class _ProjectFilterChip extends StatelessWidget {
         ],
         selectedItemBuilder: (context) => [
           Text('All projects', style: selectedStyle),
-          ...projects.map(
-            (project) => Text(project, style: selectedStyle),
-          ),
+          ...projects.map((project) => Text(project, style: selectedStyle)),
         ],
         onChanged: (value) {
           HapticFeedback.selectionClick();
@@ -833,7 +1130,7 @@ class _ProjectFilterChip extends StatelessWidget {
         },
         underline: const SizedBox.shrink(),
         isDense: true,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Radii.sm),
         dropdownColor: theme.appSurface,
         icon: Icon(Icons.arrow_drop_down, size: 18, color: foreground),
       ),
@@ -857,10 +1154,7 @@ class _DayHeader extends StatelessWidget {
     final total = totalMinutes ?? 0;
     return Row(
       children: [
-        Text(
-          shortDayLabel(day),
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
+        Text(shortDayLabel(day), style: Theme.of(context).textTheme.labelLarge),
         const Spacer(),
         if (showTotal && total > 0)
           Text(
@@ -892,17 +1186,14 @@ class _NoResults extends StatelessWidget {
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
         color: theme.appSurface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(Radii.md),
         border: Border.all(color: theme.appLine),
       ),
       child: Column(
         children: [
           Icon(Icons.filter_alt_off_outlined, color: theme.appForest, size: 32),
           const SizedBox(height: 10),
-          Text(
-            'No matching entries',
-            style: theme.textTheme.titleMedium,
-          ),
+          Text('No matching entries', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
             _description,
@@ -939,7 +1230,7 @@ class _QueryError extends StatelessWidget {
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
         color: theme.appSurface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(Radii.md),
         border: Border.all(color: theme.appLine),
       ),
       child: Column(

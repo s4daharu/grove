@@ -1,0 +1,87 @@
+# UI overhaul
+
+This implements the mobile-first “quiet instrument” direction without changing
+repositories, services, the controller API, database schema, or backup format.
+
+## Implementation choices
+
+- Version is **0.4.2+1**, not the plan's 0.4.0: the starting checkout was
+  already 0.4.0, and the post-install audit adds fixes after 0.4.1.
+  `lib/app_info.dart` owns the displayed version.
+- On short phones (under 740 dp high), recent entries precede quick log.
+  This meets the first-entry-visible requirement including the navigation dock.
+- Timeline uses cached day groups and lazy `SliverList.builder`s inside
+  `SliverMainAxisGroup`s. This preserves genuinely sticky day headings without
+  eagerly constructing entry cards.
+- Explicit deletion and swipe deletion both retain confirmation and Undo.
+- The optional backup-status read is omitted; no service reads were added.
+- The light danger tint uses 10% rather than the draft's 12%: the expanded
+  contrast test measured the draft ink-on-tint pair at 4.48:1.
+- Existing widget names/imports remain valid; entry cards are restyled in
+  `WorkEntryTile` rather than replacing its public API.
+- The token migration is not a literal removal of every local size override:
+  compact chart/calendar labels and some retained controls still use local
+  typography/spacing values. The plan's strict no-magic-values cleanup remains
+  follow-up polish, not a completed acceptance claim.
+
+## Automated coverage
+
+- WCAG AA semantic text/category/hero/fill pairs and calendar heat-label contrast.
+- Deterministic project colors and heat thresholds.
+- Dock tab mapping, Log action and long-press shortcut.
+- First entry visible at 360 × 640 including the dock.
+- 320 dp / 1.3× text in both themes, including expanded timer controls.
+- Two-column Home and Insights, and lazy construction with 5,000 Timeline entries.
+- Editor discard guard and duration stepper.
+- Back, barrier and drag dismissal all respect the editor discard guard;
+  save remains reachable above the keyboard on short phones.
+- Filter sheets and removable filter chips preserve search text.
+- Timer project edits survive live ticks; long titles/projects/durations and
+  notes are covered at 320 dp / 1.3× text.
+- Calendar grid/weekly navigation uses calendar dates across DST; the heatmap
+  displays exactly the same 84-day range counted by its summary.
+- The shared UI kit is exercised in both themes at 320 dp / 1.3× text;
+  selected chip rows reveal the current selection without moving the parent.
+- Mini-player tap opens Focus without logging; Focus pause/resume/log.
+- Existing entry, search/filter, calendar, persistence, notification-action,
+  project, and backup regression tests.
+- Existing goldens plus mobile Home/empty/dark/scaled, Timeline light/dark,
+  editor, detail sheet, Settings, Focus and Insights snapshots.
+- Final visual review corrected clipped numeric editor fields, disabled-looking
+  passive category labels, and tonal actions inheriting solid-button colors.
+
+## Remaining release acceptance
+
+Final automated audit: `flutter analyze --no-pub` reported no issues;
+both the regenerated-golden run and the subsequent non-update full test run
+passed **109 tests**. A separate DST regression also passed with
+`TZ=America/New_York`. Golden fixtures contain synthetic data, not device exports.
+
+Automated widget tests do not establish real-device frame timings or TalkBack
+usability. Before publishing:
+
+- Review TalkBack focus order, announcements, and touch targets on Android.
+- Check gesture and three-button navigation, keyboard/sheet dismissal and
+  system text scaling on physical 320 / 360 / 412 dp phones.
+- Profile cold start and long-list scrolling on a mid-range device.
+- Exercise real notification launches and Google account consent.
+- Google Drive OAuth requires registering the replacement signing certificate
+  in Google Cloud and configuring the Web client ID; GitHub signing secrets
+  alone cannot configure Google authorization.
+
+## Signing and installation
+
+A signed arm64 release of 0.4.1 was installed and launched successfully on
+the connected Samsung SM-S938B. Its Android versionCode is 401, matching CI.
+The audited 0.4.2 release (versionCode 402) was then signature-verified,
+archived outside the build tree, and installed in place with `adb install -r`.
+Launch was visually checked with the existing workspace still present;
+the app's AndroidRuntime/Flutter error log was empty.
+The signing key and credentials are stored outside the repository with
+owner-only permissions; all four GitHub release-signing secrets were updated.
+No private signing material belongs in this repository.
+
+Use `--target-platform android-arm64` without `--split-per-abi` when matching
+CI APKs: Flutter's ABI split versionCode offset would otherwise prevent a normal
+CI build from updating the installed app. Always pass the semver-derived
+`--build-number` used by CI.

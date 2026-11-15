@@ -9,6 +9,9 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 - Extract complex conditions into meaningful boolean variables
 
 ## Architecture Notes
+- Design tokens live in `lib/theme/app_tokens.dart` (`Theme.of(context).grove`); typography is in `app_text.dart`. Prefer semantic tint/ink pairs, not decorative chart solids, for readable labels. Shared UI lives in `lib/widgets/ui/`.
+- Phone navigation uses `GroveNavBar` in the shell's `bottomNavigationBar`, with a central Log action (key `log-work-button`). Its four tab indices remain 0–3. Tablets retain the rail. `HomeScreenState.activeDisplayDay` supplies the dock's entry date.
+- `FocusSessionPage` is presentation over the existing workspace timer; mini-player body taps minimize/expand focus, never log. Logging is always an explicit action.
 - `WorkspaceController` holds all workspace state (entries, projects, preferences) and coordinates persistence through the repository; `GroveApp` owns it and `AppShell` wires it to the screens.
 - Bottom sheets get their drag handle from the global `bottomSheetTheme` (`showDragHandle: true`); never draw a manual handle inside sheet content — that was the source of the old double-handle bug in the entry editor.
 - Micro-interactions to reuse: `AnimatedCount` (rolling totals), `AppearIn` (list entries fade/slide in on insert), and the fade-through tab switch in `_selectTab` (`app_shell.dart`).
@@ -21,6 +24,7 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 - The Android toolchain matches the Flutter 3.47.5 template: Gradle 9.3.1, AGP 9.1.0, Kotlin 2.4.0. `android.newDsl=false` and `android.builtInKotlin=false` are pinned in `android/gradle.properties` because AGP 9's defaults for both don't match the Flutter Gradle plugin's Kotlin integration (it uses KGP); the JVM target is set through `kotlin { compilerOptions { } }`.
 - `WorkspaceSnapshot` is the interchange format for save/load and version-7 JSON backups (`WorkspaceBackup`).
 - Entry forms share one `WorkEntryEditor` widget; week math and active-day counting live in `models/work_entry.dart`.
+- Open entry forms through `showWorkEntryEditorSheet`, not a raw modal bottom sheet: the guarded route also protects drag dismissal. Keyboard insets sit outside the editor's height constraint so its save action stays visible.
 - `ReminderScheduler` schedules the daily local notification and degrades silently when unavailable.
 - Regenerate drift code after changing table definitions with `dart run build_runner build`.
 
@@ -29,12 +33,12 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 - The displayed app version follows standard `MAJOR.MINOR.PATCH` semver. Bump it on every change; `MINOR` and `PATCH` are free counters (e.g. `1.9.9` → `1.9.10`, `1.9.99` → `1.10.0`), but keep both below 100 so the derived Android `versionCode` stays ordered.
 - Android `versionCode` is derived in CI as `MAJOR * 10000 + MINOR * 100 + PATCH`; it is never tracked by hand. Android rejects lower codes, so bump at least one version component for every published update and never move the version downwards.
 - Gradle reads `flutter.versionCode`/`flutter.versionName`; CI passes `--build-name`/`--build-number` from the pubspec semver, and local builds fall back to the `+BUILD` suffix. Do not hand-maintain version numbers in `android/app/build.gradle.kts`.
-- The About tile and dialog in `lib/screens/settings_screen.dart` repeat the version for display; update them in the same change as the bump.
+- `lib/app_info.dart` defines `kAppVersion`, used by the Settings brand card and About UI; update it in the same change as the pubspec bump.
 - Versioning must not depend on Git history, commit counts, or checkout depth.
 
 ## Common Workflows
 - Regenerate the Android launcher icons after replacing `assets/icon/icon.png`: `python3 tool/generate_launcher_icons.py` (needs pillow and numpy).
 - Validate before a release build: `flutter analyze && flutter test`.
 - Debug: `flutter run`.
-- Build a release APK: `flutter build apk --release --split-per-abi`.
+- Build an arm64 release APK matching CI: `flutter build apk --release --target-platform android-arm64 --build-name=<pubspec semver> --build-number=<MAJOR*10000+MINOR*100+PATCH>`. Do not use `--split-per-abi` for this release channel: Flutter adds ABI versionCode offsets that can block subsequent normal CI updates. Apply the machine's CPU/Gradle resource caps to local builds.
 - Signing: copy `android/key.properties.example` to `android/key.properties` and point it at a local keystore; both files are gitignored. Without that file the release artifact is intentionally unsigned.

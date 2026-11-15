@@ -13,6 +13,9 @@ import 'package:grove/screens/workspace_controller.dart';
 import 'package:grove/theme/app_theme.dart';
 
 Future<void> _loadTestFonts() async {
+  await (FontLoader(
+    'Inter',
+  )..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'))).load();
   final flutterRoot = Platform.environment['FLUTTER_ROOT'];
   if (flutterRoot == null) return;
   final fontsDir = Directory('$flutterRoot/bin/cache/artifacts/material_fonts');
@@ -22,9 +25,7 @@ Future<void> _loadTestFonts() async {
     final file = File('${fontsDir.path}/$name');
     if (!file.existsSync()) return;
     final loader = FontLoader(family)
-      ..addFont(
-        Future.value(ByteData.view(file.readAsBytesSync().buffer)),
-      );
+      ..addFont(Future.value(ByteData.view(file.readAsBytesSync().buffer)));
     await loader.load();
   }
 
@@ -33,10 +34,9 @@ Future<void> _loadTestFonts() async {
   await load('Roboto-Bold.ttf', 'Roboto');
   final iconsFile = File('${fontsDir.path}/MaterialIcons-Regular.otf');
   if (iconsFile.existsSync()) {
-    final loader = FontLoader('MaterialIcons')
-      ..addFont(
-        Future.value(ByteData.view(iconsFile.readAsBytesSync().buffer)),
-      );
+    final loader = FontLoader(
+      'MaterialIcons',
+    )..addFont(Future.value(ByteData.view(iconsFile.readAsBytesSync().buffer)));
     await loader.load();
   }
 }
@@ -81,9 +81,7 @@ Widget _wrap(Widget child, {Brightness brightness = Brightness.light}) {
     debugShowCheckedModeBanner: false,
     theme: buildAppTheme(),
     darkTheme: buildAppTheme(brightness: Brightness.dark),
-    themeMode: brightness == Brightness.dark
-        ? ThemeMode.dark
-        : ThemeMode.light,
+    themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
     home: Scaffold(body: child),
   );
 }
@@ -100,9 +98,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         HomeScreen(
-          workspace: WorkspaceController(
-            repository: InMemoryGroveRepository(),
-          ),
+          workspace: WorkspaceController(repository: InMemoryGroveRepository()),
           entries: entries,
           projects: const ['Grove', 'Product team'],
           weekStartsMonday: true,
@@ -153,9 +149,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         HomeScreen(
-          workspace: WorkspaceController(
-            repository: InMemoryGroveRepository(),
-          ),
+          workspace: WorkspaceController(repository: InMemoryGroveRepository()),
           entries: entries,
           projects: const ['Grove', 'Product team'],
           weekStartsMonday: true,

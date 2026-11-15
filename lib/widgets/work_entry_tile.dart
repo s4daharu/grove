@@ -1,36 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
+import 'ui/grove_card.dart';
+import 'ui/category_pill.dart';
 
 Color categoryColor(String category, {bool dark = false}) {
-  switch (category) {
-    case 'Build':
-      return dark ? AppColors.darkCoral : AppColors.coral;
-    case 'Meetings':
-      return AppColors.blue;
-    case 'Planning':
-      return AppColors.yellow;
-    case 'Learning':
-      return AppColors.lavender;
-    default:
-      return dark ? AppColors.darkForest : AppColors.forestLight;
-  }
+  return (dark ? GroveTokens.night : GroveTokens.light)
+      .category(category)
+      .solid;
 }
 
 IconData categoryIcon(String category) {
-  switch (category) {
-    case 'Build':
-      return Icons.code_rounded;
-    case 'Meetings':
-      return Icons.forum_outlined;
-    case 'Planning':
-      return Icons.route_rounded;
-    case 'Learning':
-      return Icons.auto_stories_outlined;
-    default:
-      return Icons.work_outline_rounded;
-  }
+  return groveCategoryIcon(category);
 }
 
 String formatDuration(Duration duration) {
@@ -43,7 +26,7 @@ String formatDuration(Duration duration) {
 
 String formatEntryDate(DateTime date) => shortDayLabel(date);
 
-class WorkEntryTile extends StatelessWidget {
+class WorkEntryTile extends StatefulWidget {
   const WorkEntryTile({
     required this.entry,
     this.showDate = true,
@@ -68,164 +51,193 @@ class WorkEntryTile extends StatelessWidget {
   final VoidCallback? onDuplicate;
 
   @override
+  State<WorkEntryTile> createState() => _WorkEntryTileState();
+}
+
+class _WorkEntryTileState extends State<WorkEntryTile> {
+  final menuKey = GlobalKey<PopupMenuButtonState<String>>();
+  WorkEntry get entry => widget.entry;
+  bool get showDate => widget.showDate;
+  bool get showTimelineNode => widget.showTimelineNode;
+  bool get isFirstInGroup => widget.isFirstInGroup;
+  bool get isLastInGroup => widget.isLastInGroup;
+  VoidCallback? get onTap => widget.onTap;
+  VoidCallback? get onEdit => widget.onEdit;
+  VoidCallback? get onDelete => widget.onDelete;
+  VoidCallback? get onDuplicate => widget.onDuplicate;
+
+  @override
   Widget build(BuildContext context) {
     final color = categoryColor(
       entry.category,
       dark: Theme.of(context).brightness == Brightness.dark,
     );
-    final surface = Theme.of(context).colorScheme.surface;
-    final borderColor = Theme.of(context).colorScheme.outline;
 
-    final tileContent = Material(
-      color: surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: borderColor),
+    final tileContent = GroveCard(
+      onTap: onTap,
+      onLongPress: () => menuKey.currentState?.showButtonMenu(),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: Theme.of(context).grove.category(entry.category).tint,
+              borderRadius: BorderRadius.circular(Radii.sm),
+            ),
+            child: Icon(
+              categoryIcon(entry.category),
+              color: Theme.of(context).grove.category(entry.category).ink,
+            ),
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(14),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                child: Icon(
-                  categoryIcon(entry.category),
-                  color: Theme.of(context).appInk,
+                const SizedBox(height: 3),
+                Text(
+                  showDate
+                      ? '${entry.project} · ${entry.category} · ${formatEntryDate(entry.date)}'
+                      : '${entry.project} · ${entry.category}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      showDate
-                          ? '${entry.project}  ·  ${formatEntryDate(entry.date)}'
-                          : entry.project,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    if (entry.note.trim().isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        entry.note.trim(),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
+                if (entry.note.trim().isNotEmpty) ...[
+                  const SizedBox(height: 3),
                   Text(
-                    formatDuration(entry.duration),
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  if (onEdit != null || onDelete != null || onDuplicate != null)
-                    PopupMenuButton<String>(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 36,
-                      ),
-                      icon: const Icon(Icons.more_horiz_rounded, size: 19),
-                      tooltip: 'Entry actions',
-                      onSelected: (value) {
-                        if (value == 'edit') onEdit?.call();
-                        if (value == 'duplicate') onDuplicate?.call();
-                        if (value == 'delete') onDelete?.call();
-                      },
-                      itemBuilder: (context) => [
-                        if (onEdit != null)
-                          const PopupMenuItem(
-                            value: 'edit',
-                            child: Row(
-                              children: [
-                                Icon(Icons.edit_outlined),
-                                SizedBox(width: 12),
-                                Text('Edit entry'),
-                              ],
-                            ),
-                          ),
-                        if (onDuplicate != null)
-                          const PopupMenuItem(
-                            value: 'duplicate',
-                            child: Row(
-                              children: [
-                                Icon(Icons.copy_rounded),
-                                SizedBox(width: 12),
-                                Text('Log again today'),
-                              ],
-                            ),
-                          ),
-                        if (onDelete != null)
-                          const PopupMenuItem(
-                            value: 'delete',
-                            child: Row(
-                              children: [
-                                Icon(Icons.delete_outline_rounded),
-                                SizedBox(width: 12),
-                                Text('Delete entry'),
-                              ],
-                            ),
-                          ),
-                      ],
+                    entry.note.trim(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).grove.inkSubtle,
                     ),
+                  ),
                 ],
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 120),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  formatDuration(entry.duration),
+                  style: AppText.numeralM.copyWith(
+                    color: Theme.of(context).grove.ink,
+                  ),
+                ),
+                if (onEdit != null || onDelete != null || onDuplicate != null)
+                  PopupMenuButton<String>(
+                    key: menuKey,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    icon: const Icon(Icons.more_horiz_rounded, size: 19),
+                    tooltip: 'Entry actions',
+                    onSelected: (value) {
+                      if (value == 'edit') onEdit?.call();
+                      if (value == 'duplicate') onDuplicate?.call();
+                      if (value == 'delete') onDelete?.call();
+                    },
+                    itemBuilder: (context) => [
+                      if (onEdit != null)
+                        const PopupMenuItem(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              Icon(Icons.edit_outlined),
+                              SizedBox(width: 12),
+                              Text('Edit entry'),
+                            ],
+                          ),
+                        ),
+                      if (onDuplicate != null)
+                        const PopupMenuItem(
+                          value: 'duplicate',
+                          child: Row(
+                            children: [
+                              Icon(Icons.copy_rounded),
+                              SizedBox(width: 12),
+                              Text('Log again today'),
+                            ],
+                          ),
+                        ),
+                      if (onDelete != null)
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete_outline_rounded),
+                              SizedBox(width: 12),
+                              Text('Delete entry'),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
 
     final dismissibleTile = Dismissible(
       key: ValueKey('swipe-entry-${entry.id}'),
+      onUpdate: (details) {
+        if (details.reached && !details.previousReached) {
+          HapticFeedback.selectionClick();
+        }
+      },
       background: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         alignment: Alignment.centerLeft,
         decoration: BoxDecoration(
           color: Theme.of(context).appForestLight,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(Radii.md),
         ),
-        child: Icon(
-          Icons.edit_outlined,
-          color: Theme.of(context).appForest,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.edit_outlined, color: Theme.of(context).appForest),
+            const SizedBox(width: 8),
+            const Text('Edit'),
+          ],
         ),
       ),
       secondaryBackground: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         alignment: Alignment.centerRight,
         decoration: BoxDecoration(
-          color: AppColors.danger.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(18),
+          color: Theme.of(context).grove.dangerSoft,
+          borderRadius: BorderRadius.circular(Radii.md),
         ),
-        child: const Icon(
-          Icons.delete_outline_rounded,
-          color: AppColors.danger,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Delete',
+              style: TextStyle(color: Theme.of(context).grove.danger),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.delete_outline_rounded,
+              color: Theme.of(context).grove.danger,
+            ),
+          ],
         ),
       ),
       confirmDismiss: (direction) async {
@@ -240,7 +252,9 @@ class WorkEntryTile extends StatelessWidget {
       child: tileContent,
     );
 
-    final finalTile = onEdit == null && onDelete == null ? tileContent : dismissibleTile;
+    final finalTile = onEdit == null && onDelete == null
+        ? tileContent
+        : dismissibleTile;
 
     if (!showTimelineNode) {
       return finalTile;
@@ -306,112 +320,131 @@ Future<void> showEntryDetailSheet(
     context: context,
     showDragHandle: true,
     useSafeArea: true,
+    isScrollControlled: true,
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * .85,
+    ),
     builder: (context) {
-      final color = categoryColor(
-        entry.category,
-        dark: Theme.of(context).brightness == Brightness.dark,
-      );
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(14),
+      final style = Theme.of(context).grove.category(entry.category);
+      return SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: style.tint,
+                      borderRadius: BorderRadius.circular(Radii.sm),
+                    ),
+                    child: Icon(categoryIcon(entry.category), color: style.ink),
                   ),
-                  child: Icon(
-                    categoryIcon(entry.category),
-                    color: Theme.of(context).appInk,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.title,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${entry.project}  ·  ${formatEntryDate(entry.date)}',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                _DetailChip(
-                  icon: Icons.schedule_rounded,
-                  label: formatDuration(entry.duration),
-                ),
-                const SizedBox(width: 8),
-                _DetailChip(icon: Icons.label_outline_rounded, label: entry.category),
-              ],
-            ),
-            if (entry.note.trim().isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text('Note', style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 5),
-              Text(entry.note.trim(), style: Theme.of(context).textTheme.bodyLarge),
-            ],
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                if (onDuplicate != null) ...[
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        onDuplicate();
-                      },
-                      icon: const Icon(Icons.copy_rounded),
-                      label: const Text('Log again'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.title,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${entry.project}  ·  ${formatEntryDate(entry.date)}',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
                 ],
-                if (onEdit != null)
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        onEdit();
-                      },
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit'),
-                    ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                formatDuration(entry.duration),
+                style: AppText.numeralL.copyWith(
+                  color: Theme.of(context).grove.ink,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  CategoryPill(category: entry.category),
+                  _DetailChip(
+                    icon: Icons.folder_outlined,
+                    label: entry.project,
                   ),
-                if (onEdit != null && onDelete != null) const SizedBox(width: 8),
-                if (onDelete != null)
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        onDelete();
-                      },
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      label: const Text('Delete'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.danger,
+                  _DetailChip(
+                    icon: Icons.calendar_today_outlined,
+                    label: formatEntryDate(entry.date),
+                  ),
+                ],
+              ),
+              if (entry.note.trim().isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text('Note', style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 5),
+                Text(
+                  entry.note.trim(),
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+              ],
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  if (onEdit != null) ...[
+                    Expanded(
+                      child: FilledButton.tonal(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Theme.of(context).grove.brandSoft,
+                          foregroundColor: Theme.of(context).grove.brand,
+                        ),
+                        onPressed: () {
+                          Navigator.pop(context);
+                          onEdit();
+                        },
+                        child: const Text('Edit'),
                       ),
                     ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (onDuplicate != null)
+                    Expanded(
+                      child: FilledButton.tonal(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Theme.of(context).grove.brandSoft,
+                          foregroundColor: Theme.of(context).grove.brand,
+                        ),
+                        onPressed: () {
+                          Navigator.pop(context);
+                          onDuplicate();
+                        },
+                        child: const Text('Log again'),
+                      ),
+                    ),
+                ],
+              ),
+              if (onDelete != null)
+                Center(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).grove.danger,
+                    ),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      onDelete();
+                    },
+                    child: const Text('Delete entry'),
                   ),
-              ],
-            ),
-          ],
+                ),
+            ],
+          ),
         ),
       );
     },
@@ -437,7 +470,14 @@ class _DetailChip extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 6),
-          Text(label, style: Theme.of(context).textTheme.labelLarge),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
         ],
       ),
     );
