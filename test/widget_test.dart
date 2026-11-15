@@ -3,13 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
-import 'package:work_tracker/data/work_tracker_repository.dart';
-import 'package:work_tracker/models/work_entry.dart';
-import 'package:work_tracker/main.dart';
-import 'package:work_tracker/services/notification_service.dart';
+import 'package:grove/data/grove_repository.dart';
+import 'package:grove/models/work_entry.dart';
+import 'package:grove/main.dart';
+import 'package:grove/services/notification_service.dart';
 
-class _FakeWorkTrackerRepository implements WorkTrackerRepository {
-  _FakeWorkTrackerRepository({this.snapshot});
+class _FakeGroveRepository implements GroveRepository {
+  _FakeGroveRepository({this.snapshot});
 
   WorkspaceSnapshot? snapshot;
   int saveWorkspaceCalls = 0;
@@ -126,14 +126,14 @@ void main() {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: WorkspaceSnapshot(
         entries: [_entry(id: 'saved-1', title: 'Shipped the build')],
         projects: ['Grove'],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     expect(find.text('GROVE'), findsOneWidget);
@@ -159,14 +159,14 @@ void main() {
       category: 'Build',
       note: 'Refund path was throwing for guest carts.',
     );
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: WorkspaceSnapshot(
         entries: [entry],
         projects: ['Grove'],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     expect(
@@ -176,7 +176,7 @@ void main() {
   });
 
   testWidgets('can move between the dashboard and timeline', (tester) async {
-    await tester.pumpWidget(const WorkTrackerApp());
+    await tester.pumpWidget(const GroveApp());
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.view_agenda_outlined));
@@ -193,14 +193,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final entry = _entry(id: 'saved-1', title: 'Shipped the build');
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: WorkspaceSnapshot(
         entries: [entry],
         projects: ['Grove'],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     final entryTile = find.byKey(const ValueKey('home-entry-saved-1'));
@@ -241,7 +241,7 @@ void main() {
       date: DateTime(2026, 8, 11, 9),
       category: 'Meetings',
     );
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: WorkspaceSnapshot(
         entries: [savedEntry],
         weekStartsMonday: false,
@@ -250,7 +250,7 @@ void main() {
       ),
     );
 
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     expect(find.text('Recovered from storage'), findsOneWidget);
@@ -277,14 +277,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final entry = _entry(id: 'saved-1', title: 'Polished onboarding flow');
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: WorkspaceSnapshot(
         entries: [entry],
         projects: ['Grove'],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     final entryTile = find.byKey(const ValueKey('home-entry-saved-1'));
@@ -310,7 +310,7 @@ void main() {
   });
 
   testWidgets('can search timeline entries', (tester) async {
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: WorkspaceSnapshot(
         entries: [
           _entry(id: 'saved-1', title: 'Polished onboarding flow'),
@@ -320,7 +320,7 @@ void main() {
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.view_agenda_outlined));
@@ -347,14 +347,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: WorkspaceSnapshot(
         entries: [],
         projects: [],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.tune_outlined));
@@ -386,14 +386,14 @@ void main() {
     addTearDown(tester.view.reset);
 
     final entry = _entry(id: 'orig-1', title: 'Code review task');
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: WorkspaceSnapshot(
         entries: [entry],
         projects: ['Grove'],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     final entryTile = find.byKey(const ValueKey('home-entry-orig-1'));
@@ -420,14 +420,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: const WorkspaceSnapshot(
         entries: [],
         projects: ['Grove'],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     expect(find.text('Live Tracker'), findsOneWidget);
@@ -459,7 +459,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: WorkspaceSnapshot(
         entries: [_entry(id: 'e1', title: 'Task 1')],
         projects: ['Grove'],
@@ -467,7 +467,7 @@ void main() {
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     expect(find.text('Weekly Goal'), findsOneWidget);
@@ -490,14 +490,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: WorkspaceSnapshot(
         entries: [_entry(id: 'e1', title: 'Task 1')],
         projects: ['Grove'],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.insights_outlined));
@@ -516,14 +516,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: const WorkspaceSnapshot(
         entries: [],
         projects: ['Grove'],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     expect(find.text('Log work'), findsOneWidget);
@@ -550,14 +550,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: const WorkspaceSnapshot(
         entries: [],
         projects: ['Grove'],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     final presetFinder = find.textContaining('Daily standup');
@@ -578,14 +578,14 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
     addTearDown(() => SharedPreferencesAsyncPlatform.instance = null);
 
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: const WorkspaceSnapshot(
         entries: [],
         projects: ['Grove'],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Live Tracker'));
@@ -598,7 +598,7 @@ void main() {
     // Simulate the process being killed and the app opened again.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -609,7 +609,7 @@ void main() {
     await tester.pump();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -624,14 +624,14 @@ void main() {
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: WorkspaceSnapshot(
         entries: [_entry(id: 'month-1', title: 'Calendar entry')],
         projects: ['Grove'],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.insights_outlined));
@@ -671,8 +671,8 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      WorkTrackerApp(
-        repository: _FakeWorkTrackerRepository(
+      GroveApp(
+        repository: _FakeGroveRepository(
           snapshot: const WorkspaceSnapshot(
             entries: [],
             projects: ['Grove'],
@@ -703,14 +703,14 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
     addTearDown(() => SharedPreferencesAsyncPlatform.instance = null);
 
-    final repository = _FakeWorkTrackerRepository(
+    final repository = _FakeGroveRepository(
       snapshot: const WorkspaceSnapshot(
         entries: [],
         projects: ['Grove'],
         isInitialized: true,
       ),
     );
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Live Tracker'));

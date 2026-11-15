@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:work_tracker/services/local_backup_service.dart';
-import 'package:work_tracker/widgets/local_backups_sheet.dart';
+import 'package:grove/services/local_backup_service.dart';
+import 'package:grove/widgets/local_backups_sheet.dart';
 
 void main() {
   final recentBackup = LocalBackup(

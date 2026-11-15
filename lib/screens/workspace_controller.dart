@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../data/work_tracker_repository.dart';
+import '../data/grove_repository.dart';
 import '../models/work_entry.dart';
 import '../services/live_timer_store.dart';
 import '../services/local_backup_service.dart';
@@ -13,10 +13,10 @@ import '../services/reminder_scheduler.dart';
 /// repository. Screens observe it through [ListenableBuilder] or via
 /// callbacks wired up by [AppShell].
 class WorkspaceController extends ChangeNotifier {
-  WorkspaceController({required WorkTrackerRepository repository})
+  WorkspaceController({required GroveRepository repository})
     : _repository = repository;
 
-  final WorkTrackerRepository _repository;
+  final GroveRepository _repository;
   Future<void> _persistenceQueue = Future<void>.value();
 
   List<WorkEntry> _entries = const [];
@@ -267,6 +267,15 @@ class WorkspaceController extends ChangeNotifier {
     await _restoreTimerState();
     if (!_needsWorkspaceSetup) {
       unawaited(LocalBackupService.runDaily(workspaceSnapshot()));
+      // Re-post the reminder on every launch: it keeps the notification on the
+      // current channel id after the rename and follows timezone changes.
+      unawaited(
+        ReminderScheduler.schedule(
+          enabled: _remindersEnabled,
+          hour: _reminderHour,
+          minute: _reminderMinute,
+        ),
+      );
     }
     notifyListeners();
   }
@@ -504,7 +513,7 @@ class WorkspaceController extends ChangeNotifier {
   }) async {
     await _persistenceQueue;
     final repository = _repository;
-    if (repository case final WorkTrackerQueryRepository queryRepository) {
+    if (repository case final GroveQueryRepository queryRepository) {
       return queryRepository.queryEntries(
         from: from,
         through: through,

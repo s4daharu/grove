@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../data/work_tracker_repository.dart';
+import '../data/grove_repository.dart';
 import '../data/workspace_backup.dart';
 import '../models/work_entry.dart';
 import '../services/local_backup_service.dart';
@@ -219,7 +219,7 @@ class _AppShellState extends State<AppShell>
                 mimeType: 'application/json',
               ),
             ],
-            fileNameOverrides: const ['work_tracker_backup.json'],
+            fileNameOverrides: const ['grove_backup.json'],
           ),
         );
         if (mounted) {

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:work_tracker/data/work_tracker_repository.dart';
-import 'package:work_tracker/services/google_drive_backup_service.dart';
-import 'package:work_tracker/widgets/google_drive_backups_sheet.dart';
+import 'package:grove/data/grove_repository.dart';
+import 'package:grove/services/google_drive_backup_service.dart';
+import 'package:grove/widgets/google_drive_backups_sheet.dart';
 
 class FakeDriveBackupStore implements DriveBackupStore {
   @override

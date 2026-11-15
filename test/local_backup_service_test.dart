@@ -2,16 +2,16 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:work_tracker/data/work_tracker_repository.dart';
-import 'package:work_tracker/data/workspace_backup.dart';
-import 'package:work_tracker/models/work_entry.dart';
-import 'package:work_tracker/services/local_backup_service.dart';
+import 'package:grove/data/grove_repository.dart';
+import 'package:grove/data/workspace_backup.dart';
+import 'package:grove/models/work_entry.dart';
+import 'package:grove/services/local_backup_service.dart';
 
 void main() {
   late Directory directory;
 
   setUp(() async {
-    directory = await Directory.systemTemp.createTemp('work_tracker_backups');
+    directory = await Directory.systemTemp.createTemp('grove_backups');
     LocalBackupService.debugDirectoryOverride = directory;
   });
 

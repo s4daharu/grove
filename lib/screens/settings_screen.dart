@@ -209,12 +209,12 @@ class SettingsScreen extends StatelessWidget {
                   _SettingsTile(
                     icon: Icons.info_outline_rounded,
                     title: 'About Grove',
-                    subtitle: 'Version 0.3.1',
+                    subtitle: 'Version 0.4.0',
                     onTap: () {
                       showAboutDialog(
                         context: context,
                         applicationName: 'Grove',
-                        applicationVersion: '0.3.1',
+                        applicationVersion: '0.4.0',
                         applicationIcon: Icon(
                           Icons.insights_rounded,
                           color: Theme.of(context).appForest,

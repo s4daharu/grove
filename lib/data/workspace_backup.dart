@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 
-import 'work_tracker_repository.dart';
+import 'grove_repository.dart';
 
 class WorkspaceBackup {
   const WorkspaceBackup._();
@@ -45,7 +45,7 @@ class WorkspaceBackup {
 
   static Future<bool> saveToDevice(
     WorkspaceSnapshot snapshot, {
-    String fileName = 'work_tracker_backup.json',
+    String fileName = 'grove_backup.json',
   }) async {
     final path = await FilePicker.platform.saveFile(
       fileName: fileName,

@@ -3,7 +3,7 @@
   Auto Backup rules for devices running Android 11 or lower.
   Android 12+ reads data_extraction_rules.xml instead; keep both in sync.
 
-  The drift database (work_tracker.sqlite) and the local JSON snapshots
+  The drift database (grove.sqlite) and the local JSON snapshots
   (backups/) live in <data dir>/app_flutter, which the "root" domain
   covers. The live focus timer is deliberately excluded: it is device-local
   state, and restoring a stale running session on another device would be

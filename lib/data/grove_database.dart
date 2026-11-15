@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../models/work_entry.dart';
 
-part 'work_tracker_database.g.dart';
+part 'grove_database.g.dart';
 
 @DataClassName('WorkEntryRow')
 @TableIndex(name: 'work_entries_date', columns: {#date})
@@ -72,10 +76,76 @@ class DatabaseWorkspace {
 @DriftDatabase(
   tables: [WorkEntries, Projects, WorkspaceSettings],
 )
-class WorkTrackerDatabase extends _$WorkTrackerDatabase {
-  WorkTrackerDatabase(super.e);
+class GroveDatabase extends _$GroveDatabase {
+  GroveDatabase(super.e);
 
-  WorkTrackerDatabase.defaults() : super(driftDatabase(name: 'work_tracker'));
+  GroveDatabase.defaults()
+    : super(
+        driftDatabase(
+          name: databaseName,
+          native: DriftNativeOptions(databasePath: _resolveDatabasePath),
+        ),
+      );
+
+  /// Base name of the SQLite file this release opens.
+  static const databaseName = 'grove';
+
+  /// Base name used before the app was renamed to Grove. The old file is
+  /// adopted once so work logged before the rename stays available.
+  static const legacyDatabaseName = 'work_tracker';
+
+  static Future<String> _resolveDatabasePath() async {
+    final directory = await getApplicationDocumentsDirectory();
+    final target = '${directory.path}/$databaseName.sqlite';
+    try {
+      await adoptLegacyDatabase(directory, target);
+    } catch (error) {
+      debugPrint('Unable to adopt the legacy database file: $error');
+    }
+    return target;
+  }
+
+  /// Copies `<legacy>.sqlite` and its WAL sidecars to [target] when [target]
+  /// does not exist yet.
+  ///
+  /// The main file is published last, so an interrupted copy is retried on the
+  /// next launch instead of opening a half-written database. The pre-rename
+  /// files are removed once the copy is complete so the workspace is not kept
+  /// on disk twice (and resetting the workspace really clears it).
+  @visibleForTesting
+  static Future<void> adoptLegacyDatabase(
+    Directory directory,
+    String target,
+  ) async {
+    if (await File(target).exists()) return;
+    final source = '${directory.path}/$legacyDatabaseName.sqlite';
+    if (!await File(source).exists()) return;
+
+    const suffixes = ['-shm', '-wal', ''];
+    for (final suffix in suffixes) {
+      final part = File('$source$suffix');
+      if (!await part.exists()) continue;
+      final staged = File('$target.migrating$suffix');
+      if (await staged.exists()) await staged.delete();
+      await part.copy(staged.path);
+    }
+    for (final suffix in suffixes) {
+      final staged = File('$target.migrating$suffix');
+      if (!await staged.exists()) continue;
+      final published = File('$target$suffix');
+      if (await published.exists()) await published.delete();
+      await staged.rename(published.path);
+    }
+    for (final suffix in suffixes) {
+      final original = File('$source$suffix');
+      if (!await original.exists()) continue;
+      try {
+        await original.delete();
+      } catch (error) {
+        debugPrint('Unable to remove the legacy database file: $error');
+      }
+    }
+  }
 
   @override
   int get schemaVersion => 5;

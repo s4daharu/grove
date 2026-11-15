@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/work_entry.dart';
-import 'work_tracker_database.dart';
+import 'grove_database.dart';
 
 class WorkspaceSnapshot {
   const WorkspaceSnapshot({
@@ -224,7 +224,7 @@ class WorkspaceSnapshot {
   }
 }
 
-abstract interface class WorkTrackerRepository {
+abstract interface class GroveRepository {
   Future<WorkspaceSnapshot> load();
 
   Future<void> saveWorkspace(WorkspaceSnapshot snapshot);
@@ -232,7 +232,7 @@ abstract interface class WorkTrackerRepository {
   Future<void> clear();
 }
 
-abstract interface class WorkTrackerQueryRepository {
+abstract interface class GroveQueryRepository {
   Future<List<WorkEntry>> queryEntries({
     DateTime? from,
     DateTime? through,
@@ -242,8 +242,8 @@ abstract interface class WorkTrackerQueryRepository {
   });
 }
 
-class InMemoryWorkTrackerRepository implements WorkTrackerRepository {
-  InMemoryWorkTrackerRepository({WorkspaceSnapshot? snapshot})
+class InMemoryGroveRepository implements GroveRepository {
+  InMemoryGroveRepository({WorkspaceSnapshot? snapshot})
     : _snapshot = snapshot ?? const WorkspaceSnapshot();
 
   WorkspaceSnapshot _snapshot;
@@ -297,25 +297,38 @@ class _LegacyWorkspaceCandidate {
   }
 }
 
-class DriftWorkTrackerRepository
-    implements WorkTrackerRepository, WorkTrackerQueryRepository {
-  DriftWorkTrackerRepository({
-    WorkTrackerDatabase? database,
+class DriftGroveRepository
+    implements GroveRepository, GroveQueryRepository {
+  DriftGroveRepository({
+    GroveDatabase? database,
     SharedPreferencesAsync? preferences,
     Future<SharedPreferences>? legacyPreferences,
-  }) : _database = database ?? WorkTrackerDatabase.defaults(),
+  }) : _database = database ?? GroveDatabase.defaults(),
        _preferences =
            preferences ?? (database == null ? SharedPreferencesAsync() : null),
        _legacyPreferences =
            legacyPreferences ??
            (database == null ? SharedPreferences.getInstance() : null);
 
-  static const _workspaceKey = 'work_tracker.workspace.v2';
-  static const _entriesKey = 'work_tracker.entries.v1';
-  static const _projectsKey = 'work_tracker.projects.v1';
-  static const _weeklyGoalKey = 'work_tracker.weekly_goal_hours';
-  static const _weekStartsMondayKey = 'work_tracker.week_starts_monday';
-  static const _remindersEnabledKey = 'work_tracker.reminders_enabled';
+  static const _workspaceKey = 'grove.workspace.v2';
+  static const _entriesKey = 'grove.entries.v1';
+  static const _projectsKey = 'grove.projects.v1';
+  static const _weeklyGoalKey = 'grove.weekly_goal_hours';
+  static const _weekStartsMondayKey = 'grove.week_starts_monday';
+  static const _remindersEnabledKey = 'grove.reminders_enabled';
+
+  /// Workspace keys as they were stored before the app was renamed to Grove,
+  /// mapped to their current names. They are still read and cleared so an
+  /// upgrade keeps the pending snapshot.
+  static const _preRenameKeys = {
+    'work_tracker.workspace.v2': _workspaceKey,
+    'work_tracker.entries.v1': _entriesKey,
+    'work_tracker.projects.v1': _projectsKey,
+    'work_tracker.weekly_goal_hours': _weeklyGoalKey,
+    'work_tracker.week_starts_monday': _weekStartsMondayKey,
+    'work_tracker.reminders_enabled': _remindersEnabledKey,
+  };
+
   static const _legacyKeys = {
     _workspaceKey,
     _entriesKey,
@@ -325,7 +338,16 @@ class DriftWorkTrackerRepository
     _remindersEnabledKey,
   };
 
-  final WorkTrackerDatabase _database;
+  static final _preRenameKeyFor = {
+    for (final entry in _preRenameKeys.entries) entry.value: entry.key,
+  };
+
+  static final _allLegacyKeys = {
+    ..._legacyKeys,
+    ..._preRenameKeys.keys,
+  };
+
+  final GroveDatabase _database;
   final SharedPreferencesAsync? _preferences;
   final Future<SharedPreferences>? _legacyPreferences;
   Future<void>? _ready;
@@ -450,7 +472,7 @@ class DriftWorkTrackerRepository
 
     final preferences = _preferences;
     if (preferences != null) {
-      final keys = await preferences.getKeys(allowList: _legacyKeys);
+      final keys = await preferences.getKeys(allowList: _allLegacyKeys);
       if (keys.isNotEmpty) {
         await readCandidate(_readAsyncLegacyWorkspace(preferences));
       }
@@ -460,7 +482,7 @@ class DriftWorkTrackerRepository
         ? null
         : await _legacyPreferences;
     if (legacyPreferences != null &&
-        legacyPreferences.getKeys().intersection(_legacyKeys).isNotEmpty) {
+        legacyPreferences.getKeys().intersection(_allLegacyKeys).isNotEmpty) {
       await readCandidate(_readLegacyPreferencesWorkspace(legacyPreferences));
     }
 
@@ -477,7 +499,7 @@ class DriftWorkTrackerRepository
   Future<_LegacyWorkspaceCandidate> _readAsyncLegacyWorkspace(
     SharedPreferencesAsync preferences,
   ) async {
-    final encodedWorkspace = await _asyncString(preferences, _workspaceKey);
+    final encodedWorkspace = await _asyncStringFor(preferences, _workspaceKey);
     if (encodedWorkspace != null) {
       final decoded = jsonDecode(encodedWorkspace);
       if (decoded is! Map) {
@@ -489,17 +511,17 @@ class DriftWorkTrackerRepository
     }
 
     return _LegacyWorkspaceCandidate(
-      entries: _decodeEntries(await _asyncString(preferences, _entriesKey)),
-      projects: await _asyncStringList(preferences, _projectsKey),
-      weekStartsMonday: await _asyncBool(preferences, _weekStartsMondayKey),
-      remindersEnabled: await _asyncBool(preferences, _remindersEnabledKey),
+      entries: _decodeEntries(await _asyncStringFor(preferences, _entriesKey)),
+      projects: await _asyncStringListFor(preferences, _projectsKey),
+      weekStartsMonday: await _asyncBoolFor(preferences, _weekStartsMondayKey),
+      remindersEnabled: await _asyncBoolFor(preferences, _remindersEnabledKey),
     );
   }
 
   Future<_LegacyWorkspaceCandidate> _readLegacyPreferencesWorkspace(
     SharedPreferences preferences,
   ) async {
-    final encodedWorkspace = _legacyString(preferences, _workspaceKey);
+    final encodedWorkspace = _legacyStringFor(preferences, _workspaceKey);
     if (encodedWorkspace != null) {
       final decoded = jsonDecode(encodedWorkspace);
       if (decoded is! Map) {
@@ -511,10 +533,10 @@ class DriftWorkTrackerRepository
     }
 
     return _LegacyWorkspaceCandidate(
-      entries: _decodeEntries(_legacyString(preferences, _entriesKey)),
-      projects: _legacyStringList(preferences, _projectsKey),
-      weekStartsMonday: _legacyBool(preferences, _weekStartsMondayKey),
-      remindersEnabled: _legacyBool(preferences, _remindersEnabledKey),
+      entries: _decodeEntries(_legacyStringFor(preferences, _entriesKey)),
+      projects: _legacyStringListFor(preferences, _projectsKey),
+      weekStartsMonday: _legacyBoolFor(preferences, _weekStartsMondayKey),
+      remindersEnabled: _legacyBoolFor(preferences, _remindersEnabledKey),
     );
   }
 
@@ -564,7 +586,7 @@ class DriftWorkTrackerRepository
     Object? firstError;
     StackTrace? firstStackTrace;
     try {
-      await _preferences?.clear(allowList: _legacyKeys);
+      await _preferences?.clear(allowList: _allLegacyKeys);
     } catch (error, stackTrace) {
       firstError ??= error;
       firstStackTrace ??= stackTrace;
@@ -573,7 +595,7 @@ class DriftWorkTrackerRepository
         ? null
         : await _legacyPreferences;
     if (legacyPreferences != null) {
-      for (final key in _legacyKeys) {
+      for (final key in _allLegacyKeys) {
         try {
           await legacyPreferences.remove(key);
         } catch (error, stackTrace) {
@@ -614,6 +636,49 @@ class DriftWorkTrackerRepository
       weeklyGoalHours: completeSnapshot.weeklyGoalHours,
       initialized: completeSnapshot.workspaceInitialized,
     );
+  }
+
+  /// Reads [key], falling back to the name it had before the Grove rename.
+  Future<String?> _asyncStringFor(
+    SharedPreferencesAsync preferences,
+    String key,
+  ) async {
+    return await _asyncString(preferences, key) ??
+        await _asyncString(preferences, _preRenameKeyFor[key] ?? key);
+  }
+
+  Future<List<String>?> _asyncStringListFor(
+    SharedPreferencesAsync preferences,
+    String key,
+  ) async {
+    return await _asyncStringList(preferences, key) ??
+        await _asyncStringList(preferences, _preRenameKeyFor[key] ?? key);
+  }
+
+  Future<bool?> _asyncBoolFor(
+    SharedPreferencesAsync preferences,
+    String key,
+  ) async {
+    return await _asyncBool(preferences, key) ??
+        await _asyncBool(preferences, _preRenameKeyFor[key] ?? key);
+  }
+
+  String? _legacyStringFor(SharedPreferences preferences, String key) {
+    return _legacyString(preferences, key) ??
+        _legacyString(preferences, _preRenameKeyFor[key] ?? key);
+  }
+
+  List<String>? _legacyStringListFor(
+    SharedPreferences preferences,
+    String key,
+  ) {
+    return _legacyStringList(preferences, key) ??
+        _legacyStringList(preferences, _preRenameKeyFor[key] ?? key);
+  }
+
+  bool? _legacyBoolFor(SharedPreferences preferences, String key) {
+    return _legacyBool(preferences, key) ??
+        _legacyBool(preferences, _preRenameKeyFor[key] ?? key);
   }
 
   Future<String?> _asyncString(
@@ -703,8 +768,8 @@ class DriftWorkTrackerRepository
   }
 }
 
-@Deprecated('Use DriftWorkTrackerRepository for production storage.')
-class SharedPreferencesWorkTrackerRepository
-    extends DriftWorkTrackerRepository {
-  SharedPreferencesWorkTrackerRepository({super.preferences});
+@Deprecated('Use DriftGroveRepository for production storage.')
+class SharedPreferencesGroveRepository
+    extends DriftGroveRepository {
+  SharedPreferencesGroveRepository({super.preferences});
 }

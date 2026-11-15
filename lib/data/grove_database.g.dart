@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'work_tracker_database.dart';
+part of 'grove_database.dart';
 
 // ignore_for_file: type=lint
 class $WorkEntriesTable extends WorkEntries
@@ -1202,9 +1202,9 @@ class WorkspaceSettingsCompanion extends UpdateCompanion<WorkspaceSetting> {
   }
 }
 
-abstract class _$WorkTrackerDatabase extends GeneratedDatabase {
-  _$WorkTrackerDatabase(QueryExecutor e) : super(e);
-  $WorkTrackerDatabaseManager get managers => $WorkTrackerDatabaseManager(this);
+abstract class _$GroveDatabase extends GeneratedDatabase {
+  _$GroveDatabase(QueryExecutor e) : super(e);
+  $GroveDatabaseManager get managers => $GroveDatabaseManager(this);
   late final $WorkEntriesTable workEntries = $WorkEntriesTable(this);
   late final $ProjectsTable projects = $ProjectsTable(this);
   late final $WorkspaceSettingsTable workspaceSettings =
@@ -1264,7 +1264,7 @@ typedef $$WorkEntriesTableUpdateCompanionBuilder =
     });
 
 class $$WorkEntriesTableFilterComposer
-    extends Composer<_$WorkTrackerDatabase, $WorkEntriesTable> {
+    extends Composer<_$GroveDatabase, $WorkEntriesTable> {
   $$WorkEntriesTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -1309,7 +1309,7 @@ class $$WorkEntriesTableFilterComposer
 }
 
 class $$WorkEntriesTableOrderingComposer
-    extends Composer<_$WorkTrackerDatabase, $WorkEntriesTable> {
+    extends Composer<_$GroveDatabase, $WorkEntriesTable> {
   $$WorkEntriesTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -1354,7 +1354,7 @@ class $$WorkEntriesTableOrderingComposer
 }
 
 class $$WorkEntriesTableAnnotationComposer
-    extends Composer<_$WorkTrackerDatabase, $WorkEntriesTable> {
+    extends Composer<_$GroveDatabase, $WorkEntriesTable> {
   $$WorkEntriesTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -1389,7 +1389,7 @@ class $$WorkEntriesTableAnnotationComposer
 class $$WorkEntriesTableTableManager
     extends
         RootTableManager<
-          _$WorkTrackerDatabase,
+          _$GroveDatabase,
           $WorkEntriesTable,
           WorkEntryRow,
           $$WorkEntriesTableFilterComposer,
@@ -1399,19 +1399,13 @@ class $$WorkEntriesTableTableManager
           $$WorkEntriesTableUpdateCompanionBuilder,
           (
             WorkEntryRow,
-            BaseReferences<
-              _$WorkTrackerDatabase,
-              $WorkEntriesTable,
-              WorkEntryRow
-            >,
+            BaseReferences<_$GroveDatabase, $WorkEntriesTable, WorkEntryRow>,
           ),
           WorkEntryRow,
           PrefetchHooks Function()
         > {
-  $$WorkEntriesTableTableManager(
-    _$WorkTrackerDatabase db,
-    $WorkEntriesTable table,
-  ) : super(
+  $$WorkEntriesTableTableManager(_$GroveDatabase db, $WorkEntriesTable table)
+    : super(
         TableManagerState(
           db: db,
           table: table,
@@ -1471,7 +1465,7 @@ class $$WorkEntriesTableTableManager
 
 typedef $$WorkEntriesTableProcessedTableManager =
     ProcessedTableManager<
-      _$WorkTrackerDatabase,
+      _$GroveDatabase,
       $WorkEntriesTable,
       WorkEntryRow,
       $$WorkEntriesTableFilterComposer,
@@ -1481,7 +1475,7 @@ typedef $$WorkEntriesTableProcessedTableManager =
       $$WorkEntriesTableUpdateCompanionBuilder,
       (
         WorkEntryRow,
-        BaseReferences<_$WorkTrackerDatabase, $WorkEntriesTable, WorkEntryRow>,
+        BaseReferences<_$GroveDatabase, $WorkEntriesTable, WorkEntryRow>,
       ),
       WorkEntryRow,
       PrefetchHooks Function()
@@ -1500,7 +1494,7 @@ typedef $$ProjectsTableUpdateCompanionBuilder =
     });
 
 class $$ProjectsTableFilterComposer
-    extends Composer<_$WorkTrackerDatabase, $ProjectsTable> {
+    extends Composer<_$GroveDatabase, $ProjectsTable> {
   $$ProjectsTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -1520,7 +1514,7 @@ class $$ProjectsTableFilterComposer
 }
 
 class $$ProjectsTableOrderingComposer
-    extends Composer<_$WorkTrackerDatabase, $ProjectsTable> {
+    extends Composer<_$GroveDatabase, $ProjectsTable> {
   $$ProjectsTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -1540,7 +1534,7 @@ class $$ProjectsTableOrderingComposer
 }
 
 class $$ProjectsTableAnnotationComposer
-    extends Composer<_$WorkTrackerDatabase, $ProjectsTable> {
+    extends Composer<_$GroveDatabase, $ProjectsTable> {
   $$ProjectsTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -1558,7 +1552,7 @@ class $$ProjectsTableAnnotationComposer
 class $$ProjectsTableTableManager
     extends
         RootTableManager<
-          _$WorkTrackerDatabase,
+          _$GroveDatabase,
           $ProjectsTable,
           Project,
           $$ProjectsTableFilterComposer,
@@ -1566,14 +1560,11 @@ class $$ProjectsTableTableManager
           $$ProjectsTableAnnotationComposer,
           $$ProjectsTableCreateCompanionBuilder,
           $$ProjectsTableUpdateCompanionBuilder,
-          (
-            Project,
-            BaseReferences<_$WorkTrackerDatabase, $ProjectsTable, Project>,
-          ),
+          (Project, BaseReferences<_$GroveDatabase, $ProjectsTable, Project>),
           Project,
           PrefetchHooks Function()
         > {
-  $$ProjectsTableTableManager(_$WorkTrackerDatabase db, $ProjectsTable table)
+  $$ProjectsTableTableManager(_$GroveDatabase db, $ProjectsTable table)
     : super(
         TableManagerState(
           db: db,
@@ -1614,7 +1605,7 @@ class $$ProjectsTableTableManager
 
 typedef $$ProjectsTableProcessedTableManager =
     ProcessedTableManager<
-      _$WorkTrackerDatabase,
+      _$GroveDatabase,
       $ProjectsTable,
       Project,
       $$ProjectsTableFilterComposer,
@@ -1622,7 +1613,7 @@ typedef $$ProjectsTableProcessedTableManager =
       $$ProjectsTableAnnotationComposer,
       $$ProjectsTableCreateCompanionBuilder,
       $$ProjectsTableUpdateCompanionBuilder,
-      (Project, BaseReferences<_$WorkTrackerDatabase, $ProjectsTable, Project>),
+      (Project, BaseReferences<_$GroveDatabase, $ProjectsTable, Project>),
       Project,
       PrefetchHooks Function()
     >;
@@ -1650,7 +1641,7 @@ typedef $$WorkspaceSettingsTableUpdateCompanionBuilder =
     });
 
 class $$WorkspaceSettingsTableFilterComposer
-    extends Composer<_$WorkTrackerDatabase, $WorkspaceSettingsTable> {
+    extends Composer<_$GroveDatabase, $WorkspaceSettingsTable> {
   $$WorkspaceSettingsTableFilterComposer({
     required super.$db,
     required super.$table,
@@ -1700,7 +1691,7 @@ class $$WorkspaceSettingsTableFilterComposer
 }
 
 class $$WorkspaceSettingsTableOrderingComposer
-    extends Composer<_$WorkTrackerDatabase, $WorkspaceSettingsTable> {
+    extends Composer<_$GroveDatabase, $WorkspaceSettingsTable> {
   $$WorkspaceSettingsTableOrderingComposer({
     required super.$db,
     required super.$table,
@@ -1750,7 +1741,7 @@ class $$WorkspaceSettingsTableOrderingComposer
 }
 
 class $$WorkspaceSettingsTableAnnotationComposer
-    extends Composer<_$WorkTrackerDatabase, $WorkspaceSettingsTable> {
+    extends Composer<_$GroveDatabase, $WorkspaceSettingsTable> {
   $$WorkspaceSettingsTableAnnotationComposer({
     required super.$db,
     required super.$table,
@@ -1798,7 +1789,7 @@ class $$WorkspaceSettingsTableAnnotationComposer
 class $$WorkspaceSettingsTableTableManager
     extends
         RootTableManager<
-          _$WorkTrackerDatabase,
+          _$GroveDatabase,
           $WorkspaceSettingsTable,
           WorkspaceSetting,
           $$WorkspaceSettingsTableFilterComposer,
@@ -1809,7 +1800,7 @@ class $$WorkspaceSettingsTableTableManager
           (
             WorkspaceSetting,
             BaseReferences<
-              _$WorkTrackerDatabase,
+              _$GroveDatabase,
               $WorkspaceSettingsTable,
               WorkspaceSetting
             >,
@@ -1818,7 +1809,7 @@ class $$WorkspaceSettingsTableTableManager
           PrefetchHooks Function()
         > {
   $$WorkspaceSettingsTableTableManager(
-    _$WorkTrackerDatabase db,
+    _$GroveDatabase db,
     $WorkspaceSettingsTable table,
   ) : super(
         TableManagerState(
@@ -1883,7 +1874,7 @@ class $$WorkspaceSettingsTableTableManager
 
 typedef $$WorkspaceSettingsTableProcessedTableManager =
     ProcessedTableManager<
-      _$WorkTrackerDatabase,
+      _$GroveDatabase,
       $WorkspaceSettingsTable,
       WorkspaceSetting,
       $$WorkspaceSettingsTableFilterComposer,
@@ -1894,7 +1885,7 @@ typedef $$WorkspaceSettingsTableProcessedTableManager =
       (
         WorkspaceSetting,
         BaseReferences<
-          _$WorkTrackerDatabase,
+          _$GroveDatabase,
           $WorkspaceSettingsTable,
           WorkspaceSetting
         >,
@@ -1903,9 +1894,9 @@ typedef $$WorkspaceSettingsTableProcessedTableManager =
       PrefetchHooks Function()
     >;
 
-class $WorkTrackerDatabaseManager {
-  final _$WorkTrackerDatabase _db;
-  $WorkTrackerDatabaseManager(this._db);
+class $GroveDatabaseManager {
+  final _$GroveDatabase _db;
+  $GroveDatabaseManager(this._db);
   $$WorkEntriesTableTableManager get workEntries =>
       $$WorkEntriesTableTableManager(_db, _db.workEntries);
   $$ProjectsTableTableManager get projects =>

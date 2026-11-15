@@ -20,6 +20,16 @@ class NotificationService {
   static const liveTimerNotificationId = 1002;
   static const liveTimerPayload = 'live_timer';
 
+  static const reminderChannelId = 'grove.reminders';
+  static const liveTimerChannelId = 'grove.timer';
+
+  /// Channel ids used before the app was renamed to Grove. They are removed on
+  /// startup so Android's notification settings do not list duplicates.
+  static const _retiredChannelIds = [
+    'work_tracker.reminders',
+    'work_tracker.timer',
+  ];
+
   static const pauseActionId = 'timer_pause';
   static const resumeActionId = 'timer_resume';
   static const saveActionId = 'timer_save';
@@ -41,12 +51,27 @@ class NotificationService {
   static Future<void> _runBootstrap() async {
     try {
       await ensureInitialized();
+      await _deleteRetiredChannels();
       final details = await _plugin.getNotificationAppLaunchDetails();
       if (details?.didNotificationLaunchApp ?? false) {
         _launchAction = details?.notificationResponse?.actionId;
       }
     } catch (error) {
       debugPrint('Notification bootstrap unavailable: $error');
+    }
+  }
+
+  static Future<void> _deleteRetiredChannels() async {
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    for (final channelId in _retiredChannelIds) {
+      try {
+        await android?.deleteNotificationChannel(channelId: channelId);
+      } catch (error) {
+        debugPrint('Unable to delete a retired notification channel: $error');
+      }
     }
   }
 
@@ -85,7 +110,9 @@ class NotificationService {
     try {
       await _plugin.cancel(id: reminderNotificationId);
       if (!enabled) return;
-      await ensureInitialized();
+      // bootstrap() removes the channels retired by the rename before the
+      // reminder is re-posted on the current one.
+      await bootstrap();
       final android = _plugin
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
@@ -98,7 +125,7 @@ class NotificationService {
         scheduledDate: _nextOccurrence(hour, minute),
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
-            'work_tracker.reminders',
+            reminderChannelId,
             'Grove reminders',
             channelDescription: 'Daily reminder to log completed work',
             importance: Importance.defaultImportance,
@@ -137,7 +164,7 @@ class NotificationService {
             : 'Paused at ${_formatClock(elapsed)} · $detail',
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            'work_tracker.timer',
+            liveTimerChannelId,
             'Grove timer',
             channelDescription: 'Ongoing status of the live focus timer',
             importance: Importance.low,

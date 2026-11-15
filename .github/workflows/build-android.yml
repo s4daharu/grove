@@ -201,16 +201,16 @@ jobs:
             echo "Repository signing secrets not configured. Generating temporary CI release keystore..."
             keytool -genkeypair -v \
               -keystore android/keystore/release.jks \
-              -alias work_tracker \
+              -alias grove \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -storepass worktracker \
-              -keypass worktracker \
-              -dname "CN=WorkTracker, OU=CI, O=WorkTracker, L=Unknown, ST=Unknown, C=US"
-            echo "SIGNING_STORE_PASSWORD=worktracker" >> $GITHUB_ENV
-            echo "SIGNING_KEY_ALIAS=work_tracker" >> $GITHUB_ENV
-            echo "SIGNING_KEY_PASSWORD=worktracker" >> $GITHUB_ENV
+              -storepass grove \
+              -keypass grove \
+              -dname "CN=Grove, OU=CI, O=Grove, L=Unknown, ST=Unknown, C=US"
+            echo "SIGNING_STORE_PASSWORD=grove" >> $GITHUB_ENV
+            echo "SIGNING_KEY_ALIAS=grove" >> $GITHUB_ENV
+            echo "SIGNING_KEY_PASSWORD=grove" >> $GITHUB_ENV
             echo "custom_keystore=false" >> $GITHUB_OUTPUT
             echo "### ℹ️ Signing Notice" >> $GITHUB_STEP_SUMMARY
             echo "This build used a CI-generated keystore because GitHub repository secrets are not configured. To use your custom release keystore, add \`RELEASE_KEYSTORE_BASE64\`, \`RELEASE_STORE_PASSWORD\`, \`RELEASE_KEY_ALIAS\`, and \`RELEASE_KEY_PASSWORD\` under repository Settings > Secrets and variables > Actions." >> $GITHUB_STEP_SUMMARY

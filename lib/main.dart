@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'data/work_tracker_repository.dart';
+import 'data/grove_repository.dart';
 import 'screens/app_shell.dart';
 import 'screens/workspace_controller.dart';
 import 'services/notification_service.dart';
@@ -10,19 +10,19 @@ import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(WorkTrackerApp(repository: DriftWorkTrackerRepository()));
+  runApp(GroveApp(repository: DriftGroveRepository()));
 }
 
-class WorkTrackerApp extends StatefulWidget {
-  const WorkTrackerApp({this.repository, super.key});
+class GroveApp extends StatefulWidget {
+  const GroveApp({this.repository, super.key});
 
-  final WorkTrackerRepository? repository;
+  final GroveRepository? repository;
 
   @override
-  State<WorkTrackerApp> createState() => _WorkTrackerAppState();
+  State<GroveApp> createState() => _GroveAppState();
 }
 
-class _WorkTrackerAppState extends State<WorkTrackerApp> {
+class _GroveAppState extends State<GroveApp> {
   late final WorkspaceController _workspace;
 
   @override
@@ -30,7 +30,7 @@ class _WorkTrackerAppState extends State<WorkTrackerApp> {
     super.initState();
     unawaited(NotificationService.bootstrap());
     _workspace = WorkspaceController(
-      repository: widget.repository ?? InMemoryWorkTrackerRepository(),
+      repository: widget.repository ?? InMemoryGroveRepository(),
     )..load();
   }
 

@@ -35,7 +35,7 @@ val hasReleaseKeystore = !releaseStoreFile.isNullOrBlank() && (
 )
 
 android {
-    namespace = "com.worktracker.app"
+    namespace = "com.grove.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -62,8 +62,7 @@ android {
     }
 
     defaultConfig {
-        // Android update identity. The namespace above intentionally stays
-        // com.worktracker.app — it is the internal class package only.
+        // Android update identity, kept in sync with the Gradle namespace.
         applicationId = "com.grove.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion

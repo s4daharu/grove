@@ -9,13 +9,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
-import 'package:work_tracker/data/work_tracker_database.dart';
-import 'package:work_tracker/data/work_tracker_repository.dart';
-import 'package:work_tracker/data/workspace_backup.dart';
-import 'package:work_tracker/main.dart';
-import 'package:work_tracker/models/work_entry.dart';
+import 'package:grove/data/grove_database.dart';
+import 'package:grove/data/grove_repository.dart';
+import 'package:grove/data/workspace_backup.dart';
+import 'package:grove/main.dart';
+import 'package:grove/models/work_entry.dart';
 
-class _SetupRepository implements WorkTrackerRepository {
+class _SetupRepository implements GroveRepository {
   _SetupRepository(this.snapshot);
 
   WorkspaceSnapshot snapshot;
@@ -124,9 +124,9 @@ void main() {
   test(
     'stores a workspace in normalized SQLite tables and filters indexed data',
     () async {
-      final database = WorkTrackerDatabase(NativeDatabase.memory());
+      final database = GroveDatabase(NativeDatabase.memory());
       addTearDown(database.close);
-      final repository = DriftWorkTrackerRepository(database: database);
+      final repository = DriftGroveRepository(database: database);
       final snapshot = WorkspaceSnapshot(
         entries: [_entry(), _entry(id: 'sample-1')],
         projects: ['Real project'],
@@ -150,7 +150,7 @@ void main() {
   test(
     'migrates a schema v2 database by dropping removed columns',
     () async {
-      final database = WorkTrackerDatabase(
+      final database = GroveDatabase(
         NativeDatabase.memory(
           setup: (raw) async {
             raw.execute(
@@ -208,7 +208,7 @@ void main() {
       );
       addTearDown(database.close);
 
-      final repository = DriftWorkTrackerRepository(database: database);
+      final repository = DriftGroveRepository(database: database);
       final restored = await repository.load();
 
       expect(restored.entries, hasLength(1));
@@ -247,9 +247,9 @@ void main() {
         SharedPreferencesAsyncPlatform.instance = null;
       });
 
-      final database = WorkTrackerDatabase(NativeDatabase.memory());
+      final database = GroveDatabase(NativeDatabase.memory());
       addTearDown(database.close);
-      final repository = DriftWorkTrackerRepository(
+      final repository = DriftGroveRepository(
         database: database,
         preferences: SharedPreferencesAsync(),
         legacyPreferences: Future.value(legacyPreferences),
@@ -283,9 +283,9 @@ void main() {
       SharedPreferencesAsyncPlatform.instance = backend;
       addTearDown(() => SharedPreferencesAsyncPlatform.instance = null);
 
-      final database = WorkTrackerDatabase(NativeDatabase.memory());
+      final database = GroveDatabase(NativeDatabase.memory());
       addTearDown(database.close);
-      final repository = DriftWorkTrackerRepository(
+      final repository = DriftGroveRepository(
         database: database,
         preferences: SharedPreferencesAsync(),
       );
@@ -319,9 +319,9 @@ void main() {
       SharedPreferences.setMockInitialValues({legacyKey: jsonEncode(legacy)});
       final legacyPreferences = await SharedPreferences.getInstance();
 
-      final database = WorkTrackerDatabase(NativeDatabase.memory());
+      final database = GroveDatabase(NativeDatabase.memory());
       addTearDown(database.close);
-      final repository = DriftWorkTrackerRepository(
+      final repository = DriftGroveRepository(
         database: database,
         legacyPreferences: Future.value(legacyPreferences),
       );
@@ -342,9 +342,9 @@ void main() {
       SharedPreferencesAsyncPlatform.instance = backend;
       addTearDown(() => SharedPreferencesAsyncPlatform.instance = null);
 
-      final database = WorkTrackerDatabase(NativeDatabase.memory());
+      final database = GroveDatabase(NativeDatabase.memory());
       addTearDown(database.close);
-      final repository = DriftWorkTrackerRepository(
+      final repository = DriftGroveRepository(
         database: database,
         preferences: SharedPreferencesAsync(),
       );
@@ -363,7 +363,7 @@ void main() {
       const WorkspaceSnapshot(entries: [], projects: [], isInitialized: false),
     );
 
-    await tester.pumpWidget(WorkTrackerApp(repository: repository));
+    await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
     expect(find.text('Start your workspace'), findsOneWidget);
@@ -373,5 +373,64 @@ void main() {
     expect(find.text('GROVE'), findsOneWidget);
     expect(repository.snapshot.isInitialized, isTrue);
     expect(repository.snapshot.entries, isEmpty);
+  });
+
+  group('legacy database file', () {
+    late Directory directory;
+
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp('grove_database');
+    });
+
+    tearDown(() async {
+      if (await directory.exists()) await directory.delete(recursive: true);
+    });
+
+    test('adopts the pre-rename database and its WAL sidecars', () async {
+      final source = '${directory.path}/work_tracker.sqlite';
+      await File(source).writeAsString('main');
+      await File('$source-wal').writeAsString('wal');
+      await File('$source-shm').writeAsString('shm');
+
+      final target = '${directory.path}/grove.sqlite';
+      await GroveDatabase.adoptLegacyDatabase(directory, target);
+
+      expect(await File(target).readAsString(), 'main');
+      expect(await File('$target-wal').readAsString(), 'wal');
+      expect(await File('$target-shm').readAsString(), 'shm');
+      expect(await File(source).exists(), isFalse);
+      expect(await File('$source-wal').exists(), isFalse);
+    });
+
+    test('never overwrites an existing grove database', () async {
+      await File('${directory.path}/work_tracker.sqlite').writeAsString('old');
+      final target = '${directory.path}/grove.sqlite';
+      await File(target).writeAsString('current');
+
+      await GroveDatabase.adoptLegacyDatabase(directory, target);
+
+      expect(await File(target).readAsString(), 'current');
+    });
+
+    test('does nothing without a legacy database', () async {
+      final target = '${directory.path}/grove.sqlite';
+
+      await GroveDatabase.adoptLegacyDatabase(directory, target);
+
+      expect(await File(target).exists(), isFalse);
+    });
+
+    test('resumes from a partial copy', () async {
+      final source = '${directory.path}/work_tracker.sqlite';
+      await File(source).writeAsString('main');
+      await File('$source-wal').writeAsString('wal');
+      final target = '${directory.path}/grove.sqlite';
+      await File('$target.migrating').writeAsString('truncated');
+
+      await GroveDatabase.adoptLegacyDatabase(directory, target);
+
+      expect(await File(target).readAsString(), 'main');
+      expect(await File('$target-wal').readAsString(), 'wal');
+    });
   });
 }

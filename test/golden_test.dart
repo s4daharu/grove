@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:work_tracker/data/work_tracker_repository.dart';
-import 'package:work_tracker/models/work_entry.dart';
-import 'package:work_tracker/screens/home_screen.dart';
-import 'package:work_tracker/screens/insights_screen.dart';
-import 'package:work_tracker/screens/settings_screen.dart';
-import 'package:work_tracker/screens/workspace_controller.dart';
-import 'package:work_tracker/theme/app_theme.dart';
+import 'package:grove/data/grove_repository.dart';
+import 'package:grove/models/work_entry.dart';
+import 'package:grove/screens/home_screen.dart';
+import 'package:grove/screens/insights_screen.dart';
+import 'package:grove/screens/settings_screen.dart';
+import 'package:grove/screens/workspace_controller.dart';
+import 'package:grove/theme/app_theme.dart';
 
 Future<void> _loadTestFonts() async {
   final flutterRoot = Platform.environment['FLUTTER_ROOT'];
@@ -101,7 +101,7 @@ void main() {
       _wrap(
         HomeScreen(
           workspace: WorkspaceController(
-            repository: InMemoryWorkTrackerRepository(),
+            repository: InMemoryGroveRepository(),
           ),
           entries: entries,
           projects: const ['Grove', 'Product team'],
@@ -154,7 +154,7 @@ void main() {
       _wrap(
         HomeScreen(
           workspace: WorkspaceController(
-            repository: InMemoryWorkTrackerRepository(),
+            repository: InMemoryGroveRepository(),
           ),
           entries: entries,
           projects: const ['Grove', 'Product team'],
