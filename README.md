@@ -44,7 +44,7 @@ Run `flutter analyze` and `flutter test` before making a release build.
 
 ## APK builds on GitHub
 
-Pushes to `main` build the normal ARM64 APK. Open the completed **Build Android APK** run under **Actions** and download the APK archive from **Artifacts** within 14 days. A push does not create a GitHub Release. To publish to **Releases**, use **Run workflow** and select the variant, architecture, and size options.
+Pushes to `main` build the normal ARM64 APK. Open the completed **Build Android APK** run under **Actions** and download the APK archive from **Artifacts** within 14 days. After a successful checked build, Grove publishes the verified normal ARM64 APK and its checksum under **Releases** as a prerelease. Automatic publication requires the existing Grove signing certificate; a temporary-key APK stays in **Artifacts**. To publish a stable release or choose other variants and architectures, use **Run workflow**. Automatic prereleases do not send Discord or Telegram messages.
 
 ## Android release signing
 

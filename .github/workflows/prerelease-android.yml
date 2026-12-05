@@ -1,0 +1,124 @@
+name: Grove signed Android prerelease
+
+on:
+  workflow_run:
+    workflows: ["Build Android APK"]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: grove-android-prerelease
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish verified Grove ARM64 prerelease
+    if: >-
+      github.repository == 's4daharu/grove' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      # Do not check out or execute source or files from the upstream build.
+      - name: Verify and publish exact build APK
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ github.event.workflow_run.id }}
+          SOURCE_NUMBER: ${{ github.event.workflow_run.run_number }}
+          SOURCE_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+          GROVE_SIGNER: 5107e2606ead1f73cbfff8075291ac1f589dc831daf139f5e4dc061e1a785211
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "s4daharu/grove" ]]
+          [[ "$SOURCE_RUN" =~ ^[1-9][0-9]*$ ]]
+          [[ "$SOURCE_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          [[ "$SOURCE_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]]
+
+          repo_api="repos/$GITHUB_REPOSITORY"
+          run="$(gh api "$repo_api/actions/runs/$SOURCE_RUN")"
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$SOURCE_SHA" \
+            --argjson number "$SOURCE_NUMBER" --argjson attempt "$SOURCE_ATTEMPT" '
+            .path == ".github/workflows/build-android.yml" and
+            .event == "push" and .head_branch == "main" and
+            .head_repository.full_name == $repo and .head_sha == $sha and
+            .run_number == $number and .run_attempt == $attempt and
+            .status == "completed" and .conclusion == "success"
+          ' <<< "$run" >/dev/null
+
+          suffix="-build-$SOURCE_NUMBER"
+          if [[ "$SOURCE_ATTEMPT" != "1" ]]; then suffix+="-attempt-$SOURCE_ATTEMPT"; fi
+          pattern="^Grove-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)-arm64${suffix}\.apk$"
+          artifact="$(gh api --paginate "$repo_api/actions/runs/$SOURCE_RUN/artifacts" |
+            jq -ers --arg pattern "$pattern" '
+              [.[].artifacts[] | select(.expired == false and (.name | test($pattern)))] |
+              if length == 1 then .[0].name else error("Expected one ARM64 artifact") end
+            ')"
+
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name "$artifact" --dir "$temp"
+          cd "$temp"
+          [[ -f "$artifact" && ! -L "$artifact" ]]
+          [[ "$(find . -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ]]
+
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$build_tools/apksigner" && test -x "$build_tools/aapt"
+          signature="$("$build_tools/apksigner" verify --print-certs "$artifact")"
+          mapfile -t signers < <(sed -nE 's/^(V[0-9]+ )?Signer( #[0-9]+)?: certificate SHA-256 digest: ([0-9a-f]+)$/\3/p' <<< "$signature" | sort -u)
+          [[ "${#signers[@]}" -eq 1 && "${signers[0]}" == "$GROVE_SIGNER" ]]
+          abis="$(unzip -Z1 "$artifact" | awk -F/ '$1 == "lib" && NF > 2 {print $2}' | sort -u)"
+          [[ "$abis" == "arm64-v8a" ]]
+          version="${artifact#Grove-v}"
+          version="${version%-arm64${suffix}.apk}"
+          IFS=. read -r major minor patch <<< "$version"
+          [[ "${#major}" -le 6 ]]
+          code=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
+          [[ "$code" -gt 0 && "$code" -le 2100000000 ]]
+          badging="$("$build_tools/aapt" dump badging "$artifact")"
+          grep -qF "package: name='com.grove.app' versionCode='$code' versionName='$version'" <<< "$badging"
+          sha256sum -- "$artifact" > SHA256SUMS.txt
+
+          tag="${artifact#Grove-}"
+          tag="${tag%.apk}"
+          title="Grove $version ARM64 (build $SOURCE_NUMBER)"
+          gh api "$repo_api/git/matching-refs/tags/$tag" |
+            jq -e --arg ref "refs/tags/$tag" 'all(.[]; .ref != $ref)' >/dev/null
+          gh api --paginate "$repo_api/releases" |
+            jq -es --arg tag "$tag" 'all(.[][]; .tag_name != $tag)' >/dev/null
+          draft="$(gh api --method POST "$repo_api/releases" \
+            -f tag_name="$tag" -f target_commitish="$SOURCE_SHA" -f name="$title" \
+            -f body="Verified Grove ARM64 main build $SOURCE_NUMBER ($SOURCE_SHA)." \
+            -F draft=true -F prerelease=true -f make_latest=false)"
+          release_id="$(jq -er --arg tag "$tag" --arg sha "$SOURCE_SHA" '
+            select(.draft and .prerelease and .tag_name == $tag and .target_commitish == $sha) | .id
+          ' <<< "$draft")"
+          [[ "$release_id" =~ ^[1-9][0-9]*$ ]]
+          gh release upload "$tag" "$artifact" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY"
+          apk_sha="$(cut -d ' ' -f 1 SHA256SUMS.txt)"
+          sums_sha="$(sha256sum SHA256SUMS.txt | cut -d ' ' -f 1)"
+          gh api "$repo_api/releases/$release_id" | jq -e \
+            --arg tag "$tag" --arg sha "$SOURCE_SHA" --arg apk "$artifact" \
+            --arg apk_digest "sha256:$apk_sha" --arg sums_digest "sha256:$sums_sha" '
+              .draft and .prerelease and .tag_name == $tag and .target_commitish == $sha and
+              (.assets | length == 2 and any(.[]; .name == $apk and .digest == $apk_digest) and
+                any(.[]; .name == "SHA256SUMS.txt" and .digest == $sums_digest))
+            ' >/dev/null
+          url="$(gh api --method PATCH "$repo_api/releases/$release_id" \
+            -F draft=false -F prerelease=true -f make_latest=false \
+            --jq 'select(.draft == false and .prerelease == true) | .html_url')"
+          test -n "$url"
+          gh api "$repo_api/git/ref/tags/$tag" |
+            jq -e --arg sha "$SOURCE_SHA" '.object.type == "commit" and .object.sha == $sha' >/dev/null
+          printf 'Signed prerelease: %s\n' "$url" >> "$GITHUB_STEP_SUMMARY"

@@ -157,6 +157,13 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Validate automatic prerelease source
+        if: github.event_name == 'push'
+        run: |
+          python3 -m unittest discover -s tool -p 'test_prerelease_workflow.py'
+          flutter analyze --no-pub
+          flutter test --no-pub
+
       - name: Restore Flutter and Android build caches
         uses: actions/cache@v6
         with:
