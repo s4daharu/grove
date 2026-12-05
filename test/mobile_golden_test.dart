@@ -37,6 +37,7 @@ final _entries = [
 ];
 
 SettingsScreen _settings({bool dark = false}) => SettingsScreen(
+  displayVersion: '0.4.9',
   entries: _entries,
   projects: const ['Grove', 'Client work'],
   weekStartsMonday: true,

@@ -178,6 +178,7 @@ void main() {
     await tester.pumpWidget(
       _wrap(
         SettingsScreen(
+          displayVersion: '0.4.9',
           entries: _goldenEntries(),
           projects: const ['Grove', 'Product team'],
           weekStartsMonday: true,

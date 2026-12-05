@@ -28,6 +28,7 @@ class SettingsScreen extends StatelessWidget {
     required this.reminderMinute,
     required this.themeMode,
     this.weeklyGoalHours = 0,
+    this.displayVersion = kAppVersion,
     required this.onWeekStartChanged,
     required this.onRemindersChanged,
     required this.onReminderTimeChanged,
@@ -53,6 +54,8 @@ class SettingsScreen extends StatelessWidget {
   final int reminderMinute;
   final String themeMode;
   final int weeklyGoalHours;
+  // Keep visual fixtures stable across version-only releases.
+  final String displayVersion;
   final ValueChanged<bool> onWeekStartChanged;
   final ValueChanged<bool> onRemindersChanged;
   final void Function(int hour, int minute) onReminderTimeChanged;
@@ -109,7 +112,7 @@ class SettingsScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Grove $kAppVersion',
+                                    'Grove $displayVersion',
                                     style: Theme.of(
                                       context,
                                     ).textTheme.titleMedium,
@@ -343,7 +346,7 @@ class SettingsScreen extends StatelessWidget {
                           _SettingsTile(
                             icon: Icons.info_outline_rounded,
                             title: 'About Grove',
-                            subtitle: 'Version $kAppVersion',
+                            subtitle: 'Version $displayVersion',
                             onTap: () {
                               showModalBottomSheet<void>(
                                 context: context,
@@ -366,7 +369,7 @@ class SettingsScreen extends StatelessWidget {
                                           context,
                                         ).textTheme.displaySmall,
                                       ),
-                                      const Text('Version $kAppVersion'),
+                                      Text('Version $displayVersion'),
                                       const SizedBox(height: 16),
                                       const Text(
                                         'A quiet space for recording the work you complete and learning where your time goes.',
@@ -375,7 +378,7 @@ class SettingsScreen extends StatelessWidget {
                                         onPressed: () => showLicensePage(
                                           context: context,
                                           applicationName: 'Grove',
-                                          applicationVersion: kAppVersion,
+                                          applicationVersion: displayVersion,
                                         ),
                                         child: const Text(
                                           'Open-source licenses',
