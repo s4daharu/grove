@@ -312,6 +312,7 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
 Future<void> showEntryDetailSheet(
   BuildContext context, {
   required WorkEntry entry,
+  DateTime? dayLabelNow,
   VoidCallback? onEdit,
   VoidCallback? onDuplicate,
   VoidCallback? onDelete,
@@ -326,6 +327,7 @@ Future<void> showEntryDetailSheet(
     ),
     builder: (context) {
       final style = Theme.of(context).grove.category(entry.category);
+      final dateLabel = shortDayLabel(entry.date, now: dayLabelNow);
       return SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
@@ -355,7 +357,7 @@ Future<void> showEntryDetailSheet(
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${entry.project}  ·  ${formatEntryDate(entry.date)}',
+                          '${entry.project}  ·  $dateLabel',
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ],
@@ -382,7 +384,7 @@ Future<void> showEntryDetailSheet(
                   ),
                   _DetailChip(
                     icon: Icons.calendar_today_outlined,
-                    label: formatEntryDate(entry.date),
+                    label: dateLabel,
                   ),
                 ],
               ),

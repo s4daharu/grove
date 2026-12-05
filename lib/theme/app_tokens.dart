@@ -184,6 +184,15 @@ class GroveTokens extends ThemeExtension<GroveTokens> {
       ? 3
       : 4;
   Color heat(int minutes) => heatRamp[heatStep(minutes)];
+  Color heatInk(int minutes) {
+    final background = heat(minutes);
+    final darkInk = GroveTokens.light.ink;
+    final contrast =
+        (background.computeLuminance() + .05) /
+        (darkInk.computeLuminance() + .05);
+    return contrast >= 4.5 ? darkInk : GroveTokens.night.heroText;
+  }
+
   @override
   GroveTokens copyWith({bool? dark}) => GroveTokens(dark: dark ?? this.dark);
   @override

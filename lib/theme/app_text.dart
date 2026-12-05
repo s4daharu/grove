@@ -1,6 +1,16 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppText {
+  // Shared compact chart styles preserve the existing visual density.
+  static const chartDaySize = 12.0;
+  static const chartCompactValueSize = 10.0;
+  static const chartCenterLabelSize = 11.0;
+  static const chartCenterValueSize = 13.0;
+
+  /// Days use readable rows when the compact chart would crowd body text.
+  static bool useChartDayList(TextScaler scaler) =>
+      scaler.scale(body.fontSize!) >= 26;
+
   static const _figures = [FontFeature.tabularFigures()];
   static const numeralXL = TextStyle(
     fontSize: 44,

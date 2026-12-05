@@ -22,6 +22,7 @@ class TimelineScreen extends StatefulWidget {
     required this.entries,
     required this.projects,
     this.weekStartsMonday = true,
+    this.dayLabelNow,
     this.queryEntries,
     this.onAddEntry,
     required this.onEditEntry,
@@ -32,6 +33,7 @@ class TimelineScreen extends StatefulWidget {
   final List<WorkEntry> entries;
   final List<String> projects;
   final bool weekStartsMonday;
+  final DateTime? dayLabelNow;
   final Future<List<WorkEntry>> Function({
     DateTime? from,
     DateTime? through,
@@ -423,6 +425,7 @@ class TimelineScreenState extends State<TimelineScreen> {
                   ),
                   child: _DayHeader(
                     day: day,
+                    now: widget.dayLabelNow,
                     totalMinutes: totalMinutes,
                     showTotal: true,
                   ),
@@ -1146,11 +1149,13 @@ class _ProjectFilterChip extends StatelessWidget {
 class _DayHeader extends StatelessWidget {
   const _DayHeader({
     required this.day,
+    required this.now,
     required this.totalMinutes,
     required this.showTotal,
   });
 
   final DateTime day;
+  final DateTime? now;
   final int? totalMinutes;
   final bool showTotal;
 
@@ -1159,7 +1164,10 @@ class _DayHeader extends StatelessWidget {
     final total = totalMinutes ?? 0;
     return Row(
       children: [
-        Text(shortDayLabel(day), style: Theme.of(context).textTheme.labelLarge),
+        Text(
+          shortDayLabel(day, now: now),
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
         const Spacer(),
         if (showTotal && total > 0)
           Text(

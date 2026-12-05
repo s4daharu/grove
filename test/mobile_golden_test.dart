@@ -15,6 +15,7 @@ import 'package:grove/widgets/work_entry_tile.dart';
 import 'package:grove/widgets/ui/grove_nav_bar.dart';
 
 final _date = DateTime(2026, 11, 15);
+final _relativeDateNow = DateTime(2026, 11, 16);
 final _entries = [
   WorkEntry(
     id: 'one',
@@ -134,6 +135,7 @@ void main() {
         screen = TimelineScreen(
           entries: _entries,
           projects: const ['Grove', 'Client work'],
+          dayLabelNow: _relativeDateNow,
           onEditEntry: (_) {},
           onDeleteEntry: (_) {},
         );
@@ -161,6 +163,7 @@ void main() {
             onPressed: () => showEntryDetailSheet(
               context,
               entry: _entries.first,
+              dayLabelNow: _relativeDateNow,
               onEdit: () {},
               onDuplicate: () {},
               onDelete: () {},

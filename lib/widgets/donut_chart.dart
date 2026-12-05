@@ -1,7 +1,10 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
+import '../theme/app_text.dart';
+import '../theme/app_tokens.dart';
 import 'work_entry_tile.dart';
 
 class DonutSegment {
@@ -51,14 +54,8 @@ class _DonutChartState extends State<DonutChart>
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 450),
-    );
-    _animation = CurvedAnimation(
-      parent: _animController,
-      curve: Curves.easeOutCubic,
-    );
+    _animController = AnimationController(vsync: this, duration: Motion.chart);
+    _animation = CurvedAnimation(parent: _animController, curve: Motion.curve);
     _animController.forward();
   }
 
@@ -162,7 +159,7 @@ class _DonutChartState extends State<DonutChart>
                     ),
                     child: Center(
                       child: Padding(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(Space.s6),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -172,7 +169,7 @@ class _DonutChartState extends State<DonutChart>
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
-                                fontSize: 11,
+                                fontSize: AppText.chartCenterLabelSize,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -182,7 +179,7 @@ class _DonutChartState extends State<DonutChart>
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 13,
+                                fontSize: AppText.chartCenterValueSize,
                               ),
                             ),
                           ],

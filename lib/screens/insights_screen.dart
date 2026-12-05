@@ -58,7 +58,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   int _queryVersion = 0;
   int _weekOffset = 0;
   _BreakdownMode _breakdownMode = _BreakdownMode.category;
-  int? _selectedDonutIndex;
+  String? _selectedBreakdownLabel;
   List<WorkEntry>? _aggregateSource;
   DateTime? _aggregateWeek;
   _WeekSummary? _cachedSummary;
@@ -90,6 +90,23 @@ class _InsightsScreenState extends State<InsightsScreen> {
   DateTime get _weekEnd =>
       DateTime(_weekStart.year, _weekStart.month, _weekStart.day + 7);
 
+  DateTime get _lastDayOfWeek =>
+      DateTime(_weekEnd.year, _weekEnd.month, _weekEnd.day - 1);
+
+  VoidCallback? _openBreakdown({String? category, String? project}) {
+    if (widget.onOpenTimelineFiltered == null) return null;
+    return () => widget.onOpenTimelineFiltered?.call(
+      category: category,
+      project: project,
+      from: _weekStart,
+      through: _lastDayOfWeek,
+    );
+  }
+
+  ValueChanged<DateTime>? get _openDay => widget.onOpenTimelineFiltered == null
+      ? null
+      : (day) => widget.onOpenTimelineFiltered?.call(from: day, through: day);
+
   bool get _isCurrentWeek =>
       !_weekStart.isAfter(calendarDate(_effectiveNow)) &&
       calendarDate(_effectiveNow).isBefore(_weekEnd);
@@ -103,8 +120,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
   @override
   void didUpdateWidget(covariant InsightsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.entries != widget.entries ||
+    final calendarChanged =
         oldWidget.weekStartsMonday != widget.weekStartsMonday ||
+        oldWidget.now != widget.now;
+    if (calendarChanged) _selectedBreakdownLabel = null;
+    if (oldWidget.entries != widget.entries ||
+        calendarChanged ||
         oldWidget.queryEntries != widget.queryEntries) {
       _queriedEntries = null;
       _queryError = null;
@@ -115,7 +136,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   void _shiftWeek(int delta) {
     setState(() {
       _weekOffset += delta;
-      _selectedDonutIndex = null;
+      _selectedBreakdownLabel = null;
       _queriedEntries = null;
       _queryError = null;
     });
@@ -123,17 +144,22 @@ class _InsightsScreenState extends State<InsightsScreen> {
   }
 
   void _refreshQuery() {
+    final version = ++_queryVersion;
     final queryEntries = widget.queryEntries;
     if (queryEntries == null) return;
-    final version = ++_queryVersion;
     final from = DateTime(
       _weekStart.year,
       _weekStart.month,
       _weekStart.day - 28,
     );
     final today = calendarDate(_effectiveNow);
-    final lastDay = DateTime(_weekEnd.year, _weekEnd.month, _weekEnd.day - 1);
-    queryEntries(from: from, through: lastDay.isAfter(today) ? today : lastDay)
+    final lastDay = _lastDayOfWeek;
+    Future.sync(
+          () => queryEntries(
+            from: from,
+            through: lastDay.isAfter(today) ? today : lastDay,
+          ),
+        )
         .then((entries) {
           if (!mounted || version != _queryVersion) return;
           setState(() {
@@ -157,7 +183,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
       _weekStart,
       calendarDate(_effectiveNow),
       _breakdownMode,
-      _selectedDonutIndex,
+      _selectedBreakdownLabel,
+      widget.onOpenTimelineFiltered != null,
       _queryError,
       widget.weeklyGoalHours,
       widget.weekStartsMonday,
@@ -200,6 +227,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 ),
               )
               .toList();
+
+    final selectedPosition = donutSegments.indexWhere(
+      (segment) => segment.label == _selectedBreakdownLabel,
+    );
+    final selectedIndex = selectedPosition < 0 ? null : selectedPosition;
 
     final view = SafeArea(
       bottom: false,
@@ -293,9 +325,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                                   weekStartsMonday: widget.weekStartsMonday,
                                   weekStart: _weekStart,
                                   now: _effectiveNow,
-                                  onTapDay: (day) => widget
-                                      .onOpenTimelineFiltered
-                                      ?.call(from: day, through: day),
+                                  onTapDay: _openDay,
                                 ),
                               ],
                             ),
@@ -323,7 +353,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                                   HapticFeedback.selectionClick();
                                   setState(() {
                                     _breakdownMode = selected;
-                                    _selectedDonutIndex = null;
+                                    _selectedBreakdownLabel = null;
                                   });
                                 },
                               ),
@@ -348,11 +378,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
                                     child: DonutChart(
                                       segments: donutSegments,
                                       totalMinutes: totalMinutes,
-                                      selectedIndex: _selectedDonutIndex,
+                                      selectedIndex: selectedIndex,
                                       onSegmentSelected: (index) {
                                         HapticFeedback.selectionClick();
                                         setState(
-                                          () => _selectedDonutIndex = index,
+                                          () => _selectedBreakdownLabel =
+                                              index == null
+                                              ? null
+                                              : donutSegments[index].label,
                                         );
                                       },
                                     ),
@@ -387,22 +420,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
                                                         totalMinutes:
                                                             totalMinutes,
                                                         isSelected:
-                                                            _selectedDonutIndex ==
+                                                            selectedIndex ==
                                                             entry.key,
-                                                        onTap: () => widget
-                                                            .onOpenTimelineFiltered
-                                                            ?.call(
-                                                              category: entry
-                                                                  .value
-                                                                  .key,
-                                                              from: _weekStart,
-                                                              through: _weekEnd
-                                                                  .subtract(
-                                                                    const Duration(
-                                                                      days: 1,
-                                                                    ),
-                                                                  ),
-                                                            ),
+                                                        onTap: _openBreakdown(
+                                                          category:
+                                                              entry.value.key,
+                                                        ),
                                                       ),
                                                     ),
                                                   )
@@ -438,22 +461,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
                                                                 projectColors
                                                                     .length],
                                                         isSelected:
-                                                            _selectedDonutIndex ==
+                                                            selectedIndex ==
                                                             entry.key,
-                                                        onTap: () => widget
-                                                            .onOpenTimelineFiltered
-                                                            ?.call(
-                                                              project: entry
-                                                                  .value
-                                                                  .key,
-                                                              from: _weekStart,
-                                                              through: _weekEnd
-                                                                  .subtract(
-                                                                    const Duration(
-                                                                      days: 1,
-                                                                    ),
-                                                                  ),
-                                                            ),
+                                                        onTap: _openBreakdown(
+                                                          project:
+                                                              entry.value.key,
+                                                        ),
                                                       ),
                                                     ),
                                                   )
@@ -492,8 +505,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                             entries: widget.entries,
                             now: _effectiveNow,
                             weekStartsMonday: widget.weekStartsMonday,
-                            onOpenDay: (day) => widget.onOpenTimelineFiltered
-                                ?.call(from: day, through: day),
+                            onOpenDay: _openDay,
                           ),
                         ],
                       ),
@@ -878,6 +890,8 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           DateTime(gridStart.year, gridStart.month, gridStart.day + index),
     );
 
+    final largeType = _usesDayList(context);
+
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
       decoration: BoxDecoration(
@@ -920,61 +934,79 @@ class _MonthCalendarState extends State<_MonthCalendar> {
                       '${formatDuration(Duration(minutes: totalMinutes))}',
             style: theme.textTheme.bodyMedium,
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: List.generate(7, (index) {
-              final weekday = ((gridStart.weekday - 1 + index) % 7) + 1;
-              return Expanded(
-                child: Text(
-                  shortWeekday(weekday),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium,
-                ),
-              );
-            }),
-          ),
-          const SizedBox(height: 6),
-          for (var row = 0; row < cellCount ~/ 7; row++)
-            Row(
-              children: List.generate(7, (column) {
-                final day = cells[row * 7 + column];
-                return Expanded(
-                  child: _MonthDayCell(
-                    key: ValueKey(
-                      'month-day-${day.year}-${day.month}-${day.day}',
-                    ),
-                    day: day,
+          const SizedBox(height: Space.s3),
+          if (largeType) ...[
+            if (activeDays > 0)
+              for (var day = 1; day <= daysInMonth; day++)
+                if (minutesByDay[DateTime(
+                      monthStart.year,
+                      monthStart.month,
+                      day,
+                    )]
+                    case final minutes?)
+                  _DayBreakdownRow(
+                    day: DateTime(monthStart.year, monthStart.month, day),
                     today: today,
-                    monthStart: monthStart,
-                    minutes: minutesByDay[day] ?? 0,
+                    minutes: minutes,
                     onOpenDay: widget.onOpenDay,
+                  ),
+          ] else ...[
+            const SizedBox(height: 2),
+            Row(
+              children: List.generate(7, (index) {
+                final weekday = ((gridStart.weekday - 1 + index) % 7) + 1;
+                return Expanded(
+                  child: Text(
+                    shortWeekday(weekday),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium,
                   ),
                 );
               }),
             ),
-          const SizedBox(height: 12),
-          Semantics(
-            label: 'Activity intensity, from no entries to four or more hours',
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text('Less', style: theme.textTheme.bodyMedium),
-                const SizedBox(width: 8),
-                for (final color in theme.grove.heatRamp)
-                  Container(
-                    width: 12,
-                    height: 12,
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(4),
+            const SizedBox(height: 6),
+            for (var row = 0; row < cellCount ~/ 7; row++)
+              Row(
+                children: List.generate(7, (column) {
+                  final day = cells[row * 7 + column];
+                  return Expanded(
+                    child: _MonthDayCell(
+                      key: ValueKey(
+                        'month-day-${day.year}-${day.month}-${day.day}',
+                      ),
+                      day: day,
+                      today: today,
+                      minutes: minutesByDay[day] ?? 0,
+                      onOpenDay: widget.onOpenDay,
                     ),
-                  ),
-                const SizedBox(width: 8),
-                Text('More', style: theme.textTheme.bodyMedium),
-              ],
+                  );
+                }),
+              ),
+            const SizedBox(height: 12),
+            Semantics(
+              label:
+                  'Activity intensity, from no entries to four or more hours',
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text('Less', style: theme.textTheme.bodyMedium),
+                  const SizedBox(width: 8),
+                  for (final color in theme.grove.heatRamp)
+                    Container(
+                      width: 12,
+                      height: 12,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  const SizedBox(width: 8),
+                  Text('More', style: theme.textTheme.bodyMedium),
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -985,7 +1017,6 @@ class _MonthDayCell extends StatelessWidget {
   const _MonthDayCell({
     required this.day,
     required this.today,
-    required this.monthStart,
     required this.minutes,
     this.onOpenDay,
     super.key,
@@ -993,7 +1024,6 @@ class _MonthDayCell extends StatelessWidget {
 
   final DateTime day;
   final DateTime today;
-  final DateTime monthStart;
   final int minutes;
   final ValueChanged<DateTime>? onOpenDay;
 
@@ -1012,55 +1042,150 @@ class _MonthDayCell extends StatelessWidget {
     final base = theme.colorScheme.primary;
     final hasMinutes = minutes > 0;
     final backgroundColor = theme.grove.heat(minutes);
-    final darkInk = GroveTokens.light.ink;
-    final darkContrast =
-        (backgroundColor.computeLuminance() + .05) /
-        (darkInk.computeLuminance() + .05);
-    final contentColor = darkContrast >= 4.5
-        ? darkInk
-        : GroveTokens.night.heroText;
+    final contentColor = theme.grove.heatInk(minutes);
     final tappable = hasMinutes && onOpenDay != null;
 
-    return Tooltip(
-      message: isFuture
-          ? '${shortDayLabel(day, now: today)} · Upcoming'
-          : hasMinutes
-          ? '${shortDayLabel(day, now: today)} · '
-                '${formatDuration(Duration(minutes: minutes))}'
-          : shortDayLabel(day, now: today),
-      child: InkWell(
-        onTap: tappable ? () => onOpenDay!(day) : null,
-        borderRadius: BorderRadius.circular(Radii.sm),
-        child: Container(
-          constraints: BoxConstraints(
-            minHeight: 48 * MediaQuery.textScalerOf(context).scale(1),
-          ),
-          margin: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(Radii.sm),
-            border: isToday ? Border.all(color: base, width: 1.4) : null,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '${day.day}',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontSize: 12,
-                  color: contentColor,
-                  fontWeight: isToday ? FontWeight.w800 : null,
-                ),
-              ),
-              if (hasMinutes)
+    return _DayAnnouncement(
+      day: day,
+      today: today,
+      minutes: minutes,
+      onTap: tappable ? () => onOpenDay!(day) : null,
+      child: Tooltip(
+        excludeFromSemantics: true,
+        message: isFuture
+            ? '${shortDayLabel(day, now: today)} · Upcoming'
+            : hasMinutes
+            ? '${shortDayLabel(day, now: today)} · '
+                  '${formatDuration(Duration(minutes: minutes))}'
+            : shortDayLabel(day, now: today),
+        child: InkWell(
+          excludeFromSemantics: true,
+          onTap: tappable ? () => onOpenDay!(day) : null,
+          borderRadius: BorderRadius.circular(Radii.sm),
+          child: Container(
+            constraints: BoxConstraints(
+              minHeight: 48 * MediaQuery.textScalerOf(context).scale(1),
+            ),
+            margin: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: backgroundColor,
+              borderRadius: BorderRadius.circular(Radii.sm),
+              border: isToday ? Border.all(color: base, width: 1.4) : null,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
                 Text(
-                  _compactMinutes,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 10,
+                  '${day.day}',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontSize: AppText.chartDaySize,
                     color: contentColor,
+                    fontWeight: isToday ? FontWeight.w800 : null,
                   ),
                 ),
-            ],
+                if (hasMinutes)
+                  Text(
+                    _compactMinutes,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontSize: AppText.chartCompactValueSize,
+                      color: contentColor,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+bool _usesDayList(BuildContext context) =>
+    AppText.useChartDayList(MediaQuery.textScalerOf(context));
+
+String _dayTimeLabel(DateTime day, DateTime today, int minutes) => minutes > 0
+    ? formatDuration(Duration(minutes: minutes))
+    : day.isAfter(today)
+    ? 'Upcoming'
+    : 'No time logged';
+
+class _DayAnnouncement extends StatelessWidget {
+  const _DayAnnouncement({
+    required this.day,
+    required this.today,
+    required this.minutes,
+    required this.child,
+    this.onTap,
+  });
+
+  final DateTime day;
+  final DateTime today;
+  final int minutes;
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = MaterialLocalizations.of(context).formatFullDate(day);
+    return Semantics(
+      label: day == today ? 'Today, $date' : date,
+      value: _dayTimeLabel(day, today, minutes),
+      button: onTap != null,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: child,
+    );
+  }
+}
+
+class _DayBreakdownRow extends StatelessWidget {
+  const _DayBreakdownRow({
+    required this.day,
+    required this.today,
+    required this.minutes,
+    required this.onOpenDay,
+  });
+
+  final DateTime day;
+  final DateTime today;
+  final int minutes;
+  final ValueChanged<DateTime>? onOpenDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final action = minutes > 0 && onOpenDay != null
+        ? () => onOpenDay!(day)
+        : null;
+    final label = MaterialLocalizations.of(context).formatMediumDate(day);
+    return _DayAnnouncement(
+      day: day,
+      today: today,
+      minutes: minutes,
+      onTap: action,
+      child: InkWell(
+        onTap: action,
+        excludeFromSemantics: true,
+        borderRadius: BorderRadius.circular(Radii.sm),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.s2,
+              vertical: Space.s1,
+            ),
+            child: Wrap(
+              spacing: Space.s3,
+              runSpacing: Space.s1,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(label, style: Theme.of(context).textTheme.bodyMedium),
+                Text(
+                  _dayTimeLabel(day, today, minutes),
+                  style: TextStyle(color: Theme.of(context).grove.inkMuted),
+                ),
+                if (action != null) const Icon(Icons.chevron_right_rounded),
+              ],
+            ),
           ),
         ),
       ),
@@ -1113,29 +1238,50 @@ class _WeeklyChart extends StatelessWidget {
       effectiveNow.day,
     ).difference(startUtc).inDays;
 
-    return Semantics(
-      label:
-          'Daily rhythm: ${List.generate(7, (index) => '${labels[index]} ${minutesByDay[index]} minutes').join(', ')}',
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: 168 * MediaQuery.textScalerOf(context).scale(1),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: List.generate(7, (index) {
-            final minutes = minutesByDay[index];
-            final isToday =
-                index == todayIndex && todayIndex >= 0 && todayIndex < 7;
-            final height = minutes == 0
-                ? 8.0
-                : (18.0 + (96 * minutes / maxMinutes)).toDouble();
-            return Expanded(
+    final today = calendarDate(effectiveNow);
+    DateTime dayAt(int index) =>
+        DateTime(start.year, start.month, start.day + index);
+    if (_usesDayList(context)) {
+      return Column(
+        key: const Key('weekly-chart-day-list'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var index = 0; index < minutesByDay.length; index++)
+            _DayBreakdownRow(
+              day: dayAt(index),
+              today: today,
+              minutes: minutesByDay[index],
+              onOpenDay: onTapDay,
+            ),
+        ],
+      );
+    }
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: 168 * MediaQuery.textScalerOf(context).scale(1),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: List.generate(7, (index) {
+          final minutes = minutesByDay[index];
+          final isToday =
+              index == todayIndex && todayIndex >= 0 && todayIndex < 7;
+          final height = minutes == 0
+              ? 8.0
+              : (18.0 + (96 * minutes / maxMinutes)).toDouble();
+          final day = dayAt(index);
+          final onTap = minutes > 0 && onTapDay != null
+              ? () => onTapDay!(day)
+              : null;
+          return Expanded(
+            child: _DayAnnouncement(
+              day: day,
+              today: today,
+              minutes: minutes,
+              onTap: onTap,
               child: InkWell(
-                onTap: minutes > 0 && onTapDay != null
-                    ? () => onTapDay!(
-                        DateTime(start.year, start.month, start.day + index),
-                      )
-                    : null,
+                excludeFromSemantics: true,
+                onTap: onTap,
                 borderRadius: BorderRadius.circular(8),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1145,7 +1291,7 @@ class _WeeklyChart extends StatelessWidget {
                       Text(
                         formatDuration(Duration(minutes: minutes)),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontSize: 12,
+                          fontSize: AppText.chartDaySize,
                           color: Theme.of(context).colorScheme.primary,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1177,9 +1323,9 @@ class _WeeklyChart extends StatelessWidget {
                   ],
                 ),
               ),
-            );
-          }),
-        ),
+            ),
+          );
+        }),
       ),
     );
   }

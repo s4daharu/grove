@@ -19,10 +19,9 @@ repositories, services, the controller API, database schema, or backup format.
   contrast test measured the draft ink-on-tint pair at 4.48:1.
 - Existing widget names/imports remain valid; entry cards are restyled in
   `WorkEntryTile` rather than replacing its public API.
-- The token migration is not a literal removal of every local size override:
-  compact chart/calendar labels and some retained controls still use local
-  typography/spacing values. The plan's strict no-magic-values cleanup remains
-  follow-up polish, not a completed acceptance claim.
+- Compact Insights chart and calendar labels use shared text tokens. Some
+  retained controls still use local dimensions; the plan does not claim that
+  every numeric layout constant has been removed.
 
 ## Automated coverage
 
@@ -64,12 +63,32 @@ The signed arm64 0.4.4 APK (versionCode 404) was verified, archived, and
 installed in place on the Samsung SM-S938B. The floating dock was visually
 checked over existing entries; AndroidRuntime/Flutter error logs were empty.
 
+## Insights follow-up (0.4.5)
+
+- Weekly bars and month cells announce the full date and duration, and only
+  advertise a Timeline action when that date can be opened. At larger system
+  text sizes, readable rows replace the dense charts and calendar cells.
+- The 84-day activity sheet scrolls on short screens and offers day totals as
+  an alternative to the heatmap. Its range is the same in either view.
+- Breakdown selection follows the category or project through refresh and
+  sorting. Timeline drill-down includes the last calendar day of the selected
+  week across daylight-saving transitions, and outdated Insights reads are
+  ignored if the query source is removed.
+- No repository, database, timer, or backup-format changes.
+- Timeline and entry-detail snapshots pin the reference date for labels like
+  “Yesterday,” so they no longer drift with the day the tests run.
+
+Local validation on Flutter 3.47.5: clean analysis, 119 passing Flutter
+tests in UTC and America/New_York, and three launcher-icon tests. The DST
+drill-down, reordered breakdown, and obsolete-query regressions reproduce
+on the previous version. The Android debug bundle and ARM64 Dart release
+compile succeeded. Full APK packaging requires the configured NDK; it was
+unavailable in the local environment. On-device checks are still pending.
+
 ## Remaining release acceptance
 
-Final automated audit: `flutter analyze --no-pub` reported no issues;
-both the regenerated-golden run and the subsequent non-update full test run
-passed **109 tests**. A separate DST regression also passed with
-`TZ=America/New_York`. Golden fixtures contain synthetic data, not device exports.
+Golden fixtures contain synthetic data, not device exports. Run the Insights
+regressions with `TZ=America/New_York` to exercise a DST transition.
 
 Automated widget tests do not establish real-device frame timings or TalkBack
 usability. Before publishing:
