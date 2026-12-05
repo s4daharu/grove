@@ -9,6 +9,12 @@ import '../services/local_backup_service.dart';
 import '../services/notification_service.dart';
 import '../services/reminder_scheduler.dart';
 
+class WorkspaceSafetyBackupException implements Exception {
+  const WorkspaceSafetyBackupException(this.message);
+
+  final String message;
+}
+
 /// Holds all workspace state and coordinates persistence through the
 /// repository. Screens observe it through [ListenableBuilder] or via
 /// callbacks wired up by [AppShell].
@@ -280,7 +286,11 @@ class WorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> replaceWorkspace(WorkspaceSnapshot snapshot) async {
+  Future<bool> replaceWorkspace(
+    WorkspaceSnapshot snapshot, {
+    bool captureBeforeReplace = false,
+  }) async {
+    if (_isLoading) return false;
     final completeSnapshot = snapshot.withCompleteProjectReferences();
     _isLoading = true;
     _loadError = null;
@@ -288,6 +298,9 @@ class WorkspaceController extends ChangeNotifier {
 
     try {
       await _persistenceQueue;
+      if (captureBeforeReplace && !_needsWorkspaceSetup) {
+        await _requireSafetyBackup('restore');
+      }
       await _repository.saveWorkspace(completeSnapshot);
       _entries = completeSnapshot.entries ?? const [];
       _projects = completeSnapshot.projects ?? [];
@@ -304,6 +317,8 @@ class WorkspaceController extends ChangeNotifier {
         minute: _reminderMinute,
       );
       return true;
+    } on WorkspaceSafetyBackupException {
+      rethrow;
     } catch (error) {
       debugPrint('Unable to replace workspace: $error');
       _loadError = 'Local data could not be reset.';
@@ -383,11 +398,7 @@ class WorkspaceController extends ChangeNotifier {
     notifyListeners();
     _saveWorkspace();
     if (_remindersEnabled) {
-      ReminderScheduler.schedule(
-        enabled: true,
-        hour: hour,
-        minute: minute,
-      );
+      ReminderScheduler.schedule(enabled: true, hour: hour, minute: minute);
     }
   }
 
@@ -403,12 +414,14 @@ class WorkspaceController extends ChangeNotifier {
     _saveWorkspace();
   }
 
-  Future<void> clearWorkspace() async {
+  Future<bool> clearWorkspace() async {
+    if (_isLoading) return false;
     _isLoading = true;
     _loadError = null;
     notifyListeners();
     try {
       await _persistenceQueue;
+      await _requireSafetyBackup('reset');
       await _repository.clear();
       await _repository.saveWorkspace(
         const WorkspaceSnapshot(
@@ -433,12 +446,45 @@ class WorkspaceController extends ChangeNotifier {
       _weeklyGoalHours = 0;
       _needsWorkspaceSetup = false;
       await ReminderScheduler.schedule(enabled: false, hour: 18, minute: 30);
+      return true;
+    } on WorkspaceSafetyBackupException {
+      rethrow;
     } catch (error) {
       debugPrint('Unable to clear workspace: $error');
       _loadError = 'Local data could not be cleared.';
+      return false;
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Object get _workspaceVersion => (
+    _entries,
+    _projects,
+    _weekStartsMonday,
+    _remindersEnabled,
+    _reminderHour,
+    _reminderMinute,
+    _themeMode,
+    _weeklyGoalHours,
+  );
+
+  Future<void> _requireSafetyBackup(String tag) async {
+    final before = _workspaceVersion;
+    final captured = await LocalBackupService.capture(
+      workspaceSnapshot(),
+      tag: tag,
+    );
+    if (!captured) {
+      throw const WorkspaceSafetyBackupException(
+        'Could not create a safety backup. Your workspace was not changed.',
+      );
+    }
+    if (before != _workspaceVersion) {
+      throw const WorkspaceSafetyBackupException(
+        'The workspace changed during backup. Review and try again.',
+      );
     }
   }
 
@@ -463,7 +509,11 @@ class WorkspaceController extends ChangeNotifier {
     }
 
     _projects = _projects
-        .map((project) => project.toLowerCase() == oldName.toLowerCase() ? trimmedName : project)
+        .map(
+          (project) => project.toLowerCase() == oldName.toLowerCase()
+              ? trimmedName
+              : project,
+        )
         .toList(growable: false);
     _entries = _entries
         .map(
@@ -479,7 +529,11 @@ class WorkspaceController extends ChangeNotifier {
 
   bool deleteProject(String project) {
     if (_projects.length <= 1) return false;
-    if (_entries.any((entry) => entry.project.toLowerCase() == project.toLowerCase())) return false;
+    if (_entries.any(
+      (entry) => entry.project.toLowerCase() == project.toLowerCase(),
+    )) {
+      return false;
+    }
     _projects = _projects
         .where((item) => item.toLowerCase() != project.toLowerCase())
         .toList(growable: false);

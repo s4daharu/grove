@@ -121,6 +121,21 @@ three launcher-icon tests. The only snapshot changes are the displayed version.
 No APK workflow was run for this change; physical keyboard and TalkBack checks
 remain open.
 
+## Backup recovery safeguards (0.4.8)
+
+- Resetting or replacing an existing workspace now requires a completed local
+  recovery copy. If backup storage is unavailable, Grove leaves the current data
+  untouched and shows why the operation stopped. A fresh install can still
+  restore without an existing workspace to protect.
+- Local snapshots are written to a temporary file and renamed after writing.
+  Rapid safety captures get distinct names, and an unreadable snapshot no
+  longer hides the other recovery copies.
+- Backup format, merge behavior, and Google Drive permissions are unchanged.
+
+Local validation on Flutter 3.47.5: clean analysis, 133 Flutter tests, and
+three launcher-icon tests. The previous version reproduced a reset that removed
+entries after the safety copy failed. No APK workflow was started.
+
 ## Remaining release acceptance
 
 Golden fixtures contain synthetic data, not device exports. Run the Insights

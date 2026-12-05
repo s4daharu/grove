@@ -58,12 +58,13 @@ void main() {
 
     await LocalBackupService.prune();
 
-    final names = directory
-        .listSync()
-        .whereType<File>()
-        .map((file) => file.path.split(Platform.pathSeparator).last)
-        .toList()
-      ..sort();
+    final names =
+        directory
+            .listSync()
+            .whereType<File>()
+            .map((file) => file.path.split(Platform.pathSeparator).last)
+            .toList()
+          ..sort();
     expect(names, hasLength(LocalBackupService.maxBackups));
     expect(names.first, 'backup-2026-10-03.json');
     expect(names.last, 'backup-2026-10-07.json');
@@ -85,5 +86,32 @@ void main() {
     );
     final restored = await LocalBackupService.read(twoEntryBackup);
     expect(restored?.entries, hasLength(2));
+  });
+  test(
+    'simultaneous captures with the same tag stay distinct and readable',
+    () async {
+      final written = await Future.wait([
+        for (var count = 1; count <= 3; count++)
+          LocalBackupService.capture(snapshotWith(count), tag: 'restore'),
+      ]);
+      expect(written, everyElement(isTrue));
+      final backups = await LocalBackupService.list();
+      expect(backups.map((backup) => backup.fileName).toSet(), hasLength(3));
+      expect(
+        backups.map((backup) => backup.entryCount),
+        unorderedEquals([1, 2, 3]),
+      );
+      expect(directory.listSync().whereType<Directory>(), isEmpty);
+    },
+  );
+
+  test('an unreadable snapshot does not hide other recovery copies', () async {
+    expect(
+      await LocalBackupService.capture(snapshotWith(2), tag: 'reset'),
+      isTrue,
+    );
+    await File('${directory.path}/backup-9999-01-01.json').writeAsString('{');
+    final backups = await LocalBackupService.list();
+    expect(backups.single.entryCount, 2);
   });
 }

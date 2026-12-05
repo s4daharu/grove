@@ -26,12 +26,13 @@ class LocalBackup {
 /// Keeps rotating JSON snapshots of the workspace in the app documents
 /// directory so a bad edit or restore can be undone without a manual backup.
 ///
-/// Everything degrades silently: a missing directory or unsupported platform
-/// only skips the snapshot.
+/// Daily copies are best-effort. Explicit safety captures report failure so
+/// destructive changes can leave the workspace untouched.
 class LocalBackupService {
   LocalBackupService._();
 
   static const maxBackups = 5;
+  static int _lastCaptureTick = 0;
 
   /// Redirects storage to a test directory.
   @visibleForTesting
@@ -52,17 +53,23 @@ class LocalBackupService {
     }
   }
 
-  /// Saves an extra snapshot, used before destructive actions.
-  static Future<void> capture(WorkspaceSnapshot snapshot, {String? tag}) async {
+  /// Saves a complete, recoverable snapshot before destructive changes.
+  static Future<bool> capture(WorkspaceSnapshot snapshot, {String? tag}) async {
     try {
       final directory = await _directory();
       await directory.create(recursive: true);
-      final stamp = _timestamp(DateTime.now());
+      final now = DateTime.now().microsecondsSinceEpoch;
+      _lastCaptureTick = now > _lastCaptureTick ? now : _lastCaptureTick + 1;
+      final stamp = _timestamp(
+        DateTime.fromMicrosecondsSinceEpoch(_lastCaptureTick),
+      );
       final suffix = tag == null ? '' : '-$tag';
       final file = File('${directory.path}/backup-$stamp$suffix.json');
       await _write(file, snapshot);
+      return await file.exists();
     } catch (error) {
       debugPrint('Unable to write safety backup: $error');
+      return false;
     }
   }
 
@@ -73,16 +80,20 @@ class LocalBackupService {
       final backups = <LocalBackup>[];
       for (final file in await _filesNewestFirst(directory)) {
         if (backups.length == maxBackups) break;
-        final snapshot = WorkspaceBackup.decode(await file.readAsString());
-        backups.add(
-          LocalBackup(
-            fileName: _name(file),
-            savedAt: file.lastModifiedSync(),
-            entryCount: snapshot.entries?.length ?? 0,
-            projectCount: snapshot.projects?.length ?? 0,
-            byteSize: file.lengthSync(),
-          ),
-        );
+        try {
+          final snapshot = WorkspaceBackup.decode(await file.readAsString());
+          backups.add(
+            LocalBackup(
+              fileName: _name(file),
+              savedAt: file.lastModifiedSync(),
+              entryCount: snapshot.entries?.length ?? 0,
+              projectCount: snapshot.projects?.length ?? 0,
+              byteSize: file.lengthSync(),
+            ),
+          );
+        } catch (error) {
+          debugPrint('Skipping unreadable local backup: $error');
+        }
       }
       return backups;
     } catch (error) {
@@ -121,7 +132,19 @@ class LocalBackupService {
   }
 
   static Future<void> _write(File file, WorkspaceSnapshot snapshot) async {
-    await file.writeAsBytes(WorkspaceBackup.bytes(snapshot), flush: true);
+    final bytes = WorkspaceBackup.bytes(snapshot);
+    final staging = await file.parent.createTemp('.grove-backup-');
+    try {
+      final staged = File('${staging.path}/snapshot');
+      await staged.writeAsBytes(bytes, flush: true);
+      await staged.rename(file.path);
+    } finally {
+      try {
+        await staging.delete(recursive: true);
+      } catch (error) {
+        debugPrint('Unable to remove temporary backup data: $error');
+      }
+    }
     await prune();
   }
 
@@ -134,12 +157,13 @@ class LocalBackupService {
 
   static Future<List<File>> _filesNewestFirst(Directory directory) async {
     if (!await directory.exists()) return const [];
-    final files = directory
-        .listSync()
-        .whereType<File>()
-        .where((file) => file.path.endsWith('.json'))
-        .toList()
-      ..sort((first, second) => second.path.compareTo(first.path));
+    final files =
+        directory
+            .listSync()
+            .whereType<File>()
+            .where((file) => file.path.endsWith('.json'))
+            .toList()
+          ..sort((first, second) => second.path.compareTo(first.path));
     return files;
   }
 
@@ -158,6 +182,9 @@ class LocalBackupService {
     final hour = value.hour.toString().padLeft(2, '0');
     final minute = value.minute.toString().padLeft(2, '0');
     final second = value.second.toString().padLeft(2, '0');
-    return '${_dateStamp(value)}-$hour$minute$second';
+    final fraction = (value.millisecond * 1000 + value.microsecond)
+        .toString()
+        .padLeft(6, '0');
+    return '${_dateStamp(value)}-$hour$minute$second.$fraction';
   }
 }

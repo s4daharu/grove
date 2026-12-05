@@ -371,16 +371,12 @@ class _AppShellState extends State<AppShell>
     final restored = action == 'merge'
         ? _mergeWorkspace(imported)
         : imported.copyWith(isInitialized: true);
-    if (action == 'replace') {
-      // Keep the pre-restore state recoverable from the local rotation.
-      await LocalBackupService.capture(
-        _workspace.workspaceSnapshot(),
-        tag: 'restore',
-      );
-      if (!mounted) return;
-    }
-
-    final restoredSuccessfully = await _workspace.replaceWorkspace(restored);
+    final restoredSuccessfully = await _performProtectedWorkspaceChange(
+      () => _workspace.replaceWorkspace(
+        restored,
+        captureBeforeReplace: action == 'replace',
+      ),
+    );
     if (restoredSuccessfully && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -541,7 +537,8 @@ class _AppShellState extends State<AppShell>
       builder: (context) => AlertDialog(
         title: const Text('Clear workspace?'),
         content: const Text(
-          'This permanently removes all entries and projects from this device.',
+          'Remove all entries and projects from this device. Grove will '
+          'save a local safety backup first.',
         ),
         actions: [
           TextButton(
@@ -560,16 +557,28 @@ class _AppShellState extends State<AppShell>
       ),
     );
     if (confirmed != true || !mounted) return;
-    await LocalBackupService.capture(
-      _workspace.workspaceSnapshot(),
-      tag: 'reset',
+    final cleared = await _performProtectedWorkspaceChange(
+      _workspace.clearWorkspace,
     );
-    if (!mounted) return;
-    await _workspace.clearWorkspace();
-    if (mounted && _workspace.loadError == null) {
+    if (cleared && mounted) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Workspace cleared')));
+    }
+  }
+
+  Future<bool> _performProtectedWorkspaceChange(
+    Future<bool> Function() change,
+  ) async {
+    try {
+      return await change();
+    } on WorkspaceSafetyBackupException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+      return false;
     }
   }
 
