@@ -136,6 +136,20 @@ Local validation on Flutter 3.47.5: clean analysis, 133 Flutter tests, and
 three launcher-icon tests. The previous version reproduced a reset that removed
 entries after the safety copy failed. No APK workflow was started.
 
+## Repeatable backup merges (0.4.9)
+
+- Merging the same backup again reuses unchanged copies previously created for
+  ID conflicts. Grove skips a merge that would add no entries or projects.
+- A conflict copy never takes another entry's original backup ID. Edits to an
+  earlier copy and independently identified entries are preserved, even if
+  some of their content matches. Existing project names and preferences win.
+- The backup format, replacement flow and safety-copy requirement are unchanged.
+
+Local validation on Flutter 3.47.5: 140 Flutter tests, three launcher-icon
+tests, and clean analysis. The Restore-screen test reproduces a third entry
+after merging the same file twice on 0.4.8, and confirms two entries and no
+second write on 0.4.9. No APK workflow was started.
+
 ## Remaining release acceptance
 
 Golden fixtures contain synthetic data, not device exports. Run the Insights

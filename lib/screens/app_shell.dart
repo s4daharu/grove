@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/grove_repository.dart';
 import '../data/workspace_backup.dart';
+import '../data/workspace_merge.dart';
 import '../models/work_entry.dart';
 import '../services/local_backup_service.dart';
 import '../services/google_drive_backup_service.dart';
@@ -368,9 +369,16 @@ class _AppShellState extends State<AppShell>
     );
     if (action == null || !mounted) return;
 
-    final restored = action == 'merge'
-        ? _mergeWorkspace(imported)
-        : imported.copyWith(isInitialized: true);
+    final merge = action == 'merge'
+        ? mergeWorkspaceBackups(_workspace.workspaceSnapshot(), imported)
+        : null;
+    if (merge != null && !merge.hasChanges && !_workspace.needsWorkspaceSetup) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Nothing new to merge')));
+      return;
+    }
+    final restored = merge?.snapshot ?? imported.copyWith(isInitialized: true);
     final restoredSuccessfully = await _performProtectedWorkspaceChange(
       () => _workspace.replaceWorkspace(
         restored,
@@ -471,64 +479,6 @@ class _AppShellState extends State<AppShell>
         );
       }
     }
-  }
-
-  WorkspaceSnapshot _mergeWorkspace(WorkspaceSnapshot imported) {
-    final entriesById = <String, WorkEntry>{
-      for (final entry in _workspace.entries) entry.id: entry,
-    };
-    for (final entry in imported.entries ?? const <WorkEntry>[]) {
-      final existing = entriesById[entry.id];
-      if (existing == null || _entriesMatch(existing, entry)) {
-        entriesById[entry.id] = entry;
-        continue;
-      }
-
-      var importedId = '${entry.id}-imported';
-      var suffix = 2;
-      while (entriesById.containsKey(importedId)) {
-        importedId = '${entry.id}-imported-$suffix';
-        suffix++;
-      }
-      entriesById[importedId] = entry.copyWith(id: importedId);
-    }
-
-    final projects = WorkspaceController.normalizeProjects([
-      ..._workspace.projects,
-      ...?imported.projects,
-      ...entriesById.values.map((entry) => entry.project),
-    ]);
-    final normalizedEntries = entriesById.values
-        .map(
-          (entry) => entry.copyWith(
-            project: projects.firstWhere(
-              (project) => project.toLowerCase() == entry.project.toLowerCase(),
-              orElse: () => entry.project.trim(),
-            ),
-          ),
-        )
-        .toList(growable: false);
-
-    return WorkspaceSnapshot(
-      entries: normalizedEntries,
-      projects: projects,
-      weekStartsMonday: _workspace.weekStartsMonday,
-      remindersEnabled: _workspace.remindersEnabled,
-      reminderHour: _workspace.reminderHour,
-      reminderMinute: _workspace.reminderMinute,
-      themeMode: _workspace.themeMode,
-      weeklyGoalHours: _workspace.weeklyGoalHours,
-      isInitialized: true,
-    );
-  }
-
-  bool _entriesMatch(WorkEntry first, WorkEntry second) {
-    return first.title == second.title &&
-        first.project == second.project &&
-        first.duration == second.duration &&
-        calendarDate(first.date) == calendarDate(second.date) &&
-        first.category == second.category &&
-        first.note == second.note;
   }
 
   Future<void> _clearWorkspace() async {
