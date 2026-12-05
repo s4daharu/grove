@@ -417,7 +417,7 @@ void main() {
     await tester.tap(find.byTooltip('Resume'));
     await tester.pump();
     expect(workspace.isTimerRunning, isTrue);
-    await tester.tap(find.byTooltip('Log'));
+    await tester.tap(find.byTooltip('Log session'));
     await tester.pumpAndSettle();
     expect(logged, isTrue);
     workspace.resetTimer();

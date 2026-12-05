@@ -106,32 +106,36 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
   }
 
   Future<void> _discard() async {
+    FocusScope.of(context).unfocus();
     final discard = await showModalBottomSheet<bool>(
       context: context,
       useSafeArea: true,
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(24),
+      isScrollControlled: true,
+      builder: (context) => GroveSheet(
+        title: 'Discard session?',
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Discard session?',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            const Text('This timer will be reset without logging an entry.'),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).grove.danger,
-                foregroundColor: Theme.of(context).grove.canvas,
-              ),
-              child: const Text('Discard'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Keep session'),
+            const Text('The timer will reset without logging an entry.'),
+            const SizedBox(height: Space.s4),
+            Wrap(
+              alignment: WrapAlignment.end,
+              runSpacing: Space.s2,
+              spacing: Space.s2,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Keep session'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).grove.danger,
+                    foregroundColor: Theme.of(context).grove.canvas,
+                  ),
+                  child: const Text('Discard'),
+                ),
+              ],
             ),
           ],
         ),
@@ -170,7 +174,7 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                         '${elapsed.inSeconds.remainder(60).toString().padLeft(2, '0')}';
                     final ring = RingProgress(
                       size: 260,
-                      semanticLabel: 'Focus session, 60 minute cycle',
+                      semanticLabel: 'Focus session elapsed time',
                       value: elapsed.inSeconds.remainder(3600) / 3600,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -229,6 +233,7 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                           children: [
                             _FocusControl(
                               label: 'Discard',
+                              actionLabel: 'Discard session',
                               icon: Icons.close_rounded,
                               onTap: _discard,
                             ),
@@ -249,6 +254,7 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                             ),
                             _FocusControl(
                               label: 'Log',
+                              actionLabel: 'Log session',
                               icon: Icons.check_rounded,
                               onTap: () {
                                 Navigator.pop(context);
@@ -329,9 +335,11 @@ class _FocusControl extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onTap,
+    this.actionLabel,
     this.primary = false,
   });
   final String label;
+  final String? actionLabel;
   final IconData icon;
   final VoidCallback onTap;
   final bool primary;
@@ -339,7 +347,7 @@ class _FocusControl extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       IconButton.filled(
-        tooltip: label,
+        tooltip: actionLabel ?? label,
         onPressed: onTap,
         style: IconButton.styleFrom(
           minimumSize: Size.square(primary ? 88 : 56),
@@ -355,12 +363,14 @@ class _FocusControl extends StatelessWidget {
       const SizedBox(height: 8),
       SizedBox(
         width: primary ? 88 : 72,
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          style: AppText.caption.copyWith(
-            color: Theme.of(context).grove.heroMuted,
+        child: ExcludeSemantics(
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: AppText.caption.copyWith(
+              color: Theme.of(context).grove.heroMuted,
+            ),
           ),
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import '../../theme/app_tokens.dart';
 
 class GroveNavBar extends StatelessWidget {
@@ -105,6 +106,10 @@ class GroveNavBar extends StatelessWidget {
                   excludeSemantics: true,
                   onTap: onLog,
                   onLongPress: onLogLongPress,
+                  customSemanticsActions: {
+                    const CustomSemanticsAction(label: 'More logging options'):
+                        onLogLongPress,
+                  },
                   child: GestureDetector(
                     onLongPress: onLogLongPress,
                     child: IconButton.filled(

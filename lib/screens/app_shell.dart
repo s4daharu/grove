@@ -190,8 +190,9 @@ class _AppShellState extends State<AppShell>
     final action = await showModalBottomSheet<String>(
       context: context,
       useSafeArea: true,
+      isScrollControlled: true,
       builder: (context) => GroveSheet(
-        title: 'Make time for your work',
+        title: 'Log options',
         child: Column(
           children: [
             ActionTile(

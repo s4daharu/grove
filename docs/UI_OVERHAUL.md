@@ -85,6 +85,25 @@ on the previous version. The Android debug bundle and ARM64 Dart release
 compile succeeded. Full APK packaging requires the configured NDK; it was
 unavailable in the local environment. On-device checks are still pending.
 
+## Timer and logging accessibility (0.4.6)
+
+- The mini player exposes separate controls to open Focus and pause or resume
+  the timer. The timer state and elapsed time are available to screen readers;
+  the decorative progress bar is not announced as a completion percentage.
+- At large text sizes the elapsed time moves below the session details.
+  The discard confirmation scrolls on short screens, keeps the safer choice
+  first, and resets the timer only after explicit confirmation.
+- The floating Log button exposes a named screen-reader action for its options.
+  Long-press and normal tap still open separate flows. Focus action captions
+  no longer duplicate their accessible button labels.
+- Logging, timer persistence, workspace data, and backup formats are unchanged.
+
+Local validation on Flutter 3.47.5: 122 passing Flutter tests, clean analysis,
+three launcher-icon tests, and a successful Android ARM64 Dart release compile.
+The short-screen discard overflow reproduces on 0.4.5. The new widget tests
+cover opening Focus, independent pause/resume, cancel versus discard, and the
+named Log action. Physical Android and TalkBack checks are still separate.
+
 ## Remaining release acceptance
 
 Golden fixtures contain synthetic data, not device exports. Run the Insights
