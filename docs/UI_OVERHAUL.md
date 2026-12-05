@@ -104,6 +104,23 @@ The short-screen discard overflow reproduces on 0.4.5. The new widget tests
 cover opening Focus, independent pause/resume, cancel versus discard, and the
 named Log action. Physical Android and TalkBack checks are still separate.
 
+## Entry editor keyboard and validation (0.4.7)
+
+- Save stays fixed when the form has room. When the keyboard leaves very
+  little height, Save scrolls with the form instead of crowding out the fields.
+  Changing between those layouts preserves the draft and input focus.
+- Saving an invalid entry scrolls to the first field that needs correction.
+- Entry and Focus discard prompts share a scrollable review with the keep
+  choice first. Cancel preserves the draft or session, and discarding still
+  requires explicit confirmation.
+- Regression tests exercise a 320 dp keyboard viewport at 2× text in both
+  themes. They reproduce the old overflow and hidden validation on 0.4.6.
+
+Local validation on Flutter 3.47.5: clean analysis, 126 Flutter tests, and
+three launcher-icon tests. The only snapshot changes are the displayed version.
+No APK workflow was run for this change; physical keyboard and TalkBack checks
+remain open.
+
 ## Remaining release acceptance
 
 Golden fixtures contain synthetic data, not device exports. Run the Insights

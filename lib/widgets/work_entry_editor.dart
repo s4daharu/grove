@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,6 +9,7 @@ import 'ui/category_pill.dart';
 import 'ui/chip_row.dart';
 import 'ui/project_picker.dart';
 import 'ui/duration_stepper.dart';
+import 'ui/discard_review_sheet.dart';
 
 /// All editor entry points use this route so drag dismissal, not just system
 /// back and barrier taps, respects the editor's PopScope.
@@ -82,6 +85,9 @@ class WorkEntryEditor extends StatefulWidget {
 
 class _WorkEntryEditorState extends State<WorkEntryEditor> {
   final _formKey = GlobalKey<FormState>();
+  final _titleField = GlobalKey<FormFieldState<String>>();
+  final _hoursField = GlobalKey<FormFieldState<String>>();
+  final _minutesField = GlobalKey<FormFieldState<String>>();
   late final TextEditingController _titleController;
   late final TextEditingController _projectController;
   late final TextEditingController _hoursController;
@@ -108,32 +114,12 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     if (_confirmingDiscard) return;
     if (_formValue != _initialForm) {
       _confirmingDiscard = true;
-      final discard = await showModalBottomSheet<bool>(
-        context: context,
-        useSafeArea: true,
-        builder: (context) => Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Discard changes?',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              const Text('Your unsaved changes will be lost.'),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Discard changes'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Keep editing'),
-              ),
-            ],
-          ),
-        ),
+      final discard = await showDiscardReviewSheet(
+        context,
+        title: 'Discard changes?',
+        explanation: 'Your unsaved changes will be lost.',
+        keepLabel: 'Keep editing',
+        discardLabel: 'Discard changes',
       );
       _confirmingDiscard = false;
       if (discard != true || !mounted) return;
@@ -254,7 +240,23 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
 
   void _submit() {
     if (_allowPop) return;
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _allowPop) return;
+        for (final field in [_titleField, _hoursField, _minutesField]) {
+          final fieldContext = field.currentContext;
+          if (fieldContext != null && field.currentState?.hasError == true) {
+            Scrollable.ensureVisible(
+              fieldContext,
+              alignment: 0.15,
+              duration: Motion.duration(context),
+            );
+            break;
+          }
+        }
+      });
+      return;
+    }
 
     HapticFeedback.selectionClick();
     final hours = int.tryParse(_hoursController.text) ?? 0;
@@ -292,252 +294,215 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     final currentMinutes =
         (int.tryParse(_hoursController.text) ?? 0) * 60 +
         (int.tryParse(_minutesController.text) ?? 0);
+    final form = Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _isEditing ? 'Edit work' : 'Log work',
+                  style: theme.textTheme.headlineSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Close',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: _close,
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            key: _titleField,
+            controller: _titleController,
+            autofocus: !_isEditing,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _submit(),
+            decoration: const InputDecoration(
+              hintText: 'e.g. Fixed checkout edge case',
+              isDense: true,
+            ),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Add a short description'
+                : null,
+          ),
+          const SizedBox(height: 12),
+          Text('Time spent', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 7),
+          DurationStepper(
+            minutes: currentMinutes,
+            onChanged: (minutes) => _setDuration(minutes ~/ 60, minutes % 60),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  key: _hoursField,
+                  controller: _hoursController,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Hours',
+                    isDense: true,
+                  ),
+                  validator: _hoursValidator,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextFormField(
+                  key: _minutesField,
+                  controller: _minutesController,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Minutes',
+                    isDense: true,
+                  ),
+                  validator: _minutesValidator,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _DurationChip(
+                  label: '15m',
+                  selected: currentMinutes == 15,
+                  onTap: () => _setDuration(0, 15),
+                ),
+                _DurationChip(
+                  label: '30m',
+                  selected: currentMinutes == 30,
+                  onTap: () => _setDuration(0, 30),
+                ),
+                _DurationChip(
+                  label: '45m',
+                  selected: currentMinutes == 45,
+                  onTap: () => _setDuration(0, 45),
+                ),
+                _DurationChip(
+                  label: '1h',
+                  selected: currentMinutes == 60,
+                  onTap: () => _setDuration(1, 0),
+                ),
+                _DurationChip(
+                  label: '1h 30m',
+                  selected: currentMinutes == 90,
+                  onTap: () => _setDuration(1, 30),
+                ),
+                _DurationChip(
+                  label: '2h',
+                  selected: currentMinutes == 120,
+                  onTap: () => _setDuration(2, 0),
+                ),
+                _DurationChip(
+                  label: '3h',
+                  selected: currentMinutes == 180,
+                  onTap: () => _setDuration(3, 0),
+                ),
+                _DurationChip(
+                  label: '4h',
+                  selected: currentMinutes == 240,
+                  onTap: () => _setDuration(4, 0),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text('Category', style: theme.textTheme.labelLarge),
+          ChipRow(
+            selectedIndex: workCategories.indexOf(_category),
+            children: [
+              for (final category in workCategories)
+                CategoryPill(
+                  category: category,
+                  selected: category == _category,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _category = category);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text('Project', style: theme.textTheme.labelLarge),
+          ProjectPicker(
+            projects: widget.projects,
+            controller: _projectController,
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _dateChip(theme),
+              TextButton(
+                onPressed: () =>
+                    setState(() => _date = calendarDate(DateTime.now())),
+                child: const Text('Today'),
+              ),
+              TextButton(
+                onPressed: () {
+                  final now = DateTime.now();
+                  setState(
+                    () => _date = DateTime(now.year, now.month, now.day - 1),
+                  );
+                },
+                child: const Text('Yesterday'),
+              ),
+            ],
+          ),
+          if (!_showNote)
+            TextButton.icon(
+              onPressed: () => setState(() => _showNote = true),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add a note'),
+            ),
+          if (_showNote)
+            Text('Note (optional)', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 7),
+          if (_showNote)
+            TextFormField(
+              controller: _noteController,
+              maxLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: 'A detail worth remembering',
+                isDense: true,
+              ),
+            ),
+          const SizedBox(height: 16),
+        ],
+      ),
+    );
+    final save = FilledButton(
+      onPressed: _submit,
+      style: FilledButton.styleFrom(
+        backgroundColor: theme.appAccentFill,
+        foregroundColor: theme.appOnAccentFill,
+        minimumSize: const Size.fromHeight(54),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      child: Text(_isEditing ? 'Save changes' : 'Save entry'),
+    );
     return PopScope<WorkEntry>(
       canPop: _allowPop || _formValue == _initialForm,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight:
-                (MediaQuery.sizeOf(context).height -
-                    MediaQuery.viewInsetsOf(context).bottom) *
-                .92,
-          ),
-          child: Padding(
-            padding: EdgeInsets.only(left: 20, right: 20, top: 6, bottom: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  _isEditing ? 'Edit work' : 'Log work',
-                                  style: theme.textTheme.headlineSmall,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Close',
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                onPressed: _close,
-                                icon: const Icon(Icons.close_rounded),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          TextFormField(
-                            controller: _titleController,
-                            autofocus: !_isEditing,
-                            textCapitalization: TextCapitalization.sentences,
-                            textInputAction: TextInputAction.done,
-                            onFieldSubmitted: (_) => _submit(),
-                            decoration: const InputDecoration(
-                              hintText: 'e.g. Fixed checkout edge case',
-                              isDense: true,
-                            ),
-                            validator: (value) =>
-                                value == null || value.trim().isEmpty
-                                ? 'Add a short description'
-                                : null,
-                          ),
-                          const SizedBox(height: 12),
-                          Text('Time spent', style: theme.textTheme.labelLarge),
-                          const SizedBox(height: 7),
-                          DurationStepper(
-                            minutes: currentMinutes,
-                            onChanged: (minutes) =>
-                                _setDuration(minutes ~/ 60, minutes % 60),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _hoursController,
-                                  keyboardType: TextInputType.number,
-                                  onChanged: (_) => setState(() {}),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Hours',
-                                    isDense: true,
-                                  ),
-                                  validator: _hoursValidator,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _minutesController,
-                                  keyboardType: TextInputType.number,
-                                  onChanged: (_) => setState(() {}),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Minutes',
-                                    isDense: true,
-                                  ),
-                                  validator: _minutesValidator,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                _DurationChip(
-                                  label: '15m',
-                                  selected: currentMinutes == 15,
-                                  onTap: () => _setDuration(0, 15),
-                                ),
-                                _DurationChip(
-                                  label: '30m',
-                                  selected: currentMinutes == 30,
-                                  onTap: () => _setDuration(0, 30),
-                                ),
-                                _DurationChip(
-                                  label: '45m',
-                                  selected: currentMinutes == 45,
-                                  onTap: () => _setDuration(0, 45),
-                                ),
-                                _DurationChip(
-                                  label: '1h',
-                                  selected: currentMinutes == 60,
-                                  onTap: () => _setDuration(1, 0),
-                                ),
-                                _DurationChip(
-                                  label: '1h 30m',
-                                  selected: currentMinutes == 90,
-                                  onTap: () => _setDuration(1, 30),
-                                ),
-                                _DurationChip(
-                                  label: '2h',
-                                  selected: currentMinutes == 120,
-                                  onTap: () => _setDuration(2, 0),
-                                ),
-                                _DurationChip(
-                                  label: '3h',
-                                  selected: currentMinutes == 180,
-                                  onTap: () => _setDuration(3, 0),
-                                ),
-                                _DurationChip(
-                                  label: '4h',
-                                  selected: currentMinutes == 240,
-                                  onTap: () => _setDuration(4, 0),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text('Category', style: theme.textTheme.labelLarge),
-                          ChipRow(
-                            selectedIndex: workCategories.indexOf(_category),
-                            children: [
-                              for (final category in workCategories)
-                                CategoryPill(
-                                  category: category,
-                                  selected: category == _category,
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() => _category = category);
-                                  },
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Text('Project', style: theme.textTheme.labelLarge),
-                          ProjectPicker(
-                            projects: widget.projects,
-                            controller: _projectController,
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              _dateChip(theme),
-                              TextButton(
-                                onPressed: () => setState(
-                                  () => _date = calendarDate(DateTime.now()),
-                                ),
-                                child: const Text('Today'),
-                              ),
-                              TextButton(
-                                onPressed: () {
-                                  final now = DateTime.now();
-                                  setState(
-                                    () => _date = DateTime(
-                                      now.year,
-                                      now.month,
-                                      now.day - 1,
-                                    ),
-                                  );
-                                },
-                                child: const Text('Yesterday'),
-                              ),
-                            ],
-                          ),
-                          if (!_showNote)
-                            TextButton.icon(
-                              onPressed: () => setState(() => _showNote = true),
-                              icon: const Icon(Icons.add_rounded),
-                              label: const Text('Add a note'),
-                            ),
-                          if (_showNote)
-                            Text(
-                              'Note (optional)',
-                              style: theme.textTheme.labelLarge,
-                            ),
-                          const SizedBox(height: 7),
-                          if (_showNote)
-                            TextFormField(
-                              controller: _noteController,
-                              maxLines: 2,
-                              textCapitalization: TextCapitalization.sentences,
-                              decoration: const InputDecoration(
-                                hintText: 'A detail worth remembering',
-                                isDense: true,
-                              ),
-                            ),
-                          const SizedBox(height: 16),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                FilledButton(
-                  onPressed: _submit,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: theme.appAccentFill,
-                    foregroundColor: theme.appOnAccentFill,
-                    minimumSize: const Size.fromHeight(54),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: Text(_isEditing ? 'Save changes' : 'Save entry'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      child: _EntryEditorViewport(form: form, save: save),
     );
   }
 
@@ -570,6 +535,60 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
 
   String _formatDate(DateTime value) =>
       '${value.day}/${value.month}/${value.year}';
+}
+
+class _EntryEditorViewport extends StatelessWidget {
+  const _EntryEditorViewport({required this.form, required this.save});
+
+  final Widget form;
+  final Widget save;
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final visibleHeight = math.max(
+      0.0,
+      MediaQuery.sizeOf(context).height - inset,
+    );
+    final saveHeight = math.max(
+      54.0,
+      MediaQuery.textScalerOf(context).scale(AppText.label.fontSize!) +
+          Space.s6,
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: inset),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: visibleHeight * .92),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Keep Save fixed when there is room to edit. When the keyboard
+              // leaves a sliver, scroll the whole editor instead of hiding fields.
+              final scrollSave =
+                  constraints.maxHeight <
+                  saveHeight + 3 * kMinInteractiveDimension;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [form, if (scrollSave) save],
+                      ),
+                    ),
+                  ),
+                  if (!scrollSave) save,
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _DurationChip extends StatelessWidget {

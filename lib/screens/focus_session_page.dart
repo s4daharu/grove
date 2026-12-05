@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui/ring_progress.dart';
 import '../widgets/ui/grove_sheet.dart';
+import '../widgets/ui/discard_review_sheet.dart';
 import '../widgets/ui/chip_row.dart';
 import '../widgets/ui/category_pill.dart';
 import '../widgets/ui/project_picker.dart';
@@ -106,40 +107,12 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
   }
 
   Future<void> _discard() async {
-    FocusScope.of(context).unfocus();
-    final discard = await showModalBottomSheet<bool>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (context) => GroveSheet(
-        title: 'Discard session?',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('The timer will reset without logging an entry.'),
-            const SizedBox(height: Space.s4),
-            Wrap(
-              alignment: WrapAlignment.end,
-              runSpacing: Space.s2,
-              spacing: Space.s2,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Keep session'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).grove.danger,
-                    foregroundColor: Theme.of(context).grove.canvas,
-                  ),
-                  child: const Text('Discard'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+    final discard = await showDiscardReviewSheet(
+      context,
+      title: 'Discard session?',
+      explanation: 'The timer will reset without logging an entry.',
+      keepLabel: 'Keep session',
+      discardLabel: 'Discard',
     );
     if (discard != true || !mounted) return;
     HapticFeedback.mediumImpact();
