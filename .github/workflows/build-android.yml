@@ -1,6 +1,9 @@
 name: Build Android APK
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       apk_variant:
@@ -32,7 +35,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -361,7 +364,19 @@ jobs:
           echo "release_page_url=https://github.com/${{ github.repository }}/releases/tag/$RELEASE_TAG" >> $GITHUB_ENV
           echo "release_download_url=https://github.com/${{ github.repository }}/releases/download/$RELEASE_TAG/$NEW_NAME" >> $GITHUB_ENV
 
+      - name: Upload automatic APK to this run
+        id: push_apk
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.apk_name }}
+          path: ${{ env.apk_path }}
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
       - name: Create GitHub Release with APK
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -415,6 +430,8 @@ jobs:
             | jq -e --arg name "${apk_name}" '.assets[] | select(.name == $name)' >/dev/null
 
       - name: Build summary
+        env:
+          ARTIFACT_URL: ${{ steps.push_apk.outputs.artifact-url }}
         run: |
           echo "## Build Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -425,11 +442,16 @@ jobs:
           echo "**ABI:** ${APK_ABI}" >> $GITHUB_STEP_SUMMARY
           echo "**Application ID:** com.grove.app${APP_ID_SUFFIX}" >> $GITHUB_STEP_SUMMARY
           echo "**APK:** ${{ env.apk_name }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Release:** ${{ env.release_page_url }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Direct Download:** ${{ env.release_download_url }}" >> $GITHUB_STEP_SUMMARY
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            echo "**Actions artifact:** $ARTIFACT_URL (available for 14 days)" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "**Release:** ${{ env.release_page_url }}" >> $GITHUB_STEP_SUMMARY
+            echo "**Direct Download:** ${{ env.release_download_url }}" >> $GITHUB_STEP_SUMMARY
+          fi
           echo "**Build:** #${{ github.run_number }}" >> $GITHUB_STEP_SUMMARY
 
       - name: Get APK size and check Discord webhook secret
+        if: github.event_name == 'workflow_dispatch'
         id: discord_prep
         run: |
           if [ -z "${{ secrets.DISCORD_WEBHOOK_URL }}" ]; then
@@ -446,7 +468,7 @@ jobs:
           echo "APK size is $SIZE bytes (~$(($SIZE / 1024 / 1024)) MiB)."
 
       - name: Post APK to Discord (10 MiB or smaller)
-        if: steps.discord_prep.outputs.webhook_present == 'true' && steps.discord_prep.outputs.size <= 10485760
+        if: github.event_name == 'workflow_dispatch' && steps.discord_prep.outputs.webhook_present == 'true' && steps.discord_prep.outputs.size <= 10485760
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           APK_PATH: ${{ env.apk_path }}
@@ -467,7 +489,7 @@ jobs:
             -F "files[0]=@${APK_PATH};type=application/vnd.android.package-archive;filename=${APK_NAME}"
 
       - name: Post Release link to Discord (>10 MiB)
-        if: steps.discord_prep.outputs.webhook_present == 'true' && steps.discord_prep.outputs.size > 10485760
+        if: github.event_name == 'workflow_dispatch' && steps.discord_prep.outputs.webhook_present == 'true' && steps.discord_prep.outputs.size > 10485760
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -487,7 +509,7 @@ jobs:
             "$WEBHOOK_URL"
 
       - name: Send APK to Telegram
-        if: success()
+        if: success() && github.event_name == 'workflow_dispatch'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -665,7 +687,7 @@ jobs:
           PY
 
       - name: Notify Failure to Discord
-        if: failure()
+        if: failure() && github.event_name == 'workflow_dispatch'
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           APK_VARIANT: ${{ matrix.apk_variant }}
@@ -689,7 +711,7 @@ jobs:
             "$WEBHOOK_URL"
 
       - name: Notify Failure to Telegram
-        if: failure()
+        if: failure() && github.event_name == 'workflow_dispatch'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

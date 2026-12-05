@@ -42,6 +42,10 @@ Google does not display these snapshots in the Drive UI. Backups are stored priv
 
 Run `flutter analyze` and `flutter test` before making a release build.
 
+## APK builds on GitHub
+
+Pushes to `main` build the normal ARM64 APK. Open the completed **Build Android APK** run under **Actions** and download the APK archive from **Artifacts** within 14 days. A push does not create a GitHub Release. To publish to **Releases**, use **Run workflow** and select the variant, architecture, and size options.
+
 ## Android release signing
 
 Local release builds must match CI's version numbering: pass `--build-name`
