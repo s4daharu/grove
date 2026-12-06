@@ -9,11 +9,13 @@ class ReminderScheduler {
     required bool enabled,
     required int hour,
     required int minute,
+    bool onlyIfChanged = false,
   }) {
     return NotificationService.scheduleDailyReminder(
       enabled: enabled,
       hour: hour,
       minute: minute,
+      onlyIfChanged: onlyIfChanged,
     );
   }
 }

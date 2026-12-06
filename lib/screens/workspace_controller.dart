@@ -392,6 +392,16 @@ class WorkspaceController extends ChangeNotifier {
     );
   }
 
+  Future<void> refreshReminderClock() async {
+    if (_isLoading || _needsWorkspaceSetup || !_remindersEnabled) return;
+    await ReminderScheduler.schedule(
+      enabled: true,
+      hour: _reminderHour,
+      minute: _reminderMinute,
+      onlyIfChanged: true,
+    );
+  }
+
   void changeReminderTime(int hour, int minute) {
     _reminderHour = hour;
     _reminderMinute = minute;

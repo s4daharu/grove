@@ -232,7 +232,7 @@ class SettingsScreen extends StatelessWidget {
                             icon: Icons.notifications_none_rounded,
                             title: 'Daily reminder',
                             subtitle: remindersEnabled
-                                ? 'Daily at ${_formatReminderTime()}'
+                                ? 'Daily around ${_formatReminderTime()}'
                                 : 'Off',
                             trailing: Switch.adaptive(
                               value: remindersEnabled,

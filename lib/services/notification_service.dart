@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'live_timer_store.dart';
+import 'reminder_time.dart';
 
 /// Central entry point for local notifications.
 ///
@@ -39,6 +41,9 @@ class NotificationService {
   static bool _initialized = false;
   static Future<void>? _bootstrapFuture;
   static String? _launchAction;
+  static const _reminderClock = MethodChannel('com.grove.app/reminder_clock');
+  static Future<void> _reminderQueue = Future.value();
+  static ({String zone, int hour, int minute, bool exact})? _reminderSchedule;
 
   /// Set by the app shell to translate notification actions into controller
   /// calls while the app is running.
@@ -101,28 +106,66 @@ class NotificationService {
     if (actionId != null) onAction?.call(actionId);
   }
 
-  /// Schedules (or cancels) the daily reminder notification.
+  /// Serialize edits so a slow older schedule cannot overwrite a newer one.
   static Future<void> scheduleDailyReminder({
     required bool enabled,
     required int hour,
     required int minute,
+    bool onlyIfChanged = false,
+  }) {
+    return _reminderQueue = _reminderQueue.then(
+      (_) => _scheduleDailyReminder(
+        enabled: enabled,
+        hour: hour,
+        minute: minute,
+        onlyIfChanged: onlyIfChanged,
+      ),
+    );
+  }
+
+  static Future<void> _scheduleDailyReminder({
+    required bool enabled,
+    required int hour,
+    required int minute,
+    required bool onlyIfChanged,
   }) async {
     try {
-      await _plugin.cancel(id: reminderNotificationId);
-      if (!enabled) return;
-      // bootstrap() removes the channels retired by the rename before the
-      // reminder is re-posted on the current one.
-      await bootstrap();
+      if (!enabled) {
+        await _plugin.cancel(id: reminderNotificationId);
+        _reminderSchedule = null;
+        return;
+      }
       final android = _plugin
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
           >();
-      await android?.requestNotificationsPermission();
-      await _plugin.zonedSchedule(
+      if (android == null) return;
+      await bootstrap();
+      final clock = await _reminderClock.invokeMapMethod<String, Object?>(
+        'getClock',
+      );
+      final zone = clock?['zone'];
+      if (zone is! String || zone.isEmpty) {
+        throw StateError('Android did not report a time zone.');
+      }
+      final location = tz.getLocation(zone);
+      final exact = clock?['exact'] == true;
+      final desired = (zone: zone, hour: hour, minute: minute, exact: exact);
+      if (onlyIfChanged && _reminderSchedule == desired) return;
+
+      if (!onlyIfChanged) await android.requestNotificationsPermission();
+
+      final scheduledDate = nextReminderOccurrence(
+        now: DateTime.now(),
+        location: location,
+        hour: hour,
+        minute: minute,
+      );
+      Future<void> post(bool useExact) => _plugin.zonedSchedule(
         id: reminderNotificationId,
         title: 'What did you work on today?',
         body: 'Take a minute to log the work you moved forward.',
-        scheduledDate: _nextOccurrence(hour, minute),
+        scheduledDate: scheduledDate,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             reminderChannelId,
@@ -132,9 +175,27 @@ class NotificationService {
             priority: Priority.defaultPriority,
           ),
         ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: useExact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
       );
+
+      // The same alarm ID replaces the previous one. Don't cancel it before
+      // obtaining the current time zone and computing a valid target.
+      try {
+        await post(exact);
+        _reminderSchedule = desired;
+      } on PlatformException catch (error) {
+        if (!exact || error.code != 'exact_alarms_not_permitted') rethrow;
+        await post(false);
+        _reminderSchedule = (
+          zone: zone,
+          hour: hour,
+          minute: minute,
+          exact: false,
+        );
+      }
     } catch (error) {
       debugPrint('Reminder scheduling unavailable: $error');
     }
@@ -215,22 +276,6 @@ class NotificationService {
     } catch (error) {
       debugPrint('Unable to clear live timer notification: $error');
     }
-  }
-
-  static tz.TZDateTime _nextOccurrence(int hour, int minute) {
-    final now = tz.TZDateTime.now(tz.local);
-    var scheduled = tz.TZDateTime(
-      tz.local,
-      now.year,
-      now.month,
-      now.day,
-      hour,
-      minute,
-    );
-    if (!scheduled.isAfter(now)) {
-      scheduled = scheduled.add(const Duration(days: 1));
-    }
-    return scheduled;
   }
 
   static String _formatClock(Duration duration) {

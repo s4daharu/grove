@@ -95,6 +95,7 @@ class _AppShellState extends State<AppShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_workspace.reconcileTimerFromStorage());
+      unawaited(_workspace.refreshReminderClock());
     }
   }
 
