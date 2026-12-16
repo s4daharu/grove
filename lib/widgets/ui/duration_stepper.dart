@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../theme/app_text.dart';
+import '../../theme/app_tokens.dart';
 import '../work_entry_tile.dart' show formatDuration;
 
 class DurationStepper extends StatefulWidget {
@@ -45,9 +46,17 @@ class _DurationStepperState extends State<DurationStepper> {
     },
     onLongPressEnd: (_) => _stop(),
     onLongPressCancel: _stop,
-    child: IconButton.filledTonal(
+    child: IconButton.outlined(
       tooltip: direction < 0 ? 'Decrease duration' : 'Increase duration',
-      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+      style: IconButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        backgroundColor: Theme.of(context).grove.surface,
+        foregroundColor: Theme.of(context).grove.ink,
+        side: BorderSide(color: Theme.of(context).grove.hairline),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.sm),
+        ),
+      ),
       onPressed: () => _tick(direction * 5),
       icon: Icon(direction < 0 ? Icons.remove_rounded : Icons.add_rounded),
     ),
@@ -57,16 +66,19 @@ class _DurationStepperState extends State<DurationStepper> {
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
       _button(-1),
-      const SizedBox(width: 16),
+      const SizedBox(width: Space.s4),
       Flexible(
         child: FittedBox(
+          fit: BoxFit.scaleDown,
           child: Text(
             formatDuration(Duration(minutes: widget.minutes)),
-            style: AppText.numeralL,
+            style: AppText.numeralL.copyWith(
+              color: Theme.of(context).grove.ink,
+            ),
           ),
         ),
       ),
-      const SizedBox(width: 16),
+      const SizedBox(width: Space.s4),
       _button(1),
     ],
   );

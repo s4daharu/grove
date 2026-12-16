@@ -1,0 +1,210 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:grove/data/grove_repository.dart';
+import 'package:grove/models/work_entry.dart';
+import 'package:grove/screens/focus_session_page.dart';
+import 'package:grove/screens/home_screen.dart';
+import 'package:grove/screens/workspace_controller.dart';
+import 'package:grove/theme/app_theme.dart';
+
+class _TimerWorkspace extends WorkspaceController {
+  _TimerWorkspace() : super(repository: InMemoryGroveRepository());
+  bool running = true;
+
+  @override
+  bool get isTimerRunning => running;
+  @override
+  bool get hasTimerActive => true;
+  @override
+  Duration get timerElapsed => const Duration(hours: 2, minutes: 3, seconds: 1);
+  @override
+  String get timerTitle => 'Polishing checkout';
+
+  @override
+  void pauseTimer() {
+    running = false;
+    notifyListeners();
+  }
+
+  @override
+  void startTimer() {
+    running = true;
+    notifyListeners();
+  }
+}
+
+void _size(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+Widget _app(Widget child, Brightness brightness, {double scale = 1}) =>
+    MaterialApp(
+      theme: buildAppTheme(brightness: brightness),
+      builder: (context, page) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(scale),
+          disableAnimations: true,
+        ),
+        child: page!,
+      ),
+      home: child,
+    );
+
+final _entries = [
+  for (final (title, day, minutes) in [
+    ('Shipped the build', 15, 90),
+    ('Sprint planning', 15, 45),
+    ('Draft release notes', 9, 60),
+    ('Client handoff', 12, 45),
+  ])
+    WorkEntry(
+      id: title,
+      title: title,
+      project: 'Grove',
+      duration: Duration(minutes: minutes),
+      date: DateTime(2026, 11, day),
+      category: 'Build',
+    ),
+];
+
+Widget _today(_TimerWorkspace workspace, {bool sharedTimer = false}) =>
+    HomeScreen(
+      usesSharedTimerPlayer: sharedTimer,
+      workspace: workspace,
+      entries: _entries,
+      projects: const ['Grove'],
+      weekStartsMonday: true,
+      weeklyGoalHours: 40,
+      now: DateTime(2026, 11, 15),
+      onAddEntry: (_) {},
+      onEditEntry: (_) {},
+      onOpenTimeline: () {},
+      onDeleteEntry: (_) {},
+    );
+
+void main() {
+  testWidgets(
+    'shared mobile timer keeps a visible route to the active Focus session',
+    (tester) async {
+      _size(tester, const Size(390, 844));
+      final workspace = _TimerWorkspace();
+      addTearDown(workspace.dispose);
+      await tester.pumpWidget(
+        _app(_today(workspace, sharedTimer: true), Brightness.light),
+      );
+      await tester.pumpAndSettle();
+      final focus = find.widgetWithText(OutlinedButton, 'Open Focus');
+      await tester.scrollUntilVisible(
+        focus,
+        130,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.byKey(const ValueKey('editorial-active-timer')),
+        findsNothing,
+      );
+      final directLog = find.byKey(const ValueKey('home-log-live-session'));
+      await tester.ensureVisible(directLog);
+      await tester.pumpAndSettle();
+      expect(directLog.hitTestable(), findsOneWidget);
+      expect(tester.widget<TextButton>(directLog).onPressed, isNotNull);
+      expect(focus.hitTestable(), findsOneWidget);
+      await tester.tap(focus);
+      await tester.pumpAndSettle();
+      expect(find.byType(FocusSessionPage), findsOneWidget);
+      expect(find.byTooltip('Pause').hitTestable(), findsOneWidget);
+      expect(find.byTooltip('Log session').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final brightness in Brightness.values) {
+    testWidgets('Today leads with the logged total in $brightness', (
+      tester,
+    ) async {
+      _size(tester, const Size(390, 844));
+      final workspace = _TimerWorkspace();
+      addTearDown(workspace.dispose);
+      await tester.pumpWidget(_app(_today(workspace), brightness));
+      await tester.pumpAndSettle();
+
+      final context = tester.element(find.byType(HomeScreen));
+      final theme = Theme.of(context).grove;
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(
+        scaffold.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor,
+        theme.canvas,
+      );
+      final daily = find.byKey(const ValueKey('editorial-daily-time'));
+      expect(
+        find.descendant(of: daily, matching: find.text('2h 15m')),
+        findsOneWidget,
+      );
+      expect(daily.hitTestable(), findsOneWidget);
+      expect(find.text('4h / 40h'), findsOneWidget);
+      final progress = tester.widget<LinearProgressIndicator>(
+        find.byType(LinearProgressIndicator),
+      );
+      expect(progress.value, closeTo(.1, .0001));
+      expect(progress.color, theme.brandFill);
+      expect(
+        tester.getTopLeft(daily).dy,
+        lessThan(tester.getTopLeft(find.text('Recent work')).dy),
+      );
+      final timer = find.byKey(const ValueKey('editorial-active-timer'));
+      await tester.scrollUntilVisible(
+        timer,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        tester.getTopLeft(timer).dy,
+        greaterThan(tester.getTopLeft(find.text('Recent work')).dy),
+      );
+      expect(find.text('2:03:01'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'Focus shares the hour-aware clock and remains operable at 200% in $brightness',
+      (tester) async {
+        _size(tester, const Size(320, 520));
+        final workspace = _TimerWorkspace();
+        addTearDown(workspace.dispose);
+        await tester.pumpWidget(
+          _app(
+            FocusSessionPage(workspace: workspace, onLog: () {}),
+            brightness,
+            scale: 2,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('2:03:01'), findsOneWidget);
+        final context = tester.element(find.byType(FocusSessionPage));
+        expect(
+          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+          Theme.of(context).grove.canvas,
+        );
+        final pause = find.byTooltip('Pause');
+        await tester.scrollUntilVisible(
+          pause.hitTestable(),
+          120,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        for (final label in ['Pause', 'Log session', 'Discard session']) {
+          final button = find.byTooltip(label);
+          expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
+        }
+        expect(tester.takeException(), isNull);
+        await tester.tap(pause);
+        await tester.pumpAndSettle();
+        expect(workspace.running, isFalse);
+        expect(find.byTooltip('Resume').hitTestable(), findsOneWidget);
+        expect(find.text('2:03:01'), findsOneWidget);
+      },
+    );
+  }
+}

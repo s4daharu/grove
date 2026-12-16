@@ -94,8 +94,10 @@ void main() {
     'timeline_mobile_dark',
     'timeline_scaled',
     'editor_mobile',
+    'editor_mobile_dark',
     'editor_scaled',
     'detail_mobile',
+    'detail_mobile_dark',
     'settings_mobile',
     'settings_mobile_dark',
     'settings_scaled',
@@ -213,7 +215,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      if (name == 'detail_mobile') {
+      if (name.startsWith('detail')) {
         await tester.tap(find.text('Open detail'));
         await tester.pumpAndSettle();
       }

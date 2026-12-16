@@ -6,6 +6,8 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:grove/data/grove_repository.dart';
 import 'package:grove/models/work_entry.dart';
 import 'package:grove/main.dart';
+import 'package:grove/screens/insights_screen.dart';
+import 'package:grove/screens/timeline_screen.dart';
 import 'package:grove/services/live_timer_store.dart';
 import 'package:grove/services/notification_service.dart';
 
@@ -183,10 +185,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.view_agenda_outlined));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('A record of the work you have moved forward.'),
-      findsOneWidget,
-    );
+    expect(find.byType(TimelineScreen), findsOneWidget);
+    expect(find.text('Search entries'), findsOneWidget);
   });
 
   testWidgets('can delete an entry and undo the deletion', (tester) async {
@@ -480,7 +480,16 @@ void main() {
     await tester.tap(find.byIcon(Icons.insights_outlined));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.text('Category'), 300);
+    await tester.scrollUntilVisible(
+      find.text('Category'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(InsightsScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('Category'), findsOneWidget);
     expect(find.text('Project'), findsOneWidget);
 
@@ -508,7 +517,16 @@ void main() {
     await tester.tap(find.byIcon(Icons.insights_outlined));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(find.text('Activity heatmap'), 300);
+    await tester.scrollUntilVisible(
+      find.text('Activity heatmap'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(InsightsScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     await tester.ensureVisible(find.text('Activity heatmap'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Activity heatmap'));

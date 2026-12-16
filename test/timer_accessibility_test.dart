@@ -8,7 +8,6 @@ import 'package:grove/main.dart';
 import 'package:grove/screens/focus_session_page.dart';
 import 'package:grove/screens/workspace_controller.dart';
 import 'package:grove/theme/app_theme.dart';
-import 'package:grove/theme/editorial_palette.dart';
 import 'package:grove/widgets/timer_mini_player.dart';
 
 class _TimerWorkspace extends WorkspaceController {
@@ -74,7 +73,7 @@ void _size(WidgetTester tester, Size size) {
 }
 
 void main() {
-  test('editorial timer colors preserve contrast in both schemes', () {
+  test('shared timer colors preserve contrast in both schemes', () {
     double contrast(Color left, Color right) {
       final a = left.computeLuminance() + .05;
       final b = right.computeLuminance() + .05;
@@ -82,22 +81,19 @@ void main() {
     }
 
     for (final dark in [false, true]) {
-      final palette = EditorialPalette(dark: dark);
+      final g = dark ? GroveTokens.night : GroveTokens.light;
       for (final (text, background) in [
-        (palette.ink, palette.canvas),
-        (palette.ink, palette.surface),
-        (palette.inkMuted, palette.canvas),
-        (palette.inkMuted, palette.surface),
-        (palette.onAccent, palette.accent),
-        (palette.accentInk, palette.accentSoft),
-        (palette.danger, palette.dangerSoft),
+        (g.ink, g.canvas),
+        (g.ink, g.surface),
+        (g.inkMuted, g.canvas),
+        (g.inkMuted, g.surface),
+        (g.onBrandFill, g.brandFill),
+        (g.onBrandSoft, g.brandSoft),
+        (g.danger, g.dangerSoft),
       ]) {
         expect(contrast(text, background), greaterThanOrEqualTo(4.5));
       }
-      expect(
-        contrast(palette.outline, palette.surface),
-        greaterThanOrEqualTo(3),
-      );
+      expect(contrast(g.outline, g.surface), greaterThanOrEqualTo(3));
     }
   });
 

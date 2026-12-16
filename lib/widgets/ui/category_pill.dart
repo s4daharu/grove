@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_tokens.dart';
+import 'form_choice_chip.dart';
 
 class CategoryPill extends StatelessWidget {
   const CategoryPill({
@@ -30,22 +31,10 @@ class CategoryPill extends StatelessWidget {
         materialTapTargetSize: MaterialTapTargetSize.padded,
       );
     }
-    return ChoiceChip(
-      avatar: Icon(
-        groveCategoryIcon(category),
-        size: 18,
-        color: selected ? g.onBrandFill : style.ink,
-      ),
-      label: Text(category),
+    return GroveFormChoiceChip(
+      label: category,
       selected: selected,
-      showCheckmark: false,
-      selectedColor: g.brandFill,
-      backgroundColor: style.tint,
-      labelStyle: TextStyle(color: selected ? g.onBrandFill : style.ink),
-      disabledColor: style.tint,
-      side: BorderSide.none,
-      onSelected: onTap == null ? null : (_) => onTap!(),
-      materialTapTargetSize: MaterialTapTargetSize.padded,
+      onSelected: onTap!,
     );
   }
 }

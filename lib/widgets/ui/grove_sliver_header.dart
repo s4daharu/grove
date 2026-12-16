@@ -58,10 +58,24 @@ class _LargeTitleHeader extends SliverPersistentHeaderDelegate {
       child: Stack(
         fit: StackFit.expand,
         children: [
+          if (fraction < .33)
+            Positioned(
+              left: Space.gutter(context),
+              top: 8,
+              child: ExcludeSemantics(
+                child: Opacity(
+                  opacity: (1 - fraction * 3).clamp(0.0, 1.0),
+                  child: Text(
+                    'GROVE',
+                    style: AppText.eyebrow.copyWith(color: g.brand),
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             left: Space.gutter(context),
             right: 16 + actions.length * 48,
-            top: 20 - fraction * 8,
+            top: 12 + (14 * textScale) * (1 - fraction),
             child: Semantics(
               header: true,
               child: Text(

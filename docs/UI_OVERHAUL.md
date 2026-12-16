@@ -183,3 +183,15 @@ Use `--target-platform android-arm64` without `--split-per-abi` when matching
 CI APKs: Flutter's ABI split versionCode offset would otherwise prevent a normal
 CI build from updating the installed app. Always pass the semver-derived
 `--build-number` used by CI.
+
+## Unified flat design (0.4.16)
+
+A single palette now spans Today, Timeline, Insights, Settings, Focus and
+the entry interface: warm paper in light mode, charcoal in dark mode, and
+a muted blue action and selection accent. The dock and timer use the same
+visual vocabulary across tabs, including the existing tablet rail. Text,
+form fields and information panels remain opaque; there is no backdrop blur.
+
+The redesign preserves existing timer, entry, reminder and backup behavior.
+Tests should keep dialog and sheet states under the same visual review as
+the top-level screens, including dark mode, narrow widths and large text.

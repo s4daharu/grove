@@ -53,33 +53,37 @@ class GroveTokens extends ThemeExtension<GroveTokens> {
   final bool dark;
   static const light = GroveTokens();
   static const night = GroveTokens(dark: true);
-  Color get canvas => Color(dark ? 0xFF0E1210 : 0xFFF4F6F1);
-  Color get surface => Color(dark ? 0xFF161B18 : 0xFFFFFFFF);
-  Color get surfaceRaised => Color(dark ? 0xFF1C2220 : 0xFFFFFFFF);
-  Color get surfaceSunken => Color(dark ? 0xFF0B0F0D : 0xFFEDF1EA);
-  Color get hairline => Color(dark ? 0xFF2A332E : 0xFFE3E8E1);
-  Color get ink => Color(dark ? 0xFFE8EDE9 : 0xFF121B18);
-  Color get inkMuted => Color(dark ? 0xFF9AA79F : 0xFF5E6B65);
-  Color get inkSubtle => Color(dark ? 0xFF87948C : 0xFF64716A);
-  Color get brand => Color(dark ? 0xFF8AC5A5 : 0xFF0B3B36);
-  Color get brandFill => Color(dark ? 0xFF2F6A53 : 0xFF0B3B36);
-  Color get onBrandFill => Color(dark ? 0xFFEAF2EC : 0xFFFFFFFF);
-  Color get brandSoft => Color(dark ? 0xFF212C26 : 0xFFD7E9DD);
-  Color get accent => Color(dark ? 0xFFE8A98F : 0xFFF2B19B);
-  Color get onAccent => Color(dark ? 0xFF101412 : 0xFF3A1608);
-  Color get danger => Color(dark ? 0xFFF08A82 : 0xFFB54747);
-  // The draft's 12% light tint yields 4.48:1; 10% keeps error copy AA.
-  Color get dangerSoft =>
-      Color.alphaBlend(danger.withValues(alpha: dark ? .16 : .10), surface);
-  Color get heroText => Color(dark ? 0xFFF1F6F2 : 0xFFFFFFFF);
-  Color get heroMuted => Color(dark ? 0xFFB5CFC2 : 0xFFBFD8CB);
-  LinearGradient get heroGradient => LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: dark
-        ? const [Color(0xFF1F4D3F), Color(0xFF17372D)]
-        : const [Color(0xFF0F4A42), Color(0xFF0B3B36), Color(0xFF072B27)],
-  );
+  Color get canvas => Color(dark ? 0xFF181B1F : 0xFFF7F6F2);
+  Color get surface => Color(dark ? 0xFF20252A : 0xFFFFFEFB);
+  Color get surfaceRaised => Color(dark ? 0xFF282E34 : 0xFFFFFFFF);
+  Color get surfaceSunken => Color(dark ? 0xFF171A1E : 0xFFEEEFED);
+
+  /// A decorative divider is not a sufficient boundary for a form control.
+  Color get hairline => Color(dark ? 0xFF3A444D : 0xFFD8DDDD);
+  Color get outline => Color(dark ? 0xFF7C8996 : 0xFF737F88);
+  Color get focusRing => Color(dark ? 0xFFAAC7DE : 0xFF2E5678);
+  Color get selectionOutline => onBrandSoft;
+  Color get track => Color(dark ? 0xFF394550 : 0xFFDFE5E8);
+
+  Color get ink => Color(dark ? 0xFFEEF1F3 : 0xFF22282D);
+  Color get inkMuted => Color(dark ? 0xFFB6BFC8 : 0xFF4E5B65);
+  Color get inkSubtle => Color(dark ? 0xFFA3AFB9 : 0xFF626D77);
+  Color get brand => Color(dark ? 0xFF94B1C9 : 0xFF385D7A);
+  Color get brandFill => brand;
+  Color get onBrandFill => Color(dark ? 0xFF172633 : 0xFFFAFCFF);
+  Color get brandSoft => Color(dark ? 0xFF2C3C4A : 0xFFE2EBF2);
+  Color get onBrandSoft => Color(dark ? 0xFFCAE0F0 : 0xFF2C4D68);
+  Color get accent => brand;
+  Color get onAccent => onBrandFill;
+  Color get danger => Color(dark ? 0xFFF3ABB0 : 0xFF963F46);
+  Color get onDanger => Color(dark ? 0xFF272023 : 0xFFFFFEFA);
+  Color get dangerSoft => Color(dark ? 0xFF472F35 : 0xFFF6E7E6);
+
+  // Compatibility for HeroCard and charts: the primary summary uses the
+  // same flat neutral surface and text hierarchy as the rest of the app.
+  Color get heroText => ink;
+  Color get heroMuted => inkMuted;
+  LinearGradient get heroGradient => LinearGradient(colors: [surface, surface]);
   Map<String, CategoryStyle> get categories => dark
       ? const {
           'Build': CategoryStyle(
@@ -161,18 +165,18 @@ class GroveTokens extends ThemeExtension<GroveTokens> {
 
   List<Color> get heatRamp => dark
       ? const [
-          Color(0xFF1A211E),
-          Color(0xFF1F3A30),
-          Color(0xFF2A5645),
-          Color(0xFF3A7A62),
-          Color(0xFF8AC5A5),
+          Color(0xFF303A43),
+          Color(0xFF365064),
+          Color(0xFF456987),
+          Color(0xFF4C708E),
+          Color(0xFF94B1C9),
         ]
       : const [
-          Color(0xFFEDF1EA),
-          Color(0xFFCFE5D8),
-          Color(0xFF9DCDB2),
-          Color(0xFF4F9C7C),
-          Color(0xFF0B3B36),
+          Color(0xFFDFE5E8),
+          Color(0xFFCFDDE7),
+          Color(0xFFAEC3D4),
+          Color(0xFF87A4B9),
+          Color(0xFF385D7A),
         ];
   int heatStep(int minutes) => minutes <= 0
       ? 0

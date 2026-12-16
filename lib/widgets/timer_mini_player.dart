@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../screens/workspace_controller.dart';
 import '../theme/app_theme.dart';
+import '../theme/timer_display.dart';
+import 'ui/grove_nav_bar.dart';
 
 class TimerMiniPlayer extends StatelessWidget {
   const TimerMiniPlayer({
@@ -15,16 +17,6 @@ class TimerMiniPlayer extends StatelessWidget {
   final WorkspaceController workspace;
   final VoidCallback onLogSession;
   final VoidCallback? onOpenFocus;
-
-  String _formatDigits(Duration duration) {
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
-    if (hours > 0) {
-      return '$hours:$minutes:$seconds';
-    }
-    return '$minutes:$seconds';
-  }
 
   String _spokenElapsed(Duration duration) {
     String unit(int n, String singular) => '$n $singular${n == 1 ? '' : 's'}';
@@ -42,242 +34,145 @@ class TimerMiniPlayer extends StatelessWidget {
     }
 
     final theme = Theme.of(context);
+    final g = theme.grove;
     final isRunning = workspace.isTimerRunning;
     final title = workspace.timerTitle.trim().isEmpty
         ? 'Live Focus Session'
         : workspace.timerTitle.trim();
-    final details = '${workspace.timerProject} · ${workspace.timerCategory}';
-    final elapsed = workspace.timerElapsed;
+    final measured = workspace.timerElapsed;
+    final elapsed = measured.isNegative ? Duration.zero : measured;
     final status = isRunning ? 'Running' : 'Paused';
+    final details = [
+      status,
+      workspace.timerProject,
+      workspace.timerCategory,
+    ].where((detail) => detail.trim().isNotEmpty);
     final stackTime = MediaQuery.textScalerOf(context).scale(13) >= 22;
+    final showChevron =
+        onOpenFocus != null &&
+        !stackTime &&
+        MediaQuery.sizeOf(context).width >= 360;
     final time = Text(
-      _formatDigits(elapsed),
+      formatLiveTimer(elapsed),
+      maxLines: 1,
       style: theme.textTheme.titleMedium?.copyWith(
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         fontFeatures: const [FontFeature.tabularFigures()],
-        color: isRunning ? theme.appForest : theme.appInk,
+        color: g.ink,
       ),
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      child: Material(
-        elevation: theme.grove.dark ? 0 : 6,
-        shadowColor: Colors.black.withValues(alpha: 0.25),
-        color: theme.grove.surfaceRaised,
-        borderRadius: BorderRadius.circular(Radii.lg),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(Radii.lg),
-            border: Border.all(
-              color: isRunning ? theme.appForest : theme.appLine,
-              width: 1.5,
-            ),
-          ),
-          child: Stack(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      container: true,
-                      button: onOpenFocus != null,
-                      label: 'Focus session: $title',
-                      value:
-                          '$status, ${workspace.timerProject}, '
-                          '${workspace.timerCategory}, ${_spokenElapsed(elapsed)}',
-                      onTap: onOpenFocus,
-                      excludeSemantics: true,
-                      child: InkWell(
-                        onTap: onOpenFocus,
-                        borderRadius: BorderRadius.circular(Radii.lg),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 56),
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.fromSTEB(
-                              14,
-                              4,
-                              0,
-                              4,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: GroveNavigationChrome(
+        radius: Radii.md,
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                container: true,
+                button: onOpenFocus != null,
+                label: 'Focus session: $title',
+                value: [...details, _spokenElapsed(elapsed)].join(', '),
+                onTap: onOpenFocus,
+                excludeSemantics: true,
+                child: InkWell(
+                  onTap: onOpenFocus,
+                  borderRadius: BorderRadius.circular(Radii.md),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 56),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        10,
+                        6,
+                        4,
+                        6,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: g.brandSoft,
+                              borderRadius: BorderRadius.circular(Radii.sm),
                             ),
-                            child: Row(
+                            child: Icon(
+                              Icons.timer_outlined,
+                              color: g.onBrandSoft,
+                              size: 19,
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                _PulsingDot(isRunning: isRunning),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        title,
-                                        maxLines: stackTime ? 2 : 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.titleMedium
-                                            ?.copyWith(fontSize: 13),
-                                      ),
-                                      Text(
-                                        details,
-                                        maxLines: stackTime ? 2 : 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodyMedium
-                                            ?.copyWith(fontSize: 13),
-                                      ),
-                                      if (stackTime) time,
-                                    ],
+                                Text(
+                                  title,
+                                  maxLines: stackTime ? 2 : 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontSize: 13,
                                   ),
                                 ),
-                                if (!stackTime) ...[
-                                  const SizedBox(width: 8),
-                                  time,
-                                ],
+                                Text(
+                                  details.join(' · '),
+                                  maxLines: stackTime ? 2 : 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontSize: 11,
+                                    color: g.inkMuted,
+                                  ),
+                                ),
+                                if (stackTime)
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: time,
+                                  ),
                               ],
                             ),
                           ),
-                        ),
+                          if (!stackTime) ...[const SizedBox(width: 8), time],
+                          if (showChevron)
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: g.inkMuted,
+                              size: 16,
+                            ),
+                        ],
                       ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 18, 4),
-                    child: IconButton(
-                      iconSize: 22,
-                      padding: EdgeInsets.zero,
-                      tooltip: isRunning ? 'Pause timer' : 'Resume timer',
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      icon: Icon(
-                        isRunning
-                            ? Icons.pause_circle_filled_rounded
-                            : Icons.play_circle_fill_rounded,
-                        color: theme.appForest,
-                      ),
-                      onPressed: () {
-                        HapticFeedback.lightImpact();
-                        if (isRunning) {
-                          workspace.pauseTimer();
-                        } else {
-                          workspace.startTimer();
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              Positioned(
-                left: 18,
-                right: 18,
-                bottom: 0,
-                child: IgnorePointer(
-                  child: ExcludeSemantics(
-                    child: LinearProgressIndicator(
-                      value: elapsed.inSeconds.remainder(3600) / 3600,
-                      minHeight: 2,
-                      color: theme.grove.brand,
-                      backgroundColor: theme.grove.hairline,
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 2),
+              child: IconButton(
+                iconSize: 22,
+                padding: EdgeInsets.zero,
+                tooltip: isRunning ? 'Pause timer' : 'Resume timer',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                icon: Icon(
+                  isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  color: g.brand,
+                ),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  if (isRunning) {
+                    workspace.pauseTimer();
+                  } else {
+                    workspace.startTimer();
+                  }
+                },
+              ),
+            ),
+          ],
         ),
       ),
-    );
-  }
-}
-
-class _PulsingDot extends StatefulWidget {
-  const _PulsingDot({required this.isRunning});
-
-  final bool isRunning;
-
-  @override
-  State<_PulsingDot> createState() => _PulsingDotState();
-}
-
-class _PulsingDotState extends State<_PulsingDot>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncAnimation();
-  }
-
-  void _syncAnimation() {
-    final animate =
-        widget.isRunning && !MediaQuery.disableAnimationsOf(context);
-    if (animate && !_controller.isAnimating) {
-      _controller.repeat(reverse: true);
-    } else if (!animate) {
-      _controller.stop();
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _PulsingDot oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _syncAnimation();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!widget.isRunning || MediaQuery.disableAnimationsOf(context)) {
-      return Container(
-        width: 10,
-        height: 10,
-        decoration: BoxDecoration(
-          color: widget.isRunning
-              ? Theme.of(context).grove.accent
-              : Theme.of(context).grove.inkMuted,
-          shape: BoxShape.circle,
-        ),
-      );
-    }
-
-    final dotColor = Theme.of(context).grove.accent;
-
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        return Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: dotColor,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: dotColor.withValues(
-                  alpha: 0.4 + 0.5 * _controller.value,
-                ),
-                blurRadius: 4 + 6 * _controller.value,
-                spreadRadius: 1 + 2 * _controller.value,
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 }

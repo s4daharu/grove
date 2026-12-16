@@ -10,8 +10,10 @@ import 'package:grove/data/grove_repository.dart';
 import 'package:grove/main.dart';
 import 'package:grove/models/work_entry.dart';
 import 'package:grove/screens/app_shell.dart';
+import 'package:grove/screens/focus_session_page.dart';
 import 'package:grove/screens/workspace_controller.dart';
 import 'package:grove/services/live_timer_store.dart';
+import 'package:grove/widgets/timer_mini_player.dart';
 import 'package:grove/widgets/work_entry_editor.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -59,9 +61,30 @@ Future<void> _start(WidgetTester tester, _Repository repository) async {
 }
 
 Future<void> _openReview(WidgetTester tester) async {
-  await tester.tap(find.text('Log').hitTestable());
+  final focus = find.byType(FocusSessionPage);
+  if (focus.evaluate().isEmpty) {
+    final currentSession = find.descendant(
+      of: find.byType(TimerMiniPlayer),
+      matching: find.text('Live Focus Session'),
+    );
+    expect(currentSession.hitTestable(), findsOneWidget);
+    await tester.tap(currentSession);
+    await tester.pumpAndSettle();
+  }
+  expect(focus, findsOneWidget);
+  final logSession = find.descendant(
+    of: focus,
+    matching: find.byTooltip('Log session'),
+  );
+  expect(logSession.hitTestable(), findsOneWidget);
+  await tester.tap(logSession);
   await tester.pumpAndSettle();
-  expect(find.byType(WorkEntryEditor), findsOneWidget);
+  final editor = find.byType(WorkEntryEditor);
+  expect(editor, findsOneWidget);
+  expect(
+    tester.widget<WorkEntryEditor>(editor).entry?.id,
+    startsWith('focus-timer:'),
+  );
 }
 
 Future<void> _submit(WidgetTester tester) async {
@@ -89,12 +112,15 @@ void main() {
     await _submit(tester);
 
     expect(repository.attempted, hasLength(1));
-    expect(find.text('Pause').hitTestable(), findsOneWidget);
+    final workspace = tester
+        .widget<AppShell>(find.byType(AppShell, skipOffstage: false))
+        .workspace;
+    expect(workspace.isTimerRunning, isTrue);
     expect((await repository.load()).entries, isEmpty);
 
     gate.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Pause').hitTestable(), findsNothing);
+    expect(workspace.hasTimerActive, isFalse);
     expect((await repository.load()).entries, hasLength(1));
     await _drainStoredTimer(tester);
   });

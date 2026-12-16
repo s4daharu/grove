@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
-import '../widgets/ui/hero_card.dart';
 import '../widgets/ui/grove_card.dart';
 import '../widgets/ui/grove_sliver_header.dart';
 import '../widgets/ui/segmented_pill.dart';
@@ -253,12 +252,18 @@ class _InsightsScreenState extends State<InsightsScreen> {
               GroveSliverHeader(
                 title: 'Insights',
                 pinnedBottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(64),
+                  preferredSize: Size.fromHeight(
+                    math.max(
+                      56,
+                      MediaQuery.textScalerOf(context).scale(24) * 2.8,
+                    ),
+                  ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: Space.gutter(context),
+                    ),
                     child: _WeekNavigator(
                       weekStart: _weekStart,
-                      isCurrentWeek: _isCurrentWeek,
                       onPrevious: () => _shiftWeek(-1),
                       onNext: _isCurrentWeek ? null : () => _shiftWeek(1),
                     ),
@@ -288,49 +293,41 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         const SizedBox(height: 12),
                         _InsightsQueryError(onRetry: _refreshQuery),
                       ],
-                      const SizedBox(height: 22),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: Space.s4),
                       _InsightSection(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).appSurface,
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color: Theme.of(context).appLine,
-                              ),
-                            ),
+                          GroveCard(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Wrap(
-                                  spacing: 12,
-                                  runSpacing: 4,
+                                Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
                                   children: [
-                                    Text(
-                                      'Daily rhythm',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleLarge,
-                                    ),
-                                    Text(
-                                      formatDuration(
-                                        Duration(minutes: totalMinutes),
+                                    Expanded(
+                                      child: Text(
+                                        'Daily rhythm',
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.titleLarge,
                                       ),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge
-                                          ?.copyWith(
-                                            color: Theme.of(context).appForest,
-                                          ),
+                                    ),
+                                    const SizedBox(width: Space.s2),
+                                    Expanded(
+                                      child: Text(
+                                        'Hours logged',
+                                        textAlign: TextAlign.end,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodyMedium,
+                                      ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 20),
+                                const SizedBox(height: Space.s2),
                                 _WeeklyChart(
                                   entries: weekEntries,
-                                  weekStartsMonday: widget.weekStartsMonday,
                                   weekStart: _weekStart,
                                   now: _effectiveNow,
                                   onTapDay: _openDay,
@@ -368,15 +365,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                             ],
                           ),
                           const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(18),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).appSurface,
-                              borderRadius: BorderRadius.circular(Radii.lg),
-                              border: Border.all(
-                                color: Theme.of(context).appLine,
-                              ),
-                            ),
+                          GroveCard(
                             child: Column(
                               children: [
                                 if (totalMinutes > 0) ...[
@@ -827,25 +816,35 @@ class _WeekdayPattern extends StatelessWidget {
 class _WeekNavigator extends StatelessWidget {
   const _WeekNavigator({
     required this.weekStart,
-    required this.isCurrentWeek,
     required this.onPrevious,
     required this.onNext,
   });
 
   final DateTime weekStart;
-  final bool isCurrentWeek;
   final VoidCallback onPrevious;
   final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
+    final g = Theme.of(context).grove;
+    final buttonStyle = IconButton.styleFrom(
+      minimumSize: const Size.square(48),
+      foregroundColor: g.ink,
+      backgroundColor: g.surface,
+      side: BorderSide(color: g.hairline),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.sm),
+      ),
+    );
     return Row(
       children: [
-        IconButton(
+        IconButton.outlined(
+          style: buttonStyle,
           onPressed: onPrevious,
           tooltip: 'Previous week',
           icon: const Icon(Icons.chevron_left_rounded),
         ),
+        const SizedBox(width: Space.s2),
         Expanded(
           child: Text(
             _label,
@@ -853,15 +852,12 @@ class _WeekNavigator extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-        IconButton(
+        const SizedBox(width: Space.s2),
+        IconButton.outlined(
+          style: buttonStyle,
           onPressed: onNext,
           tooltip: 'Next week',
-          icon: isCurrentWeek
-              ? Icon(
-                  Icons.chevron_right_rounded,
-                  color: Theme.of(context).appLine,
-                )
-              : const Icon(Icons.chevron_right_rounded),
+          icon: const Icon(Icons.chevron_right_rounded),
         ),
       ],
     );
@@ -1254,23 +1250,23 @@ class _DayBreakdownRow extends StatelessWidget {
 class _WeeklyChart extends StatelessWidget {
   const _WeeklyChart({
     required this.entries,
-    required this.weekStartsMonday,
     required this.weekStart,
-    this.now,
+    required this.now,
     this.onTapDay,
   });
 
   final List<WorkEntry> entries;
-  final bool weekStartsMonday;
   final DateTime weekStart;
-  final DateTime? now;
+  final DateTime now;
   final ValueChanged<DateTime>? onTapDay;
 
   @override
   Widget build(BuildContext context) {
-    final effectiveNow = now ?? DateTime.now();
-    final start = weekStart;
-    final startUtc = DateTime.utc(start.year, start.month, start.day);
+    final startUtc = DateTime.utc(
+      weekStart.year,
+      weekStart.month,
+      weekStart.day,
+    );
     final minutesByDay = List<int>.filled(7, 0);
     for (final entry in entries) {
       final entryDay = calendarDate(entry.date);
@@ -1283,107 +1279,196 @@ class _WeeklyChart extends StatelessWidget {
         minutesByDay[dayIndex] += entry.minutes;
       }
     }
-    final maxMinutes = math.max(
-      60,
-      minutesByDay.reduce((a, b) => a > b ? a : b),
+    final today = calendarDate(now);
+    DateTime dayAt(int index) => _shiftDay(weekStart, index);
+    Widget dayList() => Column(
+      key: const Key('weekly-chart-day-list'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var index = 0; index < minutesByDay.length; index++)
+          _DayBreakdownRow(
+            day: dayAt(index),
+            today: today,
+            minutes: minutesByDay[index],
+            onOpenDay: onTapDay,
+          ),
+      ],
     );
-    const mondayLabels = <String>['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    const sundayLabels = <String>['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-    final labels = weekStartsMonday ? mondayLabels : sundayLabels;
-    final todayIndex = DateTime.utc(
-      effectiveNow.year,
-      effectiveNow.month,
-      effectiveNow.day,
-    ).difference(startUtc).inDays;
+    if (_usesDayList(context)) return dayList();
 
-    final today = calendarDate(effectiveNow);
-    DateTime dayAt(int index) =>
-        DateTime(start.year, start.month, start.day + index);
-    if (_usesDayList(context)) {
-      return Column(
-        key: const Key('weekly-chart-day-list'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var index = 0; index < minutesByDay.length; index++)
-            _DayBreakdownRow(
-              day: dayAt(index),
-              today: today,
-              minutes: minutesByDay[index],
-              onOpenDay: onTapDay,
-            ),
-        ],
-      );
-    }
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: 168 * MediaQuery.textScalerOf(context).scale(1),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: List.generate(7, (index) {
-          final minutes = minutesByDay[index];
-          final isToday =
-              index == todayIndex && todayIndex >= 0 && todayIndex < 7;
-          final height = minutes == 0
-              ? 8.0
-              : (18.0 + (96 * minutes / maxMinutes)).toDouble();
-          final day = dayAt(index);
-          final onTap = minutes > 0 && onTapDay != null
-              ? () => onTapDay!(day)
-              : null;
-          return Expanded(
-            child: _DayAnnouncement(
-              day: day,
-              today: today,
-              minutes: minutes,
-              onTap: onTap,
-              child: InkWell(
-                excludeFromSemantics: true,
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (minutes > 0)
-                      Text(
-                        formatDuration(Duration(minutes: minutes)),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontSize: AppText.chartDaySize,
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.w700,
+    final theme = Theme.of(context);
+    final g = theme.grove;
+    final style = AppText.caption.copyWith(
+      fontFamily: theme.textTheme.bodyMedium?.fontFamily,
+      fontSize: AppText.chartDaySize,
+      color: g.inkMuted,
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    const divisions = 3;
+    final peak = minutesByDay.reduce(math.max);
+    final step = math.max(1, (peak / (divisions * 60)).ceil());
+    final ceiling = step * divisions * 60;
+    final axisLabels = [
+      for (var tick = 0; tick <= divisions; tick++) '${tick * step}h',
+    ];
+    final measure = TextPainter(
+      text: TextSpan(text: axisLabels.last, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout();
+    final axisWidth = measure.width + Space.s2;
+    final tickHeight = measure.height;
+    measure
+      ..text = TextSpan(
+        text: 'Wed',
+        style: style.copyWith(fontWeight: FontWeight.w700),
+      )
+      ..layout();
+    final columnMin = measure.width + Space.s1;
+    measure.dispose();
+    final valueRoom = tickHeight * 2 + Space.s1;
+    const plotHeight = 104.0;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < axisWidth + 7 * columnMin) {
+          return dayList();
+        }
+        return Stack(
+          key: const Key('weekly-chart-plot'),
+          children: [
+            for (var tick = 0; tick <= divisions; tick++)
+              Positioned.fill(
+                top:
+                    valueRoom +
+                    plotHeight * (1 - tick / divisions) -
+                    tickHeight / 2,
+                bottom: null,
+                child: IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: axisWidth,
+                          child: Text(axisLabels[tick], style: style),
                         ),
-                      )
-                    else
-                      const SizedBox(height: 15),
-                    const SizedBox(height: 7),
-                    AnimatedContainer(
-                      duration: Motion.duration(context, Motion.chart),
-                      width: 28,
-                      height: height,
-                      decoration: BoxDecoration(
-                        color: isToday
-                            ? Theme.of(context).grove.accent
-                            : Theme.of(context).appForestLight,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                        Expanded(child: Divider(color: g.hairline, height: 1)),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      labels[index],
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: isToday
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
+            Padding(
+              padding: EdgeInsetsDirectional.only(start: axisWidth),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var index = 0; index < minutesByDay.length; index++)
+                    Expanded(
+                      child: _ChartDay(
+                        day: dayAt(index),
+                        today: today,
+                        minutes: minutesByDay[index],
+                        style: style,
+                        plotHeight: plotHeight,
+                        valueRoom: valueRoom,
+                        ceiling: ceiling,
+                        onOpenDay: onTapDay,
+                      ),
+                    ),
+                ],
+              ),
             ),
-          );
-        }),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ChartDay extends StatelessWidget {
+  const _ChartDay({
+    required this.day,
+    required this.today,
+    required this.minutes,
+    required this.style,
+    required this.plotHeight,
+    required this.valueRoom,
+    required this.ceiling,
+    this.onOpenDay,
+  });
+
+  final DateTime day, today;
+  final int minutes, ceiling;
+  final TextStyle style;
+  final double plotHeight, valueRoom;
+  final ValueChanged<DateTime>? onOpenDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Theme.of(context).grove;
+    final action = minutes > 0 && onOpenDay != null
+        ? () => onOpenDay!(day)
+        : null;
+    final barHeight = minutes > 0
+        ? math.max(3.0, plotHeight * minutes / ceiling)
+        : 2.0;
+    return _DayAnnouncement(
+      day: day,
+      today: today,
+      minutes: minutes,
+      onTap: action,
+      child: InkWell(
+        excludeFromSemantics: true,
+        onTap: action,
+        borderRadius: BorderRadius.circular(Radii.xs),
+        child: Column(
+          children: [
+            SizedBox(
+              height: valueRoom + plotHeight,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (minutes > 0)
+                    AnimatedPositioned(
+                      duration: Motion.duration(context, Motion.chart),
+                      left: 0,
+                      right: 0,
+                      bottom: barHeight + Space.s1,
+                      child: Text(
+                        formatDuration(Duration(minutes: minutes)),
+                        textAlign: TextAlign.center,
+                        style: style.copyWith(
+                          color: g.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: AnimatedContainer(
+                      duration: Motion.duration(context, Motion.chart),
+                      width: 20,
+                      height: barHeight,
+                      decoration: BoxDecoration(
+                        color: minutes > 0 ? g.brand : g.hairline,
+                        borderRadius: BorderRadius.circular(Radii.xs / 2),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: Space.s2),
+            Text(
+              shortWeekday(day.weekday),
+              style: day == today
+                  ? style.copyWith(color: g.brand, fontWeight: FontWeight.w700)
+                  : style,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1468,9 +1553,9 @@ class _TrendChart extends StatelessWidget {
                           duration: Motion.duration(context, Motion.chart),
                           height: 6 + 66 * totals[index] / maxMinutes,
                           decoration: BoxDecoration(
-                            color: index == 3
-                                ? Theme.of(context).grove.accent
-                                : Theme.of(context).grove.brandSoft,
+                            color: totals[index] > 0
+                                ? Theme.of(context).grove.brand
+                                : Theme.of(context).grove.hairline,
                             borderRadius: BorderRadius.circular(Radii.xs),
                           ),
                         ),
@@ -1551,13 +1636,14 @@ class _InsightMetric extends StatelessWidget {
       children: [
         Text(
           value,
-          style: AppText.numeralM.copyWith(color: theme.grove.heroText),
+          textAlign: TextAlign.center,
+          style: AppText.numeralM.copyWith(color: theme.grove.ink),
         ),
         const SizedBox(height: 3),
         Text(
           label,
           textAlign: TextAlign.center,
-          style: AppText.caption.copyWith(color: theme.grove.heroMuted),
+          style: AppText.caption.copyWith(color: theme.grove.inkMuted),
         ),
       ],
     );
@@ -1669,60 +1755,77 @@ class _ProjectRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final g = theme.grove;
     final percentage = totalMinutes == 0 ? 0.0 : minutes / totalMinutes;
+    final title = Row(
+      children: [
+        Icon(Icons.folder_outlined, size: 16, color: color),
+        const SizedBox(width: Space.s2),
+        Expanded(child: Text(project, style: theme.textTheme.bodyLarge)),
+      ],
+    );
+    final value = Text(
+      '${(percentage * 100).round()}% · '
+      '${formatDuration(Duration(minutes: minutes))}',
+      style: theme.textTheme.bodyMedium,
+      textAlign: TextAlign.end,
+    );
+    final bar = LinearProgressIndicator(
+      value: percentage,
+      color: g.brand,
+      backgroundColor: g.surfaceSunken,
+      minHeight: 5,
+      borderRadius: BorderRadius.circular(Radii.xs),
+    );
+    final arrow = Icon(Icons.chevron_right_rounded, size: 18, color: g.brand);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(Radii.sm),
       child: Container(
-        padding: const EdgeInsets.all(6),
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(vertical: Space.s2),
         decoration: BoxDecoration(
-          color: isSelected
-              ? Theme.of(context).appForestLight.withValues(alpha: 0.4)
-              : Colors.transparent,
+          color: isSelected ? g.brandSoft : null,
           borderRadius: BorderRadius.circular(Radii.sm),
         ),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Icon(Icons.folder_outlined, size: 15, color: color),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    project,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth <
+                MediaQuery.textScalerOf(context).scale(280)) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: title),
+                      if (onTap != null) arrow,
+                    ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${(percentage * 100).round()}%  ·  ${formatDuration(Duration(minutes: minutes))}',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                if (onTap != null) ...[
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 16,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                  const SizedBox(height: Space.s1),
+                  value,
+                  const SizedBox(height: Space.s2),
+                  bar,
                 ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(flex: 5, child: title),
+                const SizedBox(width: Space.s3),
+                Expanded(flex: 4, child: bar),
+                const SizedBox(width: Space.s3),
+                Flexible(
+                  flex: 4,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: value,
+                  ),
+                ),
+                if (onTap != null) arrow,
               ],
-            ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(5),
-              child: LinearProgressIndicator(
-                value: percentage,
-                minHeight: 7,
-                backgroundColor: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerHighest,
-                valueColor: AlwaysStoppedAnimation(color),
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -1764,30 +1867,57 @@ class _InsightsSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return HeroCard(
-      eyebrow: isCurrentWeek ? 'THIS WEEK' : 'WEEK TOTAL',
-      numeral: AnimatedCount(
-        value: totalMinutes,
-        format: (value) => formatDuration(Duration(minutes: value.round())),
-      ),
-      caption: comparison,
-      footer: Column(
+    final g = theme.grove;
+    final numeral = AnimatedCount(
+      value: totalMinutes,
+      format: (value) => formatDuration(Duration(minutes: value.round())),
+      style: AppText.numeralXL.copyWith(color: g.ink),
+    );
+    final ratio = goalHours > 0 ? totalMinutes / (goalHours * 60) : null;
+    final goal = ratio == null
+        ? null
+        : Text(
+            '${(ratio * 100).round()}% of '
+            '${isCurrentWeek ? '' : 'current '}${goalHours}h goal',
+            style: theme.textTheme.bodyMedium,
+          );
+    return GroveCard(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (goalHours > 0) ...[
+          Text(
+            isCurrentWeek ? 'THIS WEEK' : 'WEEK TOTAL',
+            style: AppText.eyebrow.copyWith(color: g.brand),
+          ),
+          const SizedBox(height: Space.s1),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: Space.s3,
+              runSpacing: Space.s1,
+              children: [numeral, ?goal],
+            ),
+          ),
+          if (ratio != null) ...[
+            const SizedBox(height: Space.s2),
             LinearProgressIndicator(
-              value: (totalMinutes / (goalHours * 60)).clamp(0, 1),
-              color: theme.grove.accent,
-              backgroundColor: theme.grove.heroMuted.withValues(alpha: .2),
+              value: ratio.clamp(0, 1),
+              color: g.brand,
+              backgroundColor: g.surfaceSunken,
               borderRadius: BorderRadius.circular(Radii.xs),
+              minHeight: 5,
+              semanticsLabel: 'Weekly goal progress',
             ),
-            const SizedBox(height: 8),
-            Text(
-              '${(totalMinutes / (goalHours * 60) * 100).round()}% of '
-              '${isCurrentWeek ? '' : 'current '}${goalHours}h goal',
-            ),
-            const SizedBox(height: 16),
           ],
+          if (comparison != null) ...[
+            const SizedBox(height: Space.s2),
+            Text(comparison!, style: theme.textTheme.bodyMedium),
+          ],
+          const SizedBox(height: Space.s4),
+          Divider(height: 1, color: g.hairline),
+          const SizedBox(height: Space.s3),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1795,6 +1925,7 @@ class _InsightsSummary extends StatelessWidget {
                 child: _InsightMetric(value: '$entryCount', label: 'entries'),
               ),
               Expanded(
+                flex: 2,
                 child: _InsightMetric(
                   value: formatDuration(
                     Duration(

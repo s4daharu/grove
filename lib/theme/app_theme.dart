@@ -37,31 +37,64 @@ abstract final class AppColors {
 ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
   final dark = brightness == Brightness.dark;
   final g = dark ? GroveTokens.night : GroveTokens.light;
-  final colorScheme =
-      ColorScheme.fromSeed(
-        seedColor: GroveTokens.light.brand,
-        brightness: brightness,
-      ).copyWith(
-        primary: g.brand,
-        onPrimary: dark ? g.canvas : g.onBrandFill,
-        primaryContainer: g.brandSoft,
-        onPrimaryContainer: g.brand,
-        secondary: g.accent,
-        onSecondary: g.onAccent,
-        secondaryContainer: g.brandSoft,
-        onSecondaryContainer: g.ink,
-        surface: g.surface,
-        onSurface: g.ink,
-        onSurfaceVariant: g.inkMuted,
-        surfaceContainerHighest: g.surfaceSunken,
-        outline: g.hairline,
-        error: g.danger,
-        onError: dark ? g.canvas : g.surface,
-      );
+  final inverse = dark ? GroveTokens.light : GroveTokens.night;
+  const fixedTint = GroveTokens.light;
+  const fixedBlue = GroveTokens.night;
+  // Supply the Material roles directly so menus, fields and sheets cannot
+  // pick up a second, generated palette under the app's shared tokens.
+  final colorScheme = ColorScheme(
+    brightness: brightness,
+    primary: g.brandFill,
+    onPrimary: g.onBrandFill,
+    primaryContainer: g.brandSoft,
+    onPrimaryContainer: g.onBrandSoft,
+    primaryFixed: fixedTint.brandSoft,
+    primaryFixedDim: fixedBlue.brandFill,
+    onPrimaryFixed: fixedTint.ink,
+    onPrimaryFixedVariant: fixedBlue.onBrandFill,
+    secondary: g.accent,
+    onSecondary: g.onAccent,
+    secondaryContainer: g.brandSoft,
+    onSecondaryContainer: g.onBrandSoft,
+    secondaryFixed: fixedTint.brandSoft,
+    secondaryFixedDim: fixedBlue.brandFill,
+    onSecondaryFixed: fixedTint.ink,
+    onSecondaryFixedVariant: fixedBlue.onBrandFill,
+    tertiary: g.accent,
+    onTertiary: g.onAccent,
+    tertiaryContainer: g.brandSoft,
+    onTertiaryContainer: g.onBrandSoft,
+    tertiaryFixed: fixedTint.brandSoft,
+    tertiaryFixedDim: fixedBlue.brandFill,
+    onTertiaryFixed: fixedTint.ink,
+    onTertiaryFixedVariant: fixedBlue.onBrandFill,
+    error: g.danger,
+    onError: g.onDanger,
+    errorContainer: g.dangerSoft,
+    onErrorContainer: g.danger,
+    surface: g.surface,
+    onSurface: g.ink,
+    surfaceDim: g.surfaceSunken,
+    surfaceBright: g.surfaceRaised,
+    surfaceContainerLowest: g.surfaceSunken,
+    surfaceContainerLow: g.canvas,
+    surfaceContainer: g.surface,
+    surfaceContainerHigh: g.surfaceRaised,
+    surfaceContainerHighest: g.surfaceRaised,
+    onSurfaceVariant: g.inkMuted,
+    outline: g.outline,
+    outlineVariant: g.hairline,
+    shadow: Colors.black,
+    scrim: Colors.black,
+    inverseSurface: g.ink,
+    onInverseSurface: g.canvas,
+    inversePrimary: inverse.brand,
+    surfaceTint: Colors.transparent,
+  );
 
   return ThemeData(
     useMaterial3: true,
-    fontFamily: 'Inter',
+    fontFamily: AppText.fontFamily,
     extensions: [g],
     brightness: brightness,
     colorScheme: colorScheme,
@@ -77,7 +110,7 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
       labelLarge: AppText.label.copyWith(color: g.ink),
       labelMedium: AppText.label.copyWith(color: g.ink),
       labelSmall: AppText.eyebrow.copyWith(color: g.inkSubtle),
-    ).apply(fontFamily: 'Inter'),
+    ).apply(fontFamily: AppText.fontFamily),
     appBarTheme: AppBarTheme(
       backgroundColor: colorScheme.surface,
       foregroundColor: colorScheme.onSurface,
@@ -86,7 +119,7 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: g.surfaceSunken,
+      fillColor: g.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(Radii.sm)),
@@ -97,8 +130,8 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
         borderSide: BorderSide(color: colorScheme.outline),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(Radii.sm)),
-        borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
+        borderRadius: const BorderRadius.all(Radius.circular(Radii.sm)),
+        borderSide: BorderSide(color: g.focusRing, width: 2),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: const BorderRadius.all(Radius.circular(Radii.sm)),
@@ -106,7 +139,7 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: const BorderRadius.all(Radius.circular(Radii.sm)),
-        borderSide: BorderSide(color: g.danger, width: 1.5),
+        borderSide: BorderSide(color: g.danger, width: 2),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -122,7 +155,7 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: colorScheme.primary,
+        foregroundColor: g.ink,
         minimumSize: const Size(0, 50),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         side: BorderSide(color: colorScheme.outline),
@@ -143,17 +176,23 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
           if (states.contains(WidgetState.selected)) {
-            return g.brandFill;
+            return g.brandSoft;
           }
           return Colors.transparent;
         }),
         foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
           if (states.contains(WidgetState.selected)) {
-            return g.onBrandFill;
+            return g.onBrandSoft;
           }
           return g.ink;
         }),
-        side: WidgetStatePropertyAll(BorderSide(color: g.hairline)),
+        side: WidgetStateProperty.resolveWith<BorderSide>((states) {
+          return BorderSide(
+            color: states.contains(WidgetState.selected)
+                ? g.selectionOutline
+                : g.outline,
+          );
+        }),
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
@@ -178,25 +217,24 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: dark ? g.ink : const Color(0xFF17211F),
+      backgroundColor: colorScheme.inverseSurface,
       contentTextStyle: TextStyle(
-        color: dark ? g.canvas : g.surface,
+        color: colorScheme.onInverseSurface,
         fontSize: 14,
       ),
-      actionTextColor: dark ? g.brandFill : g.accent,
+      actionTextColor: colorScheme.inversePrimary,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.md),
       ),
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     ),
-    dividerTheme: DividerThemeData(
-      color: colorScheme.outline,
-      thickness: 1,
-      space: 1,
-    ),
+    dividerTheme: DividerThemeData(color: g.hairline, thickness: 1, space: 1),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: colorScheme.surface,
       indicatorColor: g.brandSoft,
+      indicatorShape: StadiumBorder(
+        side: BorderSide(color: g.selectionOutline),
+      ),
       height: 72,
       labelTextStyle: WidgetStatePropertyAll(
         TextStyle(
@@ -209,10 +247,13 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: colorScheme.surface,
       indicatorColor: g.brandSoft,
-      selectedIconTheme: IconThemeData(color: colorScheme.primary),
+      indicatorShape: StadiumBorder(
+        side: BorderSide(color: g.selectionOutline),
+      ),
+      selectedIconTheme: IconThemeData(color: g.onBrandSoft),
       unselectedIconTheme: IconThemeData(color: g.inkMuted),
       selectedLabelTextStyle: TextStyle(
-        color: colorScheme.primary,
+        color: g.onBrandSoft,
         fontSize: 13,
         fontWeight: FontWeight.w700,
       ),
@@ -245,12 +286,11 @@ extension AppThemeColors on ThemeData {
   Color get appInk => colorScheme.onSurface;
   Color get appMutedInk => grove.inkMuted;
   Color get appForestLight => grove.brandSoft;
-  Color get appLine => colorScheme.outline;
+  Color get appLine => grove.hairline;
   Color get appOnForest => colorScheme.onPrimary;
 
-  /// Solid brand fill for primary buttons, the FAB, and selected states.
-  /// Light mode keeps the deep forest green; dark mode uses a muted green so
-  /// large filled areas stay calm on dark surfaces.
+  /// Solid blue fill for primary buttons and the FAB.
+  /// Selected states use the separate tint and its matching ink.
   Color get appAccentFill => grove.brandFill;
 
   /// Text and icons drawn on top of [appAccentFill].

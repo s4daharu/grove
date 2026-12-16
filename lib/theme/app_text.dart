@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppText {
+  static const fontFamily = 'Inter';
+
   // Shared compact chart styles preserve the existing visual density.
   static const chartDaySize = 12.0;
   static const chartCompactValueSize = 10.0;

@@ -67,127 +67,148 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
   VoidCallback? get onDuplicate => widget.onDuplicate;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        _buildTile(context, constraints.maxWidth),
+  );
+
+  Widget _buildTile(BuildContext context, double maxWidth) {
+    final theme = Theme.of(context);
+    final g = theme.grove;
     final color = categoryColor(
       entry.category,
-      dark: Theme.of(context).brightness == Brightness.dark,
+      dark: theme.brightness == Brightness.dark,
     );
+    final durationText = formatDuration(entry.duration);
+    final durationStyle = theme.textTheme.titleMedium?.copyWith(
+      fontFeatures: AppText.numeralM.fontFeatures,
+      fontWeight: FontWeight.w700,
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    final durationMeasurement = TextPainter(
+      text: TextSpan(text: durationText, style: durationStyle),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final trailingWidth = durationMeasurement.width;
+    durationMeasurement.dispose();
+    // A normal tile scans in two rows. Give the title the full text column
+    // before the duration when a large text scale or duration crowds it.
+    final availableTitleWidth =
+        maxWidth -
+        (showTimelineNode ? 30 : 0) -
+        20 -
+        44 -
+        Space.s3 -
+        Space.s2 -
+        trailingWidth;
+    final stackDuration = availableTitleWidth < scaler.scale(86);
+    final hasActions =
+        onEdit != null || onDelete != null || onDuplicate != null;
 
+    final title = Text(
+      entry.title,
+      maxLines: stackDuration ? 3 : 2,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.titleMedium,
+    );
+    final duration = Text(
+      durationText,
+      textAlign: TextAlign.end,
+      style: durationStyle,
+    );
+    final metadata = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          showDate
+              ? '${entry.project} · ${entry.category} · ${formatEntryDate(entry.date)}'
+              : '${entry.project} · ${entry.category}',
+          maxLines: stackDuration ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium,
+        ),
+        if (entry.note.trim().isNotEmpty) ...[
+          const SizedBox(height: 3),
+          Text(
+            entry.note.trim(),
+            maxLines: stackDuration ? 2 : 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(color: g.inkSubtle),
+          ),
+        ],
+      ],
+    );
+    final menu = hasActions ? _entryMenu() : null;
     final tileContent = GroveCard(
       onTap: onTap,
-      onLongPress: () => menuKey.currentState?.showButtonMenu(),
-      padding: const EdgeInsets.all(14),
+      onLongPress: hasActions
+          ? () => menuKey.currentState?.showButtonMenu()
+          : null,
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Theme.of(context).grove.category(entry.category).tint,
-              borderRadius: BorderRadius.circular(Radii.sm),
-            ),
-            child: Icon(
-              categoryIcon(entry.category),
-              color: Theme.of(context).grove.category(entry.category).ink,
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: g.brandSoft,
+                borderRadius: BorderRadius.circular(Radii.sm),
+              ),
+              child: Icon(
+                categoryIcon(entry.category),
+                color: g.brand,
+                size: 22,
+              ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: Space.s3),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  entry.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  showDate
-                      ? '${entry.project} · ${entry.category} · ${formatEntryDate(entry.date)}'
-                      : '${entry.project} · ${entry.category}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                if (entry.note.trim().isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    entry.note.trim(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).grove.inkSubtle,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 120),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  formatDuration(entry.duration),
-                  style: AppText.numeralM.copyWith(
-                    color: Theme.of(context).grove.ink,
-                  ),
-                ),
-                if (onEdit != null || onDelete != null || onDuplicate != null)
-                  PopupMenuButton<String>(
-                    key: menuKey,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
-                    icon: const Icon(Icons.more_horiz_rounded, size: 19),
-                    tooltip: 'Entry actions',
-                    onSelected: (value) {
-                      if (value == 'edit') onEdit?.call();
-                      if (value == 'duplicate') onDuplicate?.call();
-                      if (value == 'delete') onDelete?.call();
-                    },
-                    itemBuilder: (context) => [
-                      if (onEdit != null)
-                        const PopupMenuItem(
-                          value: 'edit',
-                          child: Row(
-                            children: [
-                              Icon(Icons.edit_outlined),
-                              SizedBox(width: 12),
-                              Text('Edit entry'),
-                            ],
-                          ),
-                        ),
-                      if (onDuplicate != null)
-                        const PopupMenuItem(
-                          value: 'duplicate',
-                          child: Row(
-                            children: [
-                              Icon(Icons.copy_rounded),
-                              SizedBox(width: 12),
-                              Text('Log again today'),
-                            ],
-                          ),
-                        ),
-                      if (onDelete != null)
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              Icon(Icons.delete_outline_rounded),
-                              SizedBox(width: 12),
-                              Text('Delete entry'),
-                            ],
-                          ),
-                        ),
+                if (stackDuration)
+                  title
+                else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: title),
+                      const SizedBox(width: Space.s2),
+                      duration,
                     ],
                   ),
+                if (stackDuration) ...[
+                  const SizedBox(height: Space.s1),
+                  metadata,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: menu == null
+                              ? AlignmentDirectional.centerEnd
+                              : AlignmentDirectional.centerStart,
+                          child: duration,
+                        ),
+                      ),
+                      ?menu,
+                    ],
+                  ),
+                ] else if (menu != null)
+                  Row(
+                    children: [
+                      Expanded(child: metadata),
+                      menu,
+                    ],
+                  )
+                else ...[
+                  const SizedBox(height: Space.s1),
+                  metadata,
+                ],
               ],
             ),
           ),
@@ -307,6 +328,58 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
       ),
     );
   }
+
+  Widget _entryMenu() => PopupMenuButton<String>(
+    key: menuKey,
+    padding: EdgeInsets.zero,
+    style: IconButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      padding: EdgeInsets.zero,
+    ),
+    icon: const Icon(Icons.more_horiz_rounded, size: 19),
+    tooltip: 'Entry actions',
+    onSelected: (value) {
+      if (value == 'edit') onEdit?.call();
+      if (value == 'duplicate') onDuplicate?.call();
+      if (value == 'delete') onDelete?.call();
+    },
+    itemBuilder: (context) => [
+      if (onEdit != null)
+        const PopupMenuItem(
+          value: 'edit',
+          child: _EntryActionLabel(Icons.edit_outlined, 'Edit entry'),
+        ),
+      if (onDuplicate != null)
+        const PopupMenuItem(
+          value: 'duplicate',
+          child: _EntryActionLabel(Icons.copy_rounded, 'Log again today'),
+        ),
+      if (onDelete != null)
+        const PopupMenuItem(
+          value: 'delete',
+          child: _EntryActionLabel(
+            Icons.delete_outline_rounded,
+            'Delete entry',
+          ),
+        ),
+    ],
+  );
+}
+
+class _EntryActionLabel extends StatelessWidget {
+  const _EntryActionLabel(this.icon, this.label);
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon),
+      const SizedBox(width: Space.s3),
+      Flexible(child: Text(label)),
+    ],
+  );
 }
 
 Future<void> showEntryDetailSheet(
@@ -326,7 +399,7 @@ Future<void> showEntryDetailSheet(
       maxHeight: MediaQuery.sizeOf(context).height * .85,
     ),
     builder: (context) {
-      final style = Theme.of(context).grove.category(entry.category);
+      final g = Theme.of(context).grove;
       final dateLabel = shortDayLabel(entry.date, now: dayLabelNow);
       return SingleChildScrollView(
         child: Padding(
@@ -341,10 +414,10 @@ Future<void> showEntryDetailSheet(
                     width: 46,
                     height: 46,
                     decoration: BoxDecoration(
-                      color: style.tint,
+                      color: g.brandSoft,
                       borderRadius: BorderRadius.circular(Radii.sm),
                     ),
-                    child: Icon(categoryIcon(entry.category), color: style.ink),
+                    child: Icon(categoryIcon(entry.category), color: g.brand),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

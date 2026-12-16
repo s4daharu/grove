@@ -12,8 +12,6 @@ import '../theme/app_theme.dart';
 import '../widgets/work_entry_tile.dart';
 import '../app_info.dart';
 import '../widgets/ui/segmented_pill.dart';
-import '../widgets/ui/chip_row.dart';
-import '../widgets/ui/grove_card.dart';
 import '../widgets/ui/grove_sliver_header.dart';
 import '../widgets/ui/grove_sheet.dart';
 import '../widgets/ui/action_tile.dart';
@@ -92,44 +90,6 @@ class SettingsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 5),
-                      Text(
-                        'Shape Grove around the way you work.',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: 22),
-                      GroveCard(
-                        tone: GroveCardTone.tinted,
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.spa_rounded,
-                              color: Theme.of(context).grove.brand,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Grove $displayVersion',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleMedium,
-                                  ),
-                                  Text(
-                                    'Your data stays on this device',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodyMedium,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 24),
                       _SettingsGroup(
                         title: 'Appearance',
                         children: [
@@ -163,64 +123,18 @@ class SettingsScreen extends StatelessWidget {
                       _SettingsGroup(
                         title: 'Work week',
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Week starts on',
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.titleMedium,
-                                ),
-                                const SizedBox(height: 8),
-                                SegmentedPill<bool>(
-                                  options: const {true: 'Mon', false: 'Sun'},
-                                  value: weekStartsMonday,
-                                  onChanged: onWeekStartChanged,
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  'Weekly goal',
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.titleMedium,
-                                ),
-                                ChipRow(
-                                  selectedIndex: const [
-                                    0,
-                                    20,
-                                    30,
-                                    35,
-                                    40,
-                                    45,
-                                    50,
-                                  ].indexOf(weeklyGoalHours),
-                                  children: [
-                                    for (final hours in [
-                                      0,
-                                      20,
-                                      30,
-                                      35,
-                                      40,
-                                      45,
-                                      50,
-                                    ])
-                                      ChoiceChip(
-                                        label: Text(
-                                          hours == 0 ? 'Off' : '${hours}h',
-                                        ),
-                                        selected: hours == weeklyGoalHours,
-                                        onSelected: (_) =>
-                                            onWeeklyGoalHoursChanged?.call(
-                                              hours,
-                                            ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                          _SettingsValueTile(
+                            title: 'Week starts on',
+                            value: weekStartsMonday ? 'Monday' : 'Sunday',
+                            onTap: () => _showWeekStartChoices(context),
+                          ),
+                          _SettingsValueTile(
+                            title: 'Weekly goal',
+                            value: _goalLabel(weeklyGoalHours),
+                            onTap: onWeeklyGoalHoursChanged == null
+                                ? null
+                                : () => _showGoalChoices(context),
+                            isLast: true,
                           ),
                         ],
                       ),
@@ -228,31 +142,27 @@ class SettingsScreen extends StatelessWidget {
                       _SettingsGroup(
                         title: 'Reminders',
                         children: [
-                          _SettingsTile(
-                            icon: Icons.notifications_none_rounded,
-                            title: 'Daily reminder',
-                            subtitle: remindersEnabled
-                                ? 'Daily around ${_formatReminderTime()}'
-                                : 'Off',
-                            trailing: Switch.adaptive(
-                              value: remindersEnabled,
-                              onChanged: onRemindersChanged,
+                          SwitchListTile.adaptive(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 3,
                             ),
-                            onTap: () => onRemindersChanged(!remindersEnabled),
+                            title: Text(
+                              'Daily reminder',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            value: remindersEnabled,
+                            onChanged: onRemindersChanged,
                           ),
-                          AnimatedSize(
-                            duration: Motion.duration(context),
-                            child: remindersEnabled
-                                ? _SettingsTile(
-                                    icon: Icons.schedule_rounded,
-                                    title: 'Reminder time',
-                                    subtitle: _formatReminderTime(),
-                                    onTap: () =>
-                                        _showReminderTimePicker(context),
-                                    isLast: true,
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
+                          if (remindersEnabled) ...[
+                            const Divider(height: 1, indent: 16, endIndent: 16),
+                            _SettingsValueTile(
+                              title: 'Reminder time',
+                              value: _formatReminderTime(),
+                              onTap: () => _showReminderTimePicker(context),
+                              isLast: true,
+                            ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 16),
@@ -350,9 +260,11 @@ class SettingsScreen extends StatelessWidget {
                             onTap: () {
                               showModalBottomSheet<void>(
                                 context: context,
+                                isScrollControlled: true,
                                 useSafeArea: true,
                                 builder: (context) => GroveSheet(
                                   title: 'About Grove',
+                                  scrollHeader: true,
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
@@ -373,6 +285,10 @@ class SettingsScreen extends StatelessWidget {
                                       const SizedBox(height: 16),
                                       const Text(
                                         'A quiet space for recording the work you complete and learning where your time goes.',
+                                      ),
+                                      const SizedBox(height: 8),
+                                      const Text(
+                                        'Your work is stored on this device. Google Drive backups are optional.',
                                       ),
                                       TextButton(
                                         onPressed: () => showLicensePage(
@@ -467,6 +383,46 @@ class SettingsScreen extends StatelessWidget {
     onRenameProject(project, renamed);
   }
 
+  Future<void> _showWeekStartChoices(BuildContext context) async {
+    final choice = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => GroveOptionSheet<bool>(
+        title: 'Week starts on',
+        options: const [
+          GroveSheetOption(value: true, label: 'Monday'),
+          GroveSheetOption(value: false, label: 'Sunday'),
+        ],
+        selectedValue: weekStartsMonday,
+      ),
+    );
+    if (context.mounted && choice != null) onWeekStartChanged(choice);
+  }
+
+  String _goalLabel(int hours) => hours == 0 ? 'Off' : '${hours}h';
+
+  Future<void> _showGoalChoices(BuildContext context) async {
+    final goalHours = {0, 20, 30, 35, 40, 45, 50, weeklyGoalHours}.toList()
+      ..sort();
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => GroveOptionSheet<int>(
+        title: 'Weekly goal',
+        options: [
+          for (final hours in goalHours)
+            GroveSheetOption(value: hours, label: _goalLabel(hours)),
+        ],
+        selectedValue: weeklyGoalHours,
+      ),
+    );
+    if (context.mounted && choice != null) {
+      onWeeklyGoalHoursChanged?.call(choice);
+    }
+  }
+
   Future<void> _showReminderTimePicker(BuildContext context) async {
     final time = await showTimePicker(
       context: context,
@@ -514,84 +470,75 @@ class SettingsScreen extends StatelessWidget {
 
     await showModalBottomSheet<void>(
       context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Export entries as CSV',
-                style: Theme.of(sheetContext).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Exporting all $count ${count == 1 ? 'entry' : 'entries'} in your workspace.',
-                style: Theme.of(sheetContext).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 16),
-              ActionTile(
-                icon: Icons.ios_share_outlined,
-                title: 'Share CSV file',
-                subtitle: 'Send to another app or contact',
-                onTap: () async {
-                  Navigator.pop(sheetContext);
-                  await SharePlus.instance.share(
-                    ShareParams(
-                      title: 'Grove Export',
-                      files: [
-                        XFile.fromData(
-                          Uint8List.fromList(utf8.encode(csvContent)),
-                          name: 'grove_entries.csv',
-                          mimeType: 'text/csv',
-                        ),
-                      ],
-                      fileNameOverrides: const ['grove_entries.csv'],
-                    ),
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => GroveSheet(
+        scrollHeader: true,
+        title: 'Export entries as CSV',
+        subtitle:
+            'Exporting all $count ${count == 1 ? 'entry' : 'entries'} in your workspace.',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ActionTile(
+              icon: Icons.ios_share_outlined,
+              title: 'Share CSV file',
+              subtitle: 'Send to another app or contact',
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                await SharePlus.instance.share(
+                  ShareParams(
+                    title: 'Grove Export',
+                    files: [
+                      XFile.fromData(
+                        Uint8List.fromList(utf8.encode(csvContent)),
+                        name: 'grove_entries.csv',
+                        mimeType: 'text/csv',
+                      ),
+                    ],
+                    fileNameOverrides: const ['grove_entries.csv'],
+                  ),
+                );
+              },
+            ),
+            ActionTile(
+              icon: Icons.save_alt_outlined,
+              title: 'Save CSV file to device',
+              subtitle: 'Save as a .csv file',
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                final path = await FilePicker.platform.saveFile(
+                  fileName: 'grove_entries.csv',
+                  type: FileType.custom,
+                  allowedExtensions: ['csv'],
+                  bytes: Uint8List.fromList(utf8.encode(csvContent)),
+                );
+                if (path != null && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('CSV file saved')),
                   );
-                },
-              ),
-              ActionTile(
-                icon: Icons.save_alt_outlined,
-                title: 'Save CSV file to device',
-                subtitle: 'Save as a .csv file',
-                onTap: () async {
-                  Navigator.pop(sheetContext);
-                  final path = await FilePicker.platform.saveFile(
-                    fileName: 'grove_entries.csv',
-                    type: FileType.custom,
-                    allowedExtensions: ['csv'],
-                    bytes: Uint8List.fromList(utf8.encode(csvContent)),
-                  );
-                  if (path != null && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('CSV file saved')),
+                }
+              },
+            ),
+            ActionTile(
+              icon: Icons.copy_rounded,
+              title: 'Copy CSV to clipboard',
+              subtitle: 'Copy raw CSV data as text',
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                await Clipboard.setData(ClipboardData(text: csvContent));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(
+                        content: Text('CSV summary copied to clipboard'),
+                      ),
                     );
-                  }
-                },
-              ),
-              ActionTile(
-                icon: Icons.copy_rounded,
-                title: 'Copy CSV to clipboard',
-                subtitle: 'Copy raw CSV data as text',
-                onTap: () async {
-                  Navigator.pop(sheetContext);
-                  await Clipboard.setData(ClipboardData(text: csvContent));
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        const SnackBar(
-                          content: Text('CSV summary copied to clipboard'),
-                        ),
-                      );
-                  }
-                },
-              ),
-            ],
-          ),
+                }
+              },
+            ),
+          ],
         ),
       ),
     );
@@ -681,34 +628,25 @@ class GroveOptionSheet<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+    return GroveSheet(
+      title: title,
+      scrollHeader: true,
+      child: RadioGroup<T>(
+        groupValue: selectedValue,
+        onChanged: (value) {
+          if (value != null) Navigator.of(context).pop(value);
+        },
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 10),
-            RadioGroup<T>(
-              groupValue: selectedValue,
-              onChanged: (value) {
-                if (value != null) Navigator.of(context).pop(value);
-              },
-              child: Column(
-                children: options
-                    .map(
-                      (option) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Radio<T>(value: option.value),
-                        title: Text(option.label),
-                        onTap: () => Navigator.of(context).pop(option.value),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ),
-          ],
+          children: options
+              .map(
+                (option) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Radio<T>(value: option.value),
+                  title: Text(option.label),
+                  onTap: () => Navigator.of(context).pop(option.value),
+                ),
+              )
+              .toList(),
         ),
       ),
     );
@@ -727,14 +665,13 @@ class _SettingsGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            title.toUpperCase(),
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.appMutedInk,
-              fontSize: 11,
-              letterSpacing: 1.2,
+        Semantics(
+          header: true,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              title.toUpperCase(),
+              style: AppText.eyebrow.copyWith(color: theme.grove.inkMuted),
             ),
           ),
         ),
@@ -752,13 +689,72 @@ class _SettingsGroup extends StatelessWidget {
   }
 }
 
+class _SettingsValueTile extends StatelessWidget {
+  const _SettingsValueTile({
+    required this.title,
+    required this.value,
+    required this.onTap,
+    this.isLast = false,
+  });
+
+  final String title;
+  final String value;
+  final VoidCallback? onTap;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep both labels readable even when they cannot comfortably
+        // share a line at the user's text scale.
+        final stackValue =
+            constraints.maxWidth < 420 &&
+            MediaQuery.textScalerOf(context).scale(14) > 22;
+        final valueText = Text(
+          value,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.grove.inkMuted,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        );
+        return Column(
+          children: [
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 3,
+              ),
+              onTap: onTap,
+              title: Text(title, style: theme.textTheme.titleMedium),
+              subtitle: stackValue ? valueText : null,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!stackValue) valueText,
+                  if (onTap != null)
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: theme.grove.inkMuted,
+                    ),
+                ],
+              ),
+            ),
+            if (!isLast) const Divider(height: 1, indent: 16, endIndent: 16),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _SettingsTile extends StatelessWidget {
   const _SettingsTile({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.trailing,
     this.isLast = false,
     this.accentColor,
   });
@@ -767,7 +763,6 @@ class _SettingsTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final Widget? trailing;
   final bool isLast;
   final Color? accentColor;
 
@@ -779,51 +774,29 @@ class _SettingsTile extends StatelessWidget {
         ListTile(
           onTap: onTap,
           tileColor: accentColor == null ? null : theme.grove.dangerSoft,
-          leading: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: accentColor == null
-                  ? theme.grove.brandSoft
-                  : theme.grove.dangerSoft,
-              borderRadius: BorderRadius.circular(Radii.sm),
-            ),
-            child: icon == Icons.folder_outlined
-                ? Center(
-                    child: Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: theme.grove.projectColor(title),
-                      ),
-                    ),
-                  )
-                : Icon(icon, size: 20, color: accentColor ?? theme.appForest),
+          leading: Icon(
+            icon,
+            size: 20,
+            color: accentColor ?? theme.grove.brand,
           ),
           title: Text(
             title,
             style: theme.textTheme.titleMedium?.copyWith(color: accentColor),
           ),
           subtitle: Text(subtitle),
-          trailing:
-              trailing ??
-              (icon == Icons.folder_outlined
-                  ? IconButton(
-                      tooltip: 'Project actions',
-                      onPressed: onTap,
-                      icon: const Icon(Icons.more_horiz_rounded),
-                    )
-                  : Icon(
-                      Icons.chevron_right_rounded,
-                      color: theme.appMutedInk,
-                    )),
+          trailing: icon == Icons.folder_outlined
+              ? IconButton(
+                  tooltip: 'Project actions',
+                  onPressed: onTap,
+                  icon: const Icon(Icons.more_horiz_rounded),
+                )
+              : Icon(Icons.chevron_right_rounded, color: theme.appMutedInk),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 3,
           ),
         ),
-        if (!isLast) const Divider(height: 1, indent: 68, endIndent: 16),
+        if (!isLast) const Divider(height: 1, indent: 16, endIndent: 16),
       ],
     );
   }

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
-import '../theme/editorial_palette.dart';
+import '../theme/timer_display.dart';
+import '../widgets/ui/grove_card.dart';
 import '../widgets/ui/ring_progress.dart';
 import '../widgets/ui/grove_sheet.dart';
 import '../widgets/ui/discard_review_sheet.dart';
@@ -124,13 +125,12 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = EditorialPalette.of(context);
+    final theme = Theme.of(context);
+    final g = theme.grove;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: palette.dark
-          ? SystemUiOverlayStyle.light
-          : SystemUiOverlayStyle.dark,
+      value: g.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: palette.canvas,
+        backgroundColor: g.canvas,
         body: SafeArea(
           child: GestureDetector(
             onVerticalDragEnd: (details) {
@@ -144,13 +144,21 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                 final workspace = widget.workspace;
                 final running = workspace.isTimerRunning;
                 final elapsed = workspace.timerElapsed;
-                final digits =
-                    '${elapsed.inMinutes.toString().padLeft(2, '0')}:'
-                    '${elapsed.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+                final digits = formatLiveTimer(elapsed);
+                final timerTitle = workspace.timerTitle.trim();
                 final details =
                     '${workspace.timerProject} · ${workspace.timerCategory}';
+                final seconds = elapsed.isNegative ? 0 : elapsed.inSeconds;
+                final hours = seconds ~/ 3600;
+                final minutes = seconds ~/ 60 % 60;
+                final withinMinute = seconds % 60;
+                final spokenTime = [
+                  if (hours > 0) '$hours ${hours == 1 ? 'hour' : 'hours'}',
+                  '$minutes ${minutes == 1 ? 'minute' : 'minutes'}',
+                  '$withinMinute ${withinMinute == 1 ? 'second' : 'seconds'}',
+                ].join(' ');
                 final headerStyle = TextButton.styleFrom(
-                  foregroundColor: palette.ink,
+                  foregroundColor: g.ink,
                   minimumSize: const Size(48, 48),
                 );
 
@@ -162,10 +170,23 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                       child: Text(
                         'Focus session',
                         textAlign: TextAlign.center,
-                        style: AppText.title1.copyWith(color: palette.ink),
+                        style: AppText.title1.copyWith(
+                          color: g.ink,
+                          fontSize: 34,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: Space.s4),
+                    if (timerTitle.isNotEmpty) ...[
+                      const SizedBox(height: Space.s1),
+                      Text(
+                        timerTitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: AppText.body.copyWith(color: g.inkMuted),
+                      ),
+                    ],
+                    const SizedBox(height: Space.s5),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 256),
                       child: AspectRatio(
@@ -173,31 +194,29 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                         child: LayoutBuilder(
                           builder: (context, constraints) => DecoratedBox(
                             decoration: BoxDecoration(
-                              color: palette.surface,
+                              color: g.surface,
                               shape: BoxShape.circle,
                             ),
                             child: RingProgress(
                               size: constraints.maxWidth,
                               semanticLabel: 'Focus session elapsed time',
-                              color: palette.accent,
-                              value: elapsed.inSeconds.remainder(3600) / 3600,
+                              color: g.brandFill,
+                              value: (seconds % 3600) / 3600,
                               child: Padding(
                                 padding: const EdgeInsets.all(Space.s6),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Semantics(
-                                      value:
-                                          '${elapsed.inMinutes} minutes '
-                                          '${elapsed.inSeconds.remainder(60)} seconds',
+                                      value: spokenTime,
                                       child: ExcludeSemantics(
                                         child: FittedBox(
                                           fit: BoxFit.scaleDown,
                                           child: Text(
                                             digits,
                                             style: AppText.numeralXL.copyWith(
-                                              color: palette.ink,
-                                              fontSize: 48,
+                                              color: g.ink,
+                                              fontSize: 56,
                                               height: 1.12,
                                             ),
                                           ),
@@ -210,12 +229,12 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                                       child: DecoratedBox(
                                         decoration: BoxDecoration(
                                           color: running
-                                              ? palette.accentSoft
-                                              : palette.surface,
+                                              ? g.brandSoft
+                                              : g.surface,
                                           border: Border.all(
                                             color: running
-                                                ? palette.accentSoft
-                                                : palette.outline,
+                                                ? g.brandSoft
+                                                : theme.colorScheme.outline,
                                           ),
                                           borderRadius: BorderRadius.circular(
                                             Radii.full,
@@ -230,8 +249,8 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                                             running ? 'RUNNING' : 'PAUSED',
                                             style: AppText.eyebrow.copyWith(
                                               color: running
-                                                  ? palette.accentInk
-                                                  : palette.inkMuted,
+                                                  ? g.brand
+                                                  : g.inkMuted,
                                             ),
                                           ),
                                         ),
@@ -247,73 +266,85 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                     ),
                   ],
                 );
-                final titleBorder = OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(Radii.md),
-                  borderSide: BorderSide(color: palette.outline),
-                );
-                final controls = Column(
-                  mainAxisSize: MainAxisSize.min,
+                final controls = Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: Space.s2,
+                  runSpacing: Space.s3,
                   children: [
-                    TextField(
-                      controller: _title,
-                      textAlign: TextAlign.center,
-                      cursorColor: palette.accent,
-                      style: TextStyle(color: palette.ink),
-                      onChanged: (value) =>
-                          workspace.updateTimerDetails(title: value),
-                      decoration: InputDecoration(
-                        hintText: 'What are you working on?',
-                        hintStyle: TextStyle(color: palette.inkMuted),
-                        filled: true,
-                        fillColor: palette.surface,
-                        border: titleBorder,
-                        enabledBorder: titleBorder,
-                        focusedBorder: titleBorder.copyWith(
-                          borderSide: BorderSide(
-                            color: palette.accent,
-                            width: 2,
-                          ),
+                    _FocusControl(
+                      label: 'Discard',
+                      actionLabel: 'Discard session',
+                      icon: Icons.close_rounded,
+                      intent: _FocusControlIntent.destructive,
+                      onTap: _discard,
+                    ),
+                    _FocusControl(
+                      label: running ? 'Pause' : 'Resume',
+                      icon: running
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                      intent: _FocusControlIntent.primary,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        running
+                            ? workspace.pauseTimer()
+                            : workspace.startTimer();
+                      },
+                    ),
+                    _FocusControl(
+                      label: 'Log',
+                      actionLabel: 'Log session',
+                      icon: Icons.check_rounded,
+                      intent: _FocusControlIntent.complete,
+                      onTap: () {
+                        Navigator.pop(context);
+                        widget.onLog();
+                      },
+                    ),
+                  ],
+                );
+                final sessionDetails = GroveCard(
+                  radius: Radii.sm,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'SESSION DETAILS',
+                          style: AppText.eyebrow.copyWith(color: g.inkMuted),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: Space.s5),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: Space.s2,
-                      runSpacing: Space.s3,
-                      children: [
-                        _FocusControl(
-                          label: 'Discard',
-                          actionLabel: 'Discard session',
-                          icon: Icons.close_rounded,
-                          intent: _FocusControlIntent.destructive,
-                          onTap: _discard,
+                      const SizedBox(height: Space.s2),
+                      TextField(
+                        controller: _title,
+                        textCapitalization: TextCapitalization.sentences,
+                        onChanged: (value) =>
+                            workspace.updateTimerDetails(title: value),
+                        decoration: const InputDecoration(
+                          labelText: 'Session title',
+                          hintText: 'What are you working on?',
                         ),
-                        _FocusControl(
-                          label: running ? 'Pause' : 'Resume',
-                          icon: running
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          intent: _FocusControlIntent.primary,
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            running
-                                ? workspace.pauseTimer()
-                                : workspace.startTimer();
-                          },
+                      ),
+                      const SizedBox(height: Space.s2),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton.icon(
+                          onPressed: _editDetails,
+                          icon: const Icon(Icons.tune_rounded, size: 18),
+                          label: Text(details),
                         ),
-                        _FocusControl(
-                          label: 'Log',
-                          actionLabel: 'Log session',
-                          icon: Icons.check_rounded,
-                          intent: _FocusControlIntent.complete,
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onLog();
-                          },
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ),
+                );
+                final focusActions = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(child: controls),
+                    const SizedBox(height: Space.s6),
+                    sessionDetails,
                   ],
                 );
                 return Column(
@@ -362,14 +393,14 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                                       children: [
                                         Expanded(child: Center(child: dial)),
                                         const SizedBox(width: Space.s6),
-                                        Expanded(child: controls),
+                                        Expanded(child: focusActions),
                                       ],
                                     )
                                   : Column(
                                       children: [
                                         dial,
                                         const SizedBox(height: Space.s6),
-                                        controls,
+                                        focusActions,
                                       ],
                                     ),
                             ),
@@ -405,12 +436,13 @@ class _FocusControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = EditorialPalette.of(context);
+    final theme = Theme.of(context);
+    final g = theme.grove;
     final primary = intent == _FocusControlIntent.primary;
     final (background, foreground) = switch (intent) {
-      _FocusControlIntent.primary => (palette.accent, palette.onAccent),
-      _FocusControlIntent.complete => (palette.accentSoft, palette.accentInk),
-      _FocusControlIntent.destructive => (palette.dangerSoft, palette.danger),
+      _FocusControlIntent.primary => (g.brandFill, g.onBrandFill),
+      _FocusControlIntent.complete => (g.surfaceRaised, g.brand),
+      _FocusControlIntent.destructive => (g.dangerSoft, g.danger),
     };
 
     return SizedBox(
@@ -427,6 +459,9 @@ class _FocusControl extends StatelessWidget {
                   minimumSize: Size.square(primary ? 76 : 52),
                   backgroundColor: background,
                   foregroundColor: foreground,
+                  side: intent == _FocusControlIntent.complete
+                      ? BorderSide(color: theme.colorScheme.outline)
+                      : null,
                 ),
                 icon: Icon(icon, size: primary ? 32 : 22),
               ),
@@ -437,7 +472,7 @@ class _FocusControl extends StatelessWidget {
             child: Text(
               label,
               textAlign: TextAlign.center,
-              style: AppText.caption.copyWith(color: palette.inkMuted),
+              style: AppText.caption.copyWith(color: g.inkMuted),
             ),
           ),
         ],

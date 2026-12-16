@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/theme/app_theme.dart';
-import 'package:grove/theme/editorial_palette.dart';
 import 'package:grove/widgets/ui/action_tile.dart';
 import 'package:grove/widgets/ui/category_pill.dart';
 import 'package:grove/widgets/ui/chip_row.dart';
@@ -33,107 +32,84 @@ Widget _app(Widget child, {bool dark = false}) => MaterialApp(
 
 void main() {
   for (final dark in [false, true]) {
-    testWidgets(
-      'only the Today-selected dock adopts editorial colors ($dark)',
-      (tester) async {
-        tester.view.physicalSize = const Size(390, 844);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        final semantics = tester.ensureSemantics();
-        try {
-          const tabNames = ['Today', 'Timeline', 'Insights', 'Settings'];
-          const selectedIcons = [
-            Icons.grid_view_rounded,
-            Icons.view_agenda_rounded,
-            Icons.insights_rounded,
-            Icons.tune_rounded,
-          ];
-          const logKey = ValueKey('log-work-button');
-          for (var index = 0; index < tabNames.length; index++) {
-            await tester.pumpWidget(
-              _app(
-                GroveNavBar(
-                  selectedIndex: index,
-                  onSelect: (_) {},
-                  onLog: () {},
-                  onLogLongPress: () {},
-                ),
-                dark: dark,
+    testWidgets('each dock destination uses the same semantic colors ($dark)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final semantics = tester.ensureSemantics();
+      try {
+        const tabNames = ['Today', 'Timeline', 'Insights', 'Settings'];
+        const selectedIcons = [
+          Icons.grid_view_rounded,
+          Icons.view_agenda_rounded,
+          Icons.insights_rounded,
+          Icons.tune_rounded,
+        ];
+        const logKey = ValueKey('log-work-button');
+        for (var index = 0; index < tabNames.length; index++) {
+          await tester.pumpWidget(
+            _app(
+              GroveNavBar(
+                selectedIndex: index,
+                onSelect: (_) {},
+                onLog: () {},
+                onLogLongPress: () {},
               ),
-            );
-            await tester.pumpAndSettle();
-            final dock = find.byType(GroveNavBar);
-            final material = tester
-                .widgetList<Material>(
-                  find.descendant(of: dock, matching: find.byType(Material)),
-                )
-                .first;
-            final context = tester.element(dock);
-            final evergreen = Theme.of(context).grove;
-            final editorial = EditorialPalette.of(context);
-            final isToday = index == 0;
-            expect(
-              material.color,
-              isToday ? editorial.surface : evergreen.surfaceRaised,
-            );
-            expect(
-              (material.shape! as RoundedRectangleBorder).side.color,
-              isToday
-                  ? Color.alphaBlend(
-                      editorial.line.withValues(alpha: .5),
-                      editorial.surface,
-                    )
-                  : evergreen.hairline,
-            );
-            expect(material.elevation, dark ? 0 : (isToday ? 3 : 6));
-            expect(
-              material.shadowColor,
-              Colors.black.withValues(alpha: isToday ? .08 : .14),
-            );
-            final selected = find.byIcon(selectedIcons[index]);
-            final selectedColor = isToday ? editorial.accent : evergreen.brand;
-            expect(tester.widget<Icon>(selected).color, selectedColor);
-            expect(
-              tester.widget<Text>(find.text(tabNames[index])).style!.color,
-              selectedColor,
-            );
-            final selectedPill = tester.widget<AnimatedContainer>(
-              find.ancestor(
-                of: selected,
-                matching: find.byType(AnimatedContainer),
-              ),
-            );
-            expect(
-              (selectedPill.decoration! as BoxDecoration).color,
-              isToday ? editorial.accentSoft : evergreen.brandSoft,
-            );
-            final unselected = find.byIcon(
-              isToday ? Icons.view_agenda_outlined : Icons.grid_view_outlined,
-            );
-            expect(
-              tester.widget<Icon>(unselected).color,
-              isToday ? editorial.inkMuted : evergreen.inkMuted,
-            );
-            final log = tester.widget<IconButton>(find.byKey(logKey));
-            expect(
-              log.style!.backgroundColor!.resolve({}),
-              evergreen.brandFill,
-            );
-            expect(
-              log.style!.foregroundColor!.resolve({}),
-              evergreen.onBrandFill,
-            );
-            expect(tester.getSize(find.byKey(logKey)), const Size(52, 52));
-            expect(find.bySemanticsLabel('Log work'), findsOneWidget);
-            for (final name in tabNames) {
-              expect(find.bySemanticsLabel(name), findsOneWidget);
-            }
+              dark: dark,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final dock = find.byType(GroveNavBar);
+          final material = tester
+              .widgetList<Material>(
+                find.descendant(of: dock, matching: find.byType(Material)),
+              )
+              .first;
+          final context = tester.element(dock);
+          final g = Theme.of(context).grove;
+          expect(material.color, g.surfaceRaised);
+          expect(
+            (material.shape! as RoundedRectangleBorder).side.color,
+            g.hairline,
+          );
+          expect(material.elevation, dark ? 0 : 3);
+          final selected = find.byIcon(selectedIcons[index]);
+          expect(tester.widget<Icon>(selected).color, g.onBrandSoft);
+          expect(
+            tester.widget<Text>(find.text(tabNames[index])).style!.color,
+            g.onBrandSoft,
+          );
+          final selectedPill = tester.widget<AnimatedContainer>(
+            find.ancestor(
+              of: selected,
+              matching: find.byType(AnimatedContainer),
+            ),
+          );
+          final fill = selectedPill.decoration! as BoxDecoration;
+          expect(fill.color, g.brandSoft);
+          expect((fill.border! as Border).top.color, g.selectionOutline);
+          final unselected = find.byIcon(
+            index == 0 ? Icons.view_agenda_outlined : Icons.grid_view_outlined,
+          );
+          expect(tester.widget<Icon>(unselected).color, g.inkMuted);
+          final log = tester.widget<IconButton>(find.byKey(logKey));
+          expect(log.style!.backgroundColor!.resolve({}), g.brandFill);
+          expect(log.style!.foregroundColor!.resolve({}), g.onBrandFill);
+          expect(
+            tester.getSize(find.byKey(logKey)).shortestSide,
+            greaterThanOrEqualTo(48),
+          );
+          expect(find.bySemanticsLabel('Log work'), findsOneWidget);
+          for (final name in tabNames) {
+            expect(find.bySemanticsLabel(name), findsOneWidget);
           }
-        } finally {
-          semantics.dispose();
         }
-      },
-    );
+      } finally {
+        semantics.dispose();
+      }
+    });
   }
   for (final dark in [false, true]) {
     testWidgets('passive category retains semantic ink in $dark theme', (

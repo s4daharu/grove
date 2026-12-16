@@ -573,6 +573,29 @@ class _AppShellState extends State<AppShell>
     }
   }
 
+  Widget _buildMiniTimer({required bool useRail}) {
+    if (!_workspace.hasTimerActive || (useRail && _selectedIndex == 0)) {
+      return const SizedBox(width: double.infinity);
+    }
+
+    final player = TimerMiniPlayer(
+      workspace: _workspace,
+      onLogSession: _logLiveSession,
+      onOpenFocus: _openFocus,
+    );
+    if (!useRail) return player;
+
+    return SafeArea(
+      top: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: player,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -636,6 +659,7 @@ class _AppShellState extends State<AppShell>
         }
 
         final useRail = MediaQuery.sizeOf(context).width >= 600;
+        final miniTimer = _buildMiniTimer(useRail: useRail);
 
         return Scaffold(
           // Keep the dock's margins transparent and paint the scrollable body
@@ -662,6 +686,7 @@ class _AppShellState extends State<AppShell>
                         HomeScreen(
                           key: _homeKey,
                           workspace: _workspace,
+                          usesSharedTimerPlayer: !useRail,
                           entries: _workspace.entries,
                           projects: _workspace.projects,
                           weekStartsMonday: _workspace.weekStartsMonday,
@@ -726,18 +751,15 @@ class _AppShellState extends State<AppShell>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AnimatedSize(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: _selectedIndex != 0
-                    ? TimerMiniPlayer(
-                        workspace: _workspace,
-                        onLogSession: _logLiveSession,
-                        onOpenFocus: _openFocus,
-                      )
-                    : const SizedBox(width: double.infinity),
-              ),
+              if (MediaQuery.disableAnimationsOf(context))
+                miniTimer
+              else
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: miniTimer,
+                ),
               if (!useRail)
                 GroveNavBar(
                   selectedIndex: _selectedIndex,
@@ -767,65 +789,77 @@ class _SideNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final extended = MediaQuery.sizeOf(context).width >= 900;
-    final surface = Theme.of(context).appSurface;
+    final theme = Theme.of(context);
+    final g = theme.grove;
+    final railTheme = theme.navigationRailTheme;
+    final labelFont = theme.textTheme.labelMedium?.fontFamily;
 
     return SafeArea(
-      child: Container(
+      child: SizedBox(
         width: extended ? 220 : 86,
-        color: surface,
-        child: NavigationRail(
-          backgroundColor: surface,
-          extended: extended,
-          minWidth: 86,
-          minExtendedWidth: 220,
-          selectedIndex: selectedIndex,
-          onDestinationSelected: onDestinationSelected,
-          labelType: extended ? null : NavigationRailLabelType.all,
-          leading: Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 28),
-            child: Column(
-              children: [
-                _RailBrand(extended: extended),
-                const SizedBox(height: 20),
-                if (extended)
-                  FilledButton.icon(
-                    key: const ValueKey('log-work-button'),
-                    onPressed: onLog,
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Log work'),
-                  )
-                else
-                  IconButton.filled(
-                    key: const ValueKey('log-work-button'),
-                    onPressed: onLog,
-                    tooltip: 'Log work',
-                    icon: const Icon(Icons.add_rounded),
-                  ),
-              ],
+        child: GroveNavigationChrome(
+          shape: Border(right: BorderSide(color: g.hairline)),
+          child: NavigationRail(
+            backgroundColor: Colors.transparent,
+            scrollable: true,
+            useIndicator: true,
+            extended: extended,
+            minWidth: 86,
+            minExtendedWidth: 220,
+            selectedIndex: selectedIndex,
+            onDestinationSelected: onDestinationSelected,
+            labelType: extended ? null : NavigationRailLabelType.all,
+            selectedLabelTextStyle: railTheme.selectedLabelTextStyle?.copyWith(
+              fontFamily: labelFont,
             ),
+            unselectedLabelTextStyle: railTheme.unselectedLabelTextStyle
+                ?.copyWith(fontFamily: labelFont),
+            leading: Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 28),
+              child: Column(
+                children: [
+                  _RailBrand(extended: extended),
+                  const SizedBox(height: 20),
+                  if (extended)
+                    FilledButton.icon(
+                      key: const ValueKey('log-work-button'),
+                      onPressed: onLog,
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Log work'),
+                    )
+                  else
+                    IconButton.filled(
+                      key: const ValueKey('log-work-button'),
+                      onPressed: onLog,
+                      tooltip: 'Log work',
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                ],
+              ),
+            ),
+            destinations: const [
+              NavigationRailDestination(
+                icon: Icon(Icons.grid_view_outlined),
+                selectedIcon: Icon(Icons.grid_view_rounded),
+                label: Text('Today'),
+              ),
+              NavigationRailDestination(
+                icon: Icon(Icons.view_agenda_outlined),
+                selectedIcon: Icon(Icons.view_agenda_rounded),
+                label: Text('Timeline'),
+              ),
+              NavigationRailDestination(
+                icon: Icon(Icons.insights_outlined),
+                selectedIcon: Icon(Icons.insights_rounded),
+                label: Text('Insights'),
+              ),
+              NavigationRailDestination(
+                icon: Icon(Icons.tune_outlined),
+                selectedIcon: Icon(Icons.tune_rounded),
+                label: Text('Settings'),
+              ),
+            ],
           ),
-          destinations: const [
-            NavigationRailDestination(
-              icon: Icon(Icons.grid_view_outlined),
-              selectedIcon: Icon(Icons.grid_view_rounded),
-              label: Text('Overview'),
-            ),
-            NavigationRailDestination(
-              icon: Icon(Icons.view_agenda_outlined),
-              selectedIcon: Icon(Icons.view_agenda_rounded),
-              label: Text('Timeline'),
-            ),
-            NavigationRailDestination(
-              icon: Icon(Icons.insights_outlined),
-              selectedIcon: Icon(Icons.insights_rounded),
-              label: Text('Insights'),
-            ),
-            NavigationRailDestination(
-              icon: Icon(Icons.tune_outlined),
-              selectedIcon: Icon(Icons.tune_rounded),
-              label: Text('Settings'),
-            ),
-          ],
         ),
       ),
     );
@@ -847,7 +881,7 @@ class _RailBrand extends StatelessWidget {
         color: theme.appAccentFill,
         borderRadius: BorderRadius.circular(Radii.sm),
       ),
-      child: Icon(Icons.insights_rounded, color: theme.grove.accent),
+      child: Icon(Icons.insights_rounded, color: theme.grove.onBrandFill),
     );
 
     if (!extended) return mark;

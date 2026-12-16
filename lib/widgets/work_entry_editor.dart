@@ -6,11 +6,13 @@ import 'package:flutter/services.dart';
 import '../models/work_entry.dart';
 import '../screens/workspace_controller.dart';
 import '../theme/app_theme.dart';
+import '../theme/timer_display.dart';
 import 'ui/category_pill.dart';
 import 'ui/chip_row.dart';
 import 'ui/project_picker.dart';
 import 'ui/duration_stepper.dart';
 import 'ui/discard_review_sheet.dart';
+import 'ui/form_choice_chip.dart';
 
 /// All editor entry points use this route so drag dismissal, not just system
 /// back and barrier taps, respects the editor's PopScope.
@@ -42,12 +44,14 @@ Future<void> showLiveTimerLogReview(
   WorkspaceController workspace,
 ) => workspace.logTimer((entry) {
   HapticFeedback.selectionClick();
+  final focusElapsed = workspace.timerElapsed;
   return showWorkEntryEditorSheet(
     context: context,
     builder: (_) => WorkEntryEditor(
       projects: workspace.projects,
       entry: entry,
       isDuplicate: true,
+      focusElapsed: focusElapsed,
     ),
   );
 });
@@ -86,6 +90,7 @@ class WorkEntryEditor extends StatefulWidget {
     this.suggestedProject,
     this.suggestedCategory,
     this.isDuplicate = false,
+    this.focusElapsed,
     super.key,
   });
 
@@ -95,6 +100,9 @@ class WorkEntryEditor extends StatefulWidget {
   final String? suggestedProject;
   final String? suggestedCategory;
   final bool isDuplicate;
+
+  /// The elapsed time captured for a Focus draft, before form edits.
+  final Duration? focusElapsed;
 
   @override
   State<WorkEntryEditor> createState() => _WorkEntryEditorState();
@@ -113,7 +121,6 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
   late String _category;
   late DateTime _date;
   late String _initialForm;
-  bool _showNote = false;
   bool _allowPop = false;
   bool _confirmingDiscard = false;
 
@@ -181,7 +188,6 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
               : (entry?.date ?? DateTime.now())),
     );
     _initialForm = _formValue;
-    _showNote = _noteController.text.isNotEmpty;
     for (final controller in [
       _titleController,
       _projectController,
@@ -227,33 +233,73 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     setState(() => _date = selected);
   }
 
-  Widget _dateChip(ThemeData theme) {
-    return InkWell(
-      onTap: _selectDate,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: theme.appLine),
+  Widget _dateTile(ThemeData theme) {
+    return Material(
+      color: theme.grove.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.sm),
+        side: BorderSide(color: theme.colorScheme.outline),
+      ),
+      child: InkWell(
+        onTap: _selectDate,
+        borderRadius: BorderRadius.circular(Radii.sm),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.s3,
+            vertical: Space.s2,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 18,
+                color: theme.grove.brand,
+              ),
+              const SizedBox(width: Space.s2),
+              Expanded(
+                child: Text(
+                  '${shortWeekday(_date.weekday)}, ${shortMonth(_date.month)} '
+                  '${_date.day}, ${_date.year}',
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ),
+              const SizedBox(width: Space.s2),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: theme.grove.inkMuted,
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _focusBanner(ThemeData theme, Duration elapsed, Duration draft) {
+    final duration = formatLiveTimer(elapsed);
+    final minutes = draft.inMinutes;
+    final source = elapsed.inSeconds == draft.inSeconds
+        ? 'From Focus · $duration'
+        : 'From Focus · $duration rounded to $minutes min';
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.grove.brandSoft,
+        borderRadius: BorderRadius.circular(Radii.sm),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(Space.s3),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.calendar_today_outlined,
-              size: 15,
-              color: theme.appForest,
-            ),
-            const SizedBox(width: 6),
-            // A narrow sheet at large text sizes must allow the full date to
-            // wrap instead of overflowing the date picker tap target.
-            Flexible(
+            Icon(Icons.schedule_rounded, size: 17, color: theme.grove.brand),
+            const SizedBox(width: Space.s2),
+            Expanded(
               child: Text(
-                _formatDate(_date),
-                style: theme.textTheme.labelLarge,
+                source,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.grove.brand,
+                ),
               ),
             ),
           ],
@@ -326,22 +372,37 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  _isEditing ? 'Edit work' : 'Log work',
-                  style: theme.textTheme.headlineSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    _isEditing ? 'Edit work' : 'Log work',
+                    style: AppText.title1.copyWith(color: theme.grove.ink),
+                  ),
                 ),
               ),
-              IconButton(
+              const SizedBox(width: Space.s2),
+              IconButton.outlined(
                 tooltip: 'Close',
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  foregroundColor: theme.grove.ink,
+                  side: BorderSide(color: theme.grove.hairline),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(Radii.sm),
+                  ),
+                ),
                 onPressed: _close,
                 icon: const Icon(Icons.close_rounded),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: Space.s2),
+          if (widget.focusElapsed != null && widget.entry != null) ...[
+            _focusBanner(theme, widget.focusElapsed!, widget.entry!.duration),
+            const SizedBox(height: Space.s3),
+          ],
+          Text('Title', style: theme.textTheme.labelLarge),
+          const SizedBox(height: Space.s1),
           TextFormField(
             key: _titleField,
             controller: _titleController,
@@ -467,11 +528,12 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
             controller: _projectController,
           ),
           const SizedBox(height: 12),
+          Text('Date', style: theme.textTheme.labelLarge),
+          const SizedBox(height: Space.s1),
+          _dateTile(theme),
           Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: Space.s2,
             children: [
-              _dateChip(theme),
               TextButton(
                 onPressed: () =>
                     setState(() => _date = calendarDate(DateTime.now())),
@@ -488,38 +550,37 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
               ),
             ],
           ),
-          if (!_showNote)
-            TextButton.icon(
-              onPressed: () => setState(() => _showNote = true),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Add a note'),
+          Text('Notes (optional)', style: theme.textTheme.labelLarge),
+          const SizedBox(height: Space.s1),
+          TextFormField(
+            controller: _noteController,
+            maxLines: 2,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              hintText: 'Add details about this work',
+              isDense: true,
             ),
-          if (_showNote)
-            Text('Note (optional)', style: theme.textTheme.labelLarge),
-          const SizedBox(height: 7),
-          if (_showNote)
-            TextFormField(
-              controller: _noteController,
-              maxLines: 2,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                hintText: 'A detail worth remembering',
-                isDense: true,
-              ),
-            ),
+          ),
           const SizedBox(height: 16),
         ],
       ),
     );
     final save = FilledButton(
       onPressed: _submit,
-      style: FilledButton.styleFrom(
-        backgroundColor: theme.appAccentFill,
-        foregroundColor: theme.appOnAccentFill,
-        minimumSize: const Size.fromHeight(54),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.check_rounded, size: 18),
+          const SizedBox(width: Space.s2),
+          Flexible(
+            child: Text(
+              _isEditing ? 'Save changes' : 'Save entry',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
       ),
-      child: Text(_isEditing ? 'Save changes' : 'Save entry'),
     );
     return PopScope<WorkEntry>(
       canPop: _allowPop || _formValue == _initialForm,
@@ -556,9 +617,6 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     }
     return null;
   }
-
-  String _formatDate(DateTime value) =>
-      '${value.day}/${value.month}/${value.year}';
 }
 
 class _EntryEditorViewport extends StatelessWidget {
@@ -589,9 +647,25 @@ class _EntryEditorViewport extends StatelessWidget {
             builder: (context, constraints) {
               // Keep Save fixed when there is room to edit. When the keyboard
               // leaves a sliver, scroll the whole editor instead of hiding fields.
-              final scrollSave =
-                  constraints.maxHeight <
-                  saveHeight + 3 * kMinInteractiveDimension;
+              final stickyThreshold = saveHeight + 3 * kMinInteractiveDimension;
+              final scrollSave = constraints.maxHeight < stickyThreshold;
+              // Decoration must not displace the usable Save action on the
+              // borderline supported IME height.
+              final footer =
+                  !scrollSave &&
+                      constraints.maxHeight >= stickyThreshold + Space.s3
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Divider(
+                          height: Space.s3,
+                          color: Theme.of(context).grove.hairline,
+                        ),
+                        save,
+                      ],
+                    )
+                  : save;
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -600,11 +674,11 @@ class _EntryEditorViewport extends StatelessWidget {
                     child: SingleChildScrollView(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [form, if (scrollSave) save],
+                        children: [form, if (scrollSave) footer],
                       ),
                     ),
                   ),
-                  if (!scrollSave) save,
+                  if (!scrollSave) footer,
                 ],
               );
             },
@@ -627,34 +701,16 @@ class _DurationChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: AnimatedScale(
-        scale: selected ? 1.05 : 1,
-        duration: Motion.duration(context, Motion.fast),
-        curve: Curves.easeOutBack,
-        child: ChoiceChip(
-          label: Text(label),
-          selected: selected,
-          onSelected: (_) {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          showCheckmark: false,
-          selectedColor: theme.appAccentFill,
-          backgroundColor: theme.appSurface,
-          side: BorderSide(color: theme.appLine),
-          labelStyle: TextStyle(
-            color: selected ? theme.appOnAccentFill : theme.appInk,
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
-          ),
-          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-          materialTapTargetSize: MaterialTapTargetSize.padded,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: Space.s2),
+    child: GroveFormChoiceChip(
+      label: label,
+      selected: selected,
+      onSelected: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      showCheckmark: false,
+    ),
+  );
 }

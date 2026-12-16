@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_tokens.dart';
 import 'chip_row.dart';
+import 'form_choice_chip.dart';
 
 class ProjectPicker extends StatefulWidget {
   const ProjectPicker({
@@ -30,10 +32,10 @@ class _ProjectPickerState extends State<ProjectPicker> {
               selectedIndex: widget.projects.indexOf(value.text),
               children: [
                 for (final project in widget.projects)
-                  ChoiceChip(
-                    label: Text(project),
+                  GroveFormChoiceChip(
+                    label: project,
                     selected: value.text == project,
-                    onSelected: (_) {
+                    onSelected: () {
                       widget.controller.text = project;
                       widget.onChanged?.call(project);
                       setState(() => _creating = false);
@@ -42,6 +44,13 @@ class _ProjectPickerState extends State<ProjectPicker> {
                 ActionChip(
                   avatar: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('New'),
+                  backgroundColor: Theme.of(context).grove.surface,
+                  surfaceTintColor: Colors.transparent,
+                  shape: const StadiumBorder(),
+                  side: BorderSide(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
                   onPressed: () {
                     widget.controller.selection = TextSelection(
                       baseOffset: 0,
