@@ -231,7 +231,14 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
               color: theme.appForest,
             ),
             const SizedBox(width: 6),
-            Text(_formatDate(_date), style: theme.textTheme.labelLarge),
+            // A narrow sheet at large text sizes must allow the full date to
+            // wrap instead of overflowing the date picker tap target.
+            Flexible(
+              child: Text(
+                _formatDate(_date),
+                style: theme.textTheme.labelLarge,
+              ),
+            ),
           ],
         ),
       ),

@@ -8,6 +8,7 @@ import 'package:grove/main.dart';
 import 'package:grove/screens/focus_session_page.dart';
 import 'package:grove/screens/workspace_controller.dart';
 import 'package:grove/theme/app_theme.dart';
+import 'package:grove/theme/editorial_palette.dart';
 import 'package:grove/widgets/timer_mini_player.dart';
 
 class _TimerWorkspace extends WorkspaceController {
@@ -53,16 +54,18 @@ class _TimerWorkspace extends WorkspaceController {
   }
 }
 
-Widget _wrap(Widget child) => MaterialApp(
-  theme: buildAppTheme(brightness: Brightness.light),
-  builder: (context, route) => MediaQuery(
-    data: MediaQuery.of(
-      context,
-    ).copyWith(textScaler: const TextScaler.linear(2), disableAnimations: true),
-    child: route!,
-  ),
-  home: Scaffold(body: child),
-);
+Widget _wrap(Widget child, {Brightness brightness = Brightness.light}) =>
+    MaterialApp(
+      theme: buildAppTheme(brightness: brightness),
+      builder: (context, route) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: const TextScaler.linear(2),
+          disableAnimations: true,
+        ),
+        child: route!,
+      ),
+      home: Scaffold(body: child),
+    );
 
 void _size(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
@@ -71,6 +74,33 @@ void _size(WidgetTester tester, Size size) {
 }
 
 void main() {
+  test('editorial timer colors preserve contrast in both schemes', () {
+    double contrast(Color left, Color right) {
+      final a = left.computeLuminance() + .05;
+      final b = right.computeLuminance() + .05;
+      return a > b ? a / b : b / a;
+    }
+
+    for (final dark in [false, true]) {
+      final palette = EditorialPalette(dark: dark);
+      for (final (text, background) in [
+        (palette.ink, palette.canvas),
+        (palette.ink, palette.surface),
+        (palette.inkMuted, palette.canvas),
+        (palette.inkMuted, palette.surface),
+        (palette.onAccent, palette.accent),
+        (palette.accentInk, palette.accentSoft),
+        (palette.danger, palette.dangerSoft),
+      ]) {
+        expect(contrast(text, background), greaterThanOrEqualTo(4.5));
+      }
+      expect(
+        contrast(palette.outline, palette.surface),
+        greaterThanOrEqualTo(3),
+      );
+    }
+  });
+
   testWidgets('mini player exposes independent open and pause actions at 2x', (
     tester,
   ) async {
@@ -135,6 +165,68 @@ void main() {
       semantics.dispose();
     }
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'Focus separates the timer controls and their intent at 2x in $brightness',
+      (tester) async {
+        _size(tester, const Size(320, 520));
+        final workspace = _TimerWorkspace();
+        addTearDown(workspace.dispose);
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            _wrap(
+              FocusSessionPage(workspace: workspace, onLog: () {}),
+              brightness: brightness,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final pause = find.byTooltip('Pause');
+          final log = find.byTooltip('Log session');
+          final discard = find.byTooltip('Discard session');
+          final scroll = find
+              .descendant(
+                of: find.byType(FocusSessionPage),
+                matching: find.byType(Scrollable),
+              )
+              .first;
+          await tester.scrollUntilVisible(
+            pause.hitTestable(),
+            120,
+            scrollable: scroll,
+          );
+          await tester.pumpAndSettle();
+          for (final control in [pause, log, discard]) {
+            expect(
+              tester.getSize(control).shortestSide,
+              greaterThanOrEqualTo(48),
+            );
+          }
+
+          Color? fill(Finder control) => tester
+              .widget<IconButton>(
+                find
+                    .ancestor(of: control, matching: find.byType(IconButton))
+                    .first,
+              )
+              .style
+              ?.backgroundColor
+              ?.resolve({});
+          expect({fill(pause), fill(log), fill(discard)}.length, 3);
+          await tester.tap(pause);
+          await tester.pumpAndSettle();
+          expect(workspace.running, isFalse);
+          expect(workspace.active, isTrue);
+          expect(workspace.resets, 0);
+          expect(find.byTooltip('Resume'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
+  }
 
   testWidgets('discard review stays usable on a short phone at 2x', (
     tester,

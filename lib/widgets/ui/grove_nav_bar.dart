@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+
 import '../../theme/app_tokens.dart';
+import '../../theme/editorial_palette.dart';
 
 class GroveNavBar extends StatelessWidget {
   const GroveNavBar({
@@ -22,6 +24,9 @@ class GroveNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = Theme.of(context).grove;
+    final editorial = selectedIndex == 0 ? EditorialPalette.of(context) : null;
+    final selectedInk = editorial?.accent ?? g.brand;
+    final idleInk = editorial?.inkMuted ?? g.inkMuted;
     final landscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     Widget tab(int index) {
@@ -52,12 +57,14 @@ class GroveNavBar extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: selected ? g.brandSoft : Colors.transparent,
+                        color: selected
+                            ? (editorial?.accentSoft ?? g.brandSoft)
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(Radii.full),
                       ),
                       child: Icon(
                         selected ? item.$2 : item.$1,
-                        color: selected ? g.brand : g.inkMuted,
+                        color: selected ? selectedInk : idleInk,
                       ),
                     ),
                     if (selected &&
@@ -68,7 +75,7 @@ class GroveNavBar extends StatelessWidget {
                         maxLines: 1,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           letterSpacing: 0,
-                          color: g.brand,
+                          color: selectedInk,
                         ),
                       ),
                   ],
@@ -84,12 +91,22 @@ class GroveNavBar extends StatelessWidget {
       top: false,
       minimum: const EdgeInsets.fromLTRB(12, 4, 12, 8),
       child: Material(
-        color: g.surfaceRaised,
-        elevation: g.dark ? 0 : 6,
-        shadowColor: Colors.black.withValues(alpha: .14),
+        color: editorial?.surface ?? g.surfaceRaised,
+        surfaceTintColor: editorial != null ? Colors.transparent : null,
+        elevation: g.dark ? 0 : (editorial != null ? 3 : 6),
+        shadowColor: Colors.black.withValues(
+          alpha: editorial != null ? .08 : .14,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.full),
-          side: BorderSide(color: g.hairline),
+          side: BorderSide(
+            color: editorial == null
+                ? g.hairline
+                : Color.alphaBlend(
+                    editorial.line.withValues(alpha: .5),
+                    editorial.surface,
+                  ),
+          ),
         ),
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: landscape ? 56 : 64),

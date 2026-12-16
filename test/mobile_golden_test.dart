@@ -89,6 +89,7 @@ void main() {
     'home_scaled',
     'home_compact',
     'home_running',
+    'home_running_dark',
     'timeline_mobile',
     'timeline_mobile_dark',
     'timeline_scaled',
@@ -100,19 +101,27 @@ void main() {
     'settings_scaled',
     'focus_mobile',
     'focus_running',
+    'focus_mobile_dark',
+    'focus_running_dark',
+    'focus_large_text',
+    'focus_running_large_text',
     'insights_mobile',
     'insights_mobile_dark',
     'insights_scaled',
   ]) {
-    testWidgets('$name golden', (tester) async {
+    final largeText = name.endsWith('_large_text');
+    testWidgets('$name ${largeText ? 'layout' : 'golden'}', (tester) async {
       final scaled = name.endsWith('_scaled');
       tester.view.physicalSize = Size(
-        scaled ? 320 : 360,
-        name == 'home_compact' ? 640 : 720,
+        scaled || largeText ? 320 : 360,
+        name == 'home_compact' || largeText ? 640 : 720,
       );
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final workspace = name.endsWith('_running')
+      if (largeText) {
+        tester.view.padding = const FakeViewPadding(top: 28, bottom: 24);
+      }
+      final workspace = name.contains('_running')
           ? _RunningWorkspace()
           : WorkspaceController(repository: InMemoryGroveRepository());
       addTearDown(workspace.dispose);
@@ -182,7 +191,7 @@ void main() {
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               disableAnimations: true,
-              textScaler: TextScaler.linear(scaled ? 1.3 : 1),
+              textScaler: TextScaler.linear(largeText ? 2 : (scaled ? 1.3 : 1)),
             ),
             child: child!,
           ),
@@ -209,10 +218,12 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/$name.png'),
-      );
+      if (!largeText) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/$name.png'),
+        );
+      }
       await tester.pumpWidget(const SizedBox());
     });
   }

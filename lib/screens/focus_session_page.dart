@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../theme/app_theme.dart';
+import '../theme/editorial_palette.dart';
 import '../widgets/ui/ring_progress.dart';
 import '../widgets/ui/grove_sheet.dart';
 import '../widgets/ui/discard_review_sheet.dart';
@@ -122,179 +124,260 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
 
   @override
   Widget build(BuildContext context) {
-    const g = GroveTokens.night;
+    final palette = EditorialPalette.of(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Theme(
-        data: buildAppTheme(brightness: Brightness.dark),
-        child: Scaffold(
-          body: DecoratedBox(
-            decoration: BoxDecoration(gradient: g.heroGradient),
-            child: SafeArea(
-              child: GestureDetector(
-                onVerticalDragEnd: (details) {
-                  if ((details.primaryVelocity ?? 0) > 400) {
-                    Navigator.pop(context);
-                  }
-                },
-                child: ListenableBuilder(
-                  listenable: widget.workspace,
-                  builder: (context, _) {
-                    final workspace = widget.workspace;
-                    final elapsed = workspace.timerElapsed;
-                    final digits =
-                        '${elapsed.inMinutes.toString().padLeft(2, '0')}:'
-                        '${elapsed.inSeconds.remainder(60).toString().padLeft(2, '0')}';
-                    final ring = RingProgress(
-                      size: 260,
-                      semanticLabel: 'Focus session elapsed time',
-                      value: elapsed.inSeconds.remainder(3600) / 3600,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Semantics(
-                            value:
-                                '${elapsed.inMinutes} minutes '
-                                '${elapsed.inSeconds.remainder(60)} seconds',
-                            child: ExcludeSemantics(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                child: FittedBox(
-                                  child: Text(
-                                    digits,
-                                    style: AppText.numeralXL.copyWith(
-                                      color: workspace.isTimerRunning
-                                          ? g.heroText
-                                          : g.heroMuted,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              workspace.isTimerRunning ? 'RUNNING' : 'PAUSED',
-                              style: AppText.eyebrow.copyWith(
-                                color: g.heroMuted,
-                              ),
-                            ),
-                          ),
-                        ],
+      value: palette.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: palette.canvas,
+        body: SafeArea(
+          child: GestureDetector(
+            onVerticalDragEnd: (details) {
+              if ((details.primaryVelocity ?? 0) > 400) {
+                Navigator.pop(context);
+              }
+            },
+            child: ListenableBuilder(
+              listenable: widget.workspace,
+              builder: (context, _) {
+                final workspace = widget.workspace;
+                final running = workspace.isTimerRunning;
+                final elapsed = workspace.timerElapsed;
+                final digits =
+                    '${elapsed.inMinutes.toString().padLeft(2, '0')}:'
+                    '${elapsed.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+                final details =
+                    '${workspace.timerProject} · ${workspace.timerCategory}';
+                final headerStyle = TextButton.styleFrom(
+                  foregroundColor: palette.ink,
+                  minimumSize: const Size(48, 48),
+                );
+
+                final dial = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Focus session',
+                        textAlign: TextAlign.center,
+                        style: AppText.title1.copyWith(color: palette.ink),
                       ),
-                    );
-                    final controls = Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextField(
-                          controller: _title,
-                          textAlign: TextAlign.center,
-                          onChanged: (value) =>
-                              workspace.updateTimerDetails(title: value),
-                          decoration: const InputDecoration(
-                            hintText: 'What are you working on?',
-                            border: InputBorder.none,
+                    ),
+                    const SizedBox(height: Space.s4),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 256),
+                      child: AspectRatio(
+                        aspectRatio: 1,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) => DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: palette.surface,
+                              shape: BoxShape.circle,
+                            ),
+                            child: RingProgress(
+                              size: constraints.maxWidth,
+                              semanticLabel: 'Focus session elapsed time',
+                              color: palette.accent,
+                              value: elapsed.inSeconds.remainder(3600) / 3600,
+                              child: Padding(
+                                padding: const EdgeInsets.all(Space.s6),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Semantics(
+                                      value:
+                                          '${elapsed.inMinutes} minutes '
+                                          '${elapsed.inSeconds.remainder(60)} seconds',
+                                      child: ExcludeSemantics(
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            digits,
+                                            style: AppText.numeralXL.copyWith(
+                                              color: palette.ink,
+                                              fontSize: 48,
+                                              height: 1.12,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: Space.s3),
+                                    Semantics(
+                                      liveRegion: true,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: running
+                                              ? palette.accentSoft
+                                              : palette.surface,
+                                          border: Border.all(
+                                            color: running
+                                                ? palette.accentSoft
+                                                : palette.outline,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            Radii.full,
+                                          ),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: Space.s3,
+                                            vertical: Space.s2,
+                                          ),
+                                          child: Text(
+                                            running ? 'RUNNING' : 'PAUSED',
+                                            style: AppText.eyebrow.copyWith(
+                                              color: running
+                                                  ? palette.accentInk
+                                                  : palette.inkMuted,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 32),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            _FocusControl(
-                              label: 'Discard',
-                              actionLabel: 'Discard session',
-                              icon: Icons.close_rounded,
-                              onTap: _discard,
-                            ),
-                            _FocusControl(
-                              label: workspace.isTimerRunning
-                                  ? 'Pause'
-                                  : 'Resume',
-                              icon: workspace.isTimerRunning
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              primary: true,
-                              onTap: () {
-                                HapticFeedback.lightImpact();
-                                workspace.isTimerRunning
-                                    ? workspace.pauseTimer()
-                                    : workspace.startTimer();
-                              },
-                            ),
-                            _FocusControl(
-                              label: 'Log',
-                              actionLabel: 'Log session',
-                              icon: Icons.check_rounded,
-                              onTap: () {
-                                Navigator.pop(context);
-                                widget.onLog();
-                              },
-                            ),
-                          ],
+                      ),
+                    ),
+                  ],
+                );
+                final titleBorder = OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(Radii.md),
+                  borderSide: BorderSide(color: palette.outline),
+                );
+                final controls = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: _title,
+                      textAlign: TextAlign.center,
+                      cursorColor: palette.accent,
+                      style: TextStyle(color: palette.ink),
+                      onChanged: (value) =>
+                          workspace.updateTimerDetails(title: value),
+                      decoration: InputDecoration(
+                        hintText: 'What are you working on?',
+                        hintStyle: TextStyle(color: palette.inkMuted),
+                        filled: true,
+                        fillColor: palette.surface,
+                        border: titleBorder,
+                        enabledBorder: titleBorder,
+                        focusedBorder: titleBorder.copyWith(
+                          borderSide: BorderSide(
+                            color: palette.accent,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: Space.s5),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: Space.s2,
+                      runSpacing: Space.s3,
+                      children: [
+                        _FocusControl(
+                          label: 'Discard',
+                          actionLabel: 'Discard session',
+                          icon: Icons.close_rounded,
+                          intent: _FocusControlIntent.destructive,
+                          onTap: _discard,
+                        ),
+                        _FocusControl(
+                          label: running ? 'Pause' : 'Resume',
+                          icon: running
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          intent: _FocusControlIntent.primary,
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            running
+                                ? workspace.pauseTimer()
+                                : workspace.startTimer();
+                          },
+                        ),
+                        _FocusControl(
+                          label: 'Log',
+                          actionLabel: 'Log session',
+                          icon: Icons.check_rounded,
+                          intent: _FocusControlIntent.complete,
+                          onTap: () {
+                            Navigator.pop(context);
+                            widget.onLog();
+                          },
                         ),
                       ],
-                    );
-                    return Column(
-                      children: [
-                        Row(
-                          children: [
-                            TextButton.icon(
-                              onPressed: () => Navigator.pop(context),
-                              icon: const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                              ),
-                              label: const Text('Minimize'),
-                            ),
-                            Expanded(
+                    ),
+                  ],
+                );
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: Space.s2),
+                      child: Row(
+                        children: [
+                          TextButton.icon(
+                            style: headerStyle,
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                            label: const Text('Minimize'),
+                          ),
+                          Expanded(
+                            child: Tooltip(
+                              message: 'Session details: $details',
+                              excludeFromSemantics: true,
                               child: TextButton(
+                                style: headerStyle,
                                 onPressed: _editDetails,
                                 child: Text(
-                                  '${workspace.timerProject} · ${workspace.timerCategory}',
+                                  details,
                                   textAlign: TextAlign.end,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 16),
-                          ],
-                        ),
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, constraints) =>
-                                SingleChildScrollView(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(24),
-                                    child: constraints.maxWidth > 600
-                                        ? Row(
-                                            children: [
-                                              Expanded(
-                                                child: Center(child: ring),
-                                              ),
-                                              Expanded(child: controls),
-                                            ],
-                                          )
-                                        : Column(
-                                            children: [
-                                              const SizedBox(height: 24),
-                                              ring,
-                                              const SizedBox(height: 32),
-                                              controls,
-                                            ],
-                                          ),
-                                  ),
-                                ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) =>
+                            SingleChildScrollView(
+                              padding: EdgeInsets.fromLTRB(
+                                Space.gutter(context),
+                                Space.s5,
+                                Space.gutter(context),
+                                Space.s6,
+                              ),
+                              child: constraints.maxWidth > 600
+                                  ? Row(
+                                      children: [
+                                        Expanded(child: Center(child: dial)),
+                                        const SizedBox(width: Space.s6),
+                                        Expanded(child: controls),
+                                      ],
+                                    )
+                                  : Column(
+                                      children: [
+                                        dial,
+                                        const SizedBox(height: Space.s6),
+                                        controls,
+                                      ],
+                                    ),
+                            ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -303,50 +386,62 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
   }
 }
 
+enum _FocusControlIntent { primary, complete, destructive }
+
 class _FocusControl extends StatelessWidget {
   const _FocusControl({
     required this.label,
     required this.icon,
     required this.onTap,
+    required this.intent,
     this.actionLabel,
-    this.primary = false,
   });
+
   final String label;
   final String? actionLabel;
   final IconData icon;
   final VoidCallback onTap;
-  final bool primary;
+  final _FocusControlIntent intent;
+
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      IconButton.filled(
-        tooltip: actionLabel ?? label,
-        onPressed: onTap,
-        style: IconButton.styleFrom(
-          minimumSize: Size.square(primary ? 88 : 56),
-          backgroundColor: primary
-              ? Theme.of(context).grove.brandFill
-              : Theme.of(context).grove.accent,
-          foregroundColor: primary
-              ? Theme.of(context).grove.onBrandFill
-              : Theme.of(context).grove.onAccent,
-        ),
-        icon: Icon(icon, size: primary ? 36 : 24),
-      ),
-      const SizedBox(height: 8),
-      SizedBox(
-        width: primary ? 88 : 72,
-        child: ExcludeSemantics(
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            style: AppText.caption.copyWith(
-              color: Theme.of(context).grove.heroMuted,
+  Widget build(BuildContext context) {
+    final palette = EditorialPalette.of(context);
+    final primary = intent == _FocusControlIntent.primary;
+    final (background, foreground) = switch (intent) {
+      _FocusControlIntent.primary => (palette.accent, palette.onAccent),
+      _FocusControlIntent.complete => (palette.accentSoft, palette.accentInk),
+      _FocusControlIntent.destructive => (palette.dangerSoft, palette.danger),
+    };
+
+    return SizedBox(
+      width: primary ? 92 : 76,
+      child: Column(
+        children: [
+          SizedBox(
+            height: 76,
+            child: Center(
+              child: IconButton.filled(
+                tooltip: actionLabel ?? label,
+                onPressed: onTap,
+                style: IconButton.styleFrom(
+                  minimumSize: Size.square(primary ? 76 : 52),
+                  backgroundColor: background,
+                  foregroundColor: foreground,
+                ),
+                icon: Icon(icon, size: primary ? 32 : 22),
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: Space.s1),
+          ExcludeSemantics(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: AppText.caption.copyWith(color: palette.inkMuted),
+            ),
+          ),
+        ],
       ),
-    ],
-  );
+    );
+  }
 }
