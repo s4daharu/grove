@@ -85,9 +85,12 @@ void main() {
     (tester) async {
       _compactViewport(tester);
       final workspace = WorkspaceController(
-        repository: InMemoryGroveRepository(),
+        repository: InMemoryGroveRepository(
+          snapshot: const WorkspaceSnapshot(isInitialized: true),
+        ),
       );
       addTearDown(workspace.dispose);
+      await workspace.load();
       await tester.pumpWidget(_phone(workspace, scale: 2));
       await tester.pumpAndSettle();
 

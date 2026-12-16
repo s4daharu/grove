@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/material.dart';
@@ -8,7 +7,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/grove_repository.dart';
 import '../data/workspace_backup.dart';
-import '../data/workspace_merge.dart';
 import '../models/work_entry.dart';
 import '../services/local_backup_service.dart';
 import '../services/google_drive_backup_service.dart';
@@ -120,14 +118,26 @@ class _AppShellState extends State<AppShell>
     _handleNotificationAction(action);
   }
 
-  void _handleNotificationAction(String actionId) {
-    switch (actionId) {
+  void _handleNotificationAction(LiveTimerNotificationAction action) {
+    unawaited(_applyTimerNotificationAction(action));
+  }
+
+  Future<void> _applyTimerNotificationAction(
+    LiveTimerNotificationAction action,
+  ) async {
+    await _workspace.reconcileTimerFromStorage();
+    if (!mounted || action.sessionId != _workspace.timerSessionId) return;
+    if (action.actionId != NotificationService.saveActionId &&
+        action.revision != _workspace.timerRevision) {
+      return;
+    }
+    switch (action.actionId) {
       case NotificationService.pauseActionId:
         _workspace.pauseTimer();
       case NotificationService.resumeActionId:
         _workspace.startTimer();
       case NotificationService.saveActionId:
-        _logLiveSession();
+        await _logLiveSession();
     }
   }
 
@@ -172,12 +182,25 @@ class _AppShellState extends State<AppShell>
   }
 
   Future<void> _logWork({DateTime? date}) async {
+    final today = calendarDate(DateTime.now());
+    final logDate =
+        date ??
+        (_selectedIndex == 0
+            ? _homeKey.currentState?.activeDisplayDay
+            : null) ??
+        today;
+    if (calendarDate(logDate).isAfter(today)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose today or a past day to log work.'),
+        ),
+      );
+      return;
+    }
     final entry = await showWorkEntryEditorSheet(
       context: context,
-      builder: (_) => WorkEntryEditor(
-        projects: _workspace.projects,
-        initialDate: date ?? _homeKey.currentState?.activeDisplayDay,
-      ),
+      builder: (_) =>
+          WorkEntryEditor(projects: _workspace.projects, initialDate: logDate),
     );
     if (mounted && entry != null) _workspace.addEntry(entry);
   }
@@ -243,37 +266,7 @@ class _AppShellState extends State<AppShell>
     );
   }
 
-  Future<void> _logLiveSession() async {
-    final elapsedSeconds = _workspace.timerElapsed.inSeconds;
-    final minutes = math.max(1, (elapsedSeconds / 60).round());
-    final title = _workspace.timerTitle.trim().isEmpty
-        ? 'Focus session'
-        : _workspace.timerTitle.trim();
-    final project = _workspace.timerProject;
-
-    final entry = WorkEntry(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      title: title,
-      project: project,
-      duration: Duration(minutes: minutes),
-      date: calendarDate(DateTime.now()),
-      category: _workspace.timerCategory,
-    );
-
-    final updated = await showWorkEntryEditorSheet(
-      context: context,
-      builder: (_) => WorkEntryEditor(
-        projects: _workspace.projects,
-        entry: entry,
-        isDuplicate: true,
-      ),
-    );
-
-    if (updated != null && mounted) {
-      _workspace.resetTimer();
-      _workspace.addEntry(updated);
-    }
-  }
+  Future<void> _logLiveSession() => showLiveTimerLogReview(context, _workspace);
 
   Future<void> _backupWorkspace({required bool share}) async {
     try {
@@ -370,31 +363,30 @@ class _AppShellState extends State<AppShell>
     );
     if (action == null || !mounted) return;
 
-    final merge = action == 'merge'
-        ? mergeWorkspaceBackups(_workspace.workspaceSnapshot(), imported)
-        : null;
-    if (merge != null && !merge.hasChanges && !_workspace.needsWorkspaceSetup) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Nothing new to merge')));
+    if (action == 'merge') {
+      final outcome = await _workspace.mergeWorkspace(imported);
+      if (!mounted) return;
+      final message = switch (outcome) {
+        WorkspaceBackupOutcome.applied => 'Workspace backup merged',
+        WorkspaceBackupOutcome.unchanged => 'Nothing new to merge',
+        WorkspaceBackupOutcome.failed => null,
+      };
+      if (message != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
+      }
       return;
     }
-    final restored = merge?.snapshot ?? imported.copyWith(isInitialized: true);
     final restoredSuccessfully = await _performProtectedWorkspaceChange(
       () => _workspace.replaceWorkspace(
-        restored,
-        captureBeforeReplace: action == 'replace',
+        imported.copyWith(isInitialized: true),
+        captureBeforeReplace: true,
       ),
     );
     if (restoredSuccessfully && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            action == 'merge'
-                ? 'Workspace backup merged'
-                : 'Workspace backup restored',
-          ),
-        ),
+        const SnackBar(content: Text('Workspace backup restored')),
       );
     }
   }

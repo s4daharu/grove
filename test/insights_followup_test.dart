@@ -36,6 +36,182 @@ Widget _wrap(Widget child, {bool dark = false, double scale = 1}) =>
 
 void main() {
   testWidgets(
+    'Insight comparison uses completed days but keeps the live total',
+    (tester) async {
+      final entries = [
+        _entry('Build', 90, day: DateTime(2026, 3, 9)),
+        _entry('Build', 90, day: DateTime(2026, 3, 10)),
+        _entry('Build', 500, day: DateTime(2026, 3, 11)),
+        _entry('Build', 60, day: DateTime(2026, 3, 2)),
+        _entry('Build', 60, day: DateTime(2026, 3, 3)),
+        _entry('Build', 200, day: DateTime(2026, 3, 4)),
+        _entry('Build', 1000, day: DateTime(2026, 3, 8)),
+        _entry('Build', 600, day: DateTime(2026, 2, 23)),
+        _entry('Build', 60, day: DateTime(2026, 3, 1)),
+      ];
+      await tester.pumpWidget(
+        _wrap(
+          InsightsScreen(
+            entries: entries,
+            weekStartsMonday: true,
+            weeklyGoalHours: 40,
+            now: DateTime(2026, 3, 11, 12),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('11h 20m'), findsWidgets);
+      expect(
+        find.text('Through Tue: 50% more than previous week'),
+        findsOneWidget,
+      );
+      expect(find.text('avg / active day'), findsOneWidget);
+      expect(find.text('Completed-week average 11h'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Previous week'));
+      await tester.pumpAndSettle();
+      expect(find.text('WEEK TOTAL'), findsOneWidget);
+      expect(find.text('Mar 2 - Mar 8'), findsOneWidget);
+      expect(find.text('55% of current 40h goal'), findsOneWidget);
+      expect(find.text('100% more than previous week'), findsOneWidget);
+      expect(find.text('Completed-week average 8h 15m'), findsOneWidget);
+      await tester.tap(find.byTooltip('Next week'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mar 9 - Mar 15'), findsOneWidget);
+      expect(
+        find.text('Through Tue: 50% more than previous week'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('Sunday-start comparison retains matching dates across DST', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        InsightsScreen(
+          entries: [
+            _entry('Build', 60, day: DateTime(2026, 3, 8, 12)),
+            _entry('Build', 120, day: DateTime(2026, 3, 9, 12)),
+            _entry('Build', 240, day: DateTime(2026, 3, 10, 12)),
+            _entry('Build', 30, day: DateTime(2026, 3, 1, 12)),
+            _entry('Build', 30, day: DateTime(2026, 3, 2, 12)),
+            _entry('Build', 600, day: DateTime(2026, 3, 3, 12)),
+          ],
+          weekStartsMonday: false,
+          now: DateTime(2026, 3, 10, 12),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Through Mon: 200% more than previous week'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('week selection anchors a UTC clock to the local calendar', (
+    tester,
+  ) async {
+    // Late Sunday in New York is already Monday UTC. The visible week must
+    // still be the local Monday–Sunday week including that Sunday.
+    final lateSunday = DateTime(2026, 3, 8, 23, 30).toUtc();
+    await tester.pumpWidget(
+      _wrap(
+        InsightsScreen(
+          entries: [
+            _entry('Build', 60, day: DateTime(2026, 3, 7)),
+            _entry('Build', 30, day: DateTime(2026, 2, 28)),
+            _entry('Build', 300, day: DateTime(2026, 3, 8)),
+          ],
+          weekStartsMonday: true,
+          now: lateSunday,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mar 2 - Mar 8'), findsOneWidget);
+    expect(find.text('6h'), findsWidgets);
+    expect(
+      find.text('Through Sat: 100% more than previous week'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('same-week midnight refresh compares only newly completed days', (
+    tester,
+  ) async {
+    final entries = [
+      _entry('Build', 300, day: DateTime(2026, 3, 9)),
+      _entry('Build', 60, day: DateTime(2026, 3, 2)),
+    ];
+    Future<void> render(DateTime now) async {
+      await tester.pumpWidget(
+        _wrap(
+          InsightsScreen(entries: entries, weekStartsMonday: true, now: now),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await render(DateTime(2026, 3, 9, 23));
+    expect(find.textContaining('than previous week'), findsNothing);
+    await render(DateTime(2026, 3, 10));
+    expect(
+      find.text('Through Mon: 400% more than previous week'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a zero prior comparison period never reports a percentage', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        InsightsScreen(
+          entries: [
+            _entry('Build', 75, day: DateTime(2026, 3, 9)),
+            // Activity last Friday doesn't create a Monday baseline.
+            _entry('Build', 900, day: DateTime(2026, 3, 6)),
+          ],
+          weekStartsMonday: true,
+          now: DateTime(2026, 3, 10, 12),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Through Mon: no prior time logged'), findsOneWidget);
+    expect(
+      find.textContaining(RegExp(r'% (more|less) than previous week')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('weekday averages count completed occurrences, not future days', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        InsightsScreen(
+          entries: [
+            _entry('Build', 240, day: DateTime(2026, 3, 4)),
+            _entry('Build', 1000, day: DateTime(2026, 3, 11)),
+          ],
+          weekStartsMonday: true,
+          now: DateTime(2026, 3, 11, 12),
+        ),
+      ),
+    );
+    await tester.scrollUntilVisible(find.text('Weekday pattern'), 300);
+    final labels = tester
+        .widgetList<Semantics>(find.byType(Semantics))
+        .map((widget) => widget.properties.label);
+    expect(labels, contains('Wed average 60 minutes'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
     'breakdown drill-down retains the final civil day on a DST week',
     (tester) async {
       DateTime? observedFrom;

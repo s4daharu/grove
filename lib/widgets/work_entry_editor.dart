@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
+import '../screens/workspace_controller.dart';
 import '../theme/app_theme.dart';
 import 'ui/category_pill.dart';
 import 'ui/chip_row.dart';
@@ -34,6 +35,22 @@ Future<WorkEntry?> showWorkEntryEditorSheet({
     ),
   ),
 );
+
+/// Opens the same durable timer review from Today, Focus, or notifications.
+Future<void> showLiveTimerLogReview(
+  BuildContext context,
+  WorkspaceController workspace,
+) => workspace.logTimer((entry) {
+  HapticFeedback.selectionClick();
+  return showWorkEntryEditorSheet(
+    context: context,
+    builder: (_) => WorkEntryEditor(
+      projects: workspace.projects,
+      entry: entry,
+      isDuplicate: true,
+    ),
+  );
+});
 
 class _WorkEntryEditorRoute extends ModalBottomSheetRoute<WorkEntry> {
   _WorkEntryEditorRoute({

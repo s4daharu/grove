@@ -17,6 +17,10 @@ import '../widgets/work_entry_tile.dart';
 
 enum _BreakdownMode { category, project }
 
+// A civil-day offset, not elapsed hours (which change on DST transitions).
+DateTime _shiftDay(DateTime date, int days) =>
+    DateTime(date.year, date.month, date.day + days);
+
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({
     required this.entries,
@@ -61,6 +65,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   String? _selectedBreakdownLabel;
   List<WorkEntry>? _aggregateSource;
   DateTime? _aggregateWeek;
+  DateTime? _aggregateToday;
   _WeekSummary? _cachedSummary;
   Object? _viewSignature;
   Widget? _cachedView;
@@ -68,20 +73,24 @@ class _InsightsScreenState extends State<InsightsScreen> {
   _WeekSummary get _summary {
     final source = _queriedEntries ?? widget.entries;
     final week = _weekStart;
-    if (!identical(source, _aggregateSource) || week != _aggregateWeek) {
+    final today = calendarDate(_effectiveNow);
+    if (!identical(source, _aggregateSource) ||
+        week != _aggregateWeek ||
+        today != _aggregateToday) {
       _aggregateSource = source;
       _aggregateWeek = week;
-      _cachedSummary = _WeekSummary(source, week);
+      _aggregateToday = today;
+      _cachedSummary = _WeekSummary(source, week, today: today);
     }
     return _cachedSummary!;
   }
 
-  DateTime get _effectiveNow => widget.now ?? DateTime.now();
+  DateTime get _effectiveNow => (widget.now ?? DateTime.now()).toLocal();
 
   DateTime get _anchorDay => DateTime(
     _effectiveNow.year,
     _effectiveNow.month,
-    _effectiveNow.day - _weekOffset * 7,
+    _effectiveNow.day + _weekOffset * 7,
   );
 
   DateTime get _weekStart =>
@@ -204,7 +213,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final projectColors = [
       for (final project in projects) g.projectColor(project.key),
     ];
-    final previousTotal = summary.previousTotal;
 
     final donutSegments = _breakdownMode == _BreakdownMode.category
         ? categories
@@ -273,7 +281,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         entryCount: weekEntries.length,
                         activeDays: activeDays,
                         goalHours: widget.weeklyGoalHours,
-                        previousTotal: previousTotal,
+                        comparison: summary.comparison,
                         isCurrentWeek: _isCurrentWeek,
                       ),
                       if (_queryError != null) ...[
@@ -489,6 +497,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                             child: _TrendChart(
                               entries: _queriedEntries ?? widget.entries,
                               anchorWeekStart: _weekStart,
+                              today: calendarDate(_effectiveNow),
                             ),
                           ),
                         ],
@@ -530,6 +539,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           _WeekdayPattern(
                             entries: _queriedEntries ?? widget.entries,
                             weekStart: _weekStart,
+                            today: calendarDate(_effectiveNow),
                           ),
                         ],
                       ),
@@ -655,17 +665,30 @@ class _InsightsLayout extends StatelessWidget {
 }
 
 class _WeekSummary {
-  _WeekSummary(List<WorkEntry> source, DateTime start) {
-    final end = DateTime(start.year, start.month, start.day + 7);
-    final previous = DateTime(start.year, start.month, start.day - 7);
+  _WeekSummary(
+    List<WorkEntry> source,
+    DateTime start, {
+    required DateTime today,
+  }) {
+    final end = _shiftDay(start, 7);
+    final previous = _shiftDay(start, -7);
+    final inProgress = today.isBefore(end);
+    // The headline includes today's logged time; the comparison uses only
+    // completed days. Entries have dates, not reliable time-of-day intervals.
+    final visibleEnd = inProgress ? _shiftDay(today, 1) : end;
+    final comparisonEnd = inProgress ? today : end;
+    final previousComparisonEnd = _shiftDay(comparisonEnd, -7);
+    var comparableMinutes = 0;
+    var previousMinutes = 0;
     final categoryTotals = <String, int>{};
     final projectTotals = <String, int>{};
     final days = <DateTime>{};
     for (final entry in source) {
       final day = calendarDate(entry.date);
-      if (!day.isBefore(start) && day.isBefore(end)) {
+      if (!day.isBefore(start) && day.isBefore(visibleEnd)) {
         entries.add(entry);
         totalMinutes += entry.minutes;
+        if (day.isBefore(comparisonEnd)) comparableMinutes += entry.minutes;
         days.add(day);
         categoryTotals.update(
           entry.category,
@@ -677,9 +700,20 @@ class _WeekSummary {
           (value) => value + entry.minutes,
           ifAbsent: () => entry.minutes,
         );
-      } else if (!day.isBefore(previous) && day.isBefore(start)) {
-        previousTotal += entry.minutes;
+      } else if (!day.isBefore(previous) &&
+          day.isBefore(previousComparisonEnd)) {
+        previousMinutes += entry.minutes;
       }
+    }
+    if (comparisonEnd.isAfter(start)) {
+      final prefix = inProgress
+          ? 'Through ${shortWeekday(_shiftDay(comparisonEnd, -1).weekday)}: '
+          : '';
+      comparison = _describeComparison(
+        comparableMinutes,
+        previousMinutes,
+        prefix,
+      );
     }
     activeDays = days.length;
     categories = categoryTotals.entries.toList()
@@ -688,33 +722,59 @@ class _WeekSummary {
       ..sort((a, b) => b.value.compareTo(a.value));
   }
   final entries = <WorkEntry>[];
-  int totalMinutes = 0, previousTotal = 0, activeDays = 0;
+  int totalMinutes = 0, activeDays = 0;
+  String? comparison;
   late final List<MapEntry<String, int>> categories, projects;
 }
 
+String? _describeComparison(int current, int previous, String prefix) {
+  if (previous == 0) {
+    if (current == 0) return null;
+    return prefix.isEmpty
+        ? 'No prior time logged'
+        : '${prefix}no prior time logged';
+  }
+  final difference = current - previous;
+  final percent = (difference.abs() / previous * 100).round();
+  if (percent == 0) return '${prefix}0% change vs previous week';
+  final direction = difference > 0 ? 'more' : 'less';
+  return '$prefix$percent% $direction than previous week';
+}
+
 class _WeekdayPattern extends StatelessWidget {
-  const _WeekdayPattern({required this.entries, required this.weekStart});
+  const _WeekdayPattern({
+    required this.entries,
+    required this.weekStart,
+    required this.today,
+  });
 
   final List<WorkEntry> entries;
   final DateTime weekStart;
+  final DateTime today;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final totals = List<int>.filled(7, 0);
-    final beginning = DateTime(
-      weekStart.year,
-      weekStart.month,
-      weekStart.day - 28,
-    );
-    final end = DateTime(weekStart.year, weekStart.month, weekStart.day + 7);
+    final beginning = _shiftDay(weekStart, -28);
+    final weekEnd = _shiftDay(weekStart, 7);
+    final end = today.isBefore(weekEnd) ? today : weekEnd;
+    final occurrences = List<int>.filled(7, 0);
+    for (var day = beginning; day.isBefore(end); day = _shiftDay(day, 1)) {
+      occurrences[day.weekday - 1]++;
+    }
     for (final entry in entries) {
-      if (!entry.date.isBefore(beginning) && entry.date.isBefore(end)) {
-        totals[entry.date.weekday - 1] += entry.minutes;
+      final day = calendarDate(entry.date);
+      if (!day.isBefore(beginning) && day.isBefore(end)) {
+        totals[day.weekday - 1] += entry.minutes;
       }
     }
+    final averages = [
+      for (var i = 0; i < 7; i++)
+        occurrences[i] == 0 ? 0 : totals[i] ~/ occurrences[i],
+    ];
     final total = totals.fold(0, (sum, value) => sum + value);
-    final maxMinutes = math.max(1, totals.reduce(math.max));
+    final maxMinutes = math.max(1, averages.reduce(math.max));
     return GroveCard(
       child: total == 0
           ? Text(
@@ -729,7 +789,7 @@ class _WeekdayPattern extends StatelessWidget {
                     child: Semantics(
                       label:
                           '${shortWeekday(day + 1)} average '
-                          '${totals[day] ~/ 5} minutes',
+                          '${averages[day]} minutes',
                       child: Row(
                         children: [
                           SizedBox(
@@ -738,7 +798,7 @@ class _WeekdayPattern extends StatelessWidget {
                           ),
                           Expanded(
                             child: LinearProgressIndicator(
-                              value: totals[day] / maxMinutes,
+                              value: averages[day] / maxMinutes,
                               minHeight: 6,
                               borderRadius: BorderRadius.circular(Radii.xs),
                               backgroundColor: theme.grove.brandSoft,
@@ -749,9 +809,7 @@ class _WeekdayPattern extends StatelessWidget {
                           SizedBox(
                             width: 68,
                             child: Text(
-                              formatDuration(
-                                Duration(minutes: totals[day] ~/ 5),
-                              ),
+                              formatDuration(Duration(minutes: averages[day])),
                               textAlign: TextAlign.end,
                               style: AppText.caption,
                             ),
@@ -1332,46 +1390,48 @@ class _WeeklyChart extends StatelessWidget {
 }
 
 class _TrendChart extends StatelessWidget {
-  const _TrendChart({required this.entries, required this.anchorWeekStart});
+  const _TrendChart({
+    required this.entries,
+    required this.anchorWeekStart,
+    required this.today,
+  });
 
   final List<WorkEntry> entries;
   final DateTime anchorWeekStart;
+  final DateTime today;
 
   @override
   Widget build(BuildContext context) {
-    final weeks = <List<WorkEntry>>[];
+    final inProgress = today.isBefore(_shiftDay(anchorWeekStart, 7));
+    final totals = <int>[];
     for (var offset = 3; offset >= 0; offset--) {
-      final start = DateTime(
-        anchorWeekStart.year,
-        anchorWeekStart.month,
-        anchorWeekStart.day - offset * 7,
-      );
-      final end = DateTime(start.year, start.month, start.day + 7);
-      weeks.add(
-        entries
-            .where(
-              (entry) =>
-                  !calendarDate(entry.date).isBefore(start) &&
-                  calendarDate(entry.date).isBefore(end),
-            )
-            .toList(),
-      );
+      final start = _shiftDay(anchorWeekStart, -offset * 7);
+      final end = offset == 0 && inProgress
+          ? _shiftDay(today, 1)
+          : _shiftDay(start, 7);
+      var total = 0;
+      for (final entry in entries) {
+        final day = calendarDate(entry.date);
+        if (!day.isBefore(start) && day.isBefore(end)) total += entry.minutes;
+      }
+      totals.add(total);
     }
-
-    final totals = weeks
-        .map((week) => week.fold(0, (sum, entry) => sum + entry.minutes))
-        .toList();
-    final maxMinutes = math.max(60, totals.reduce((a, b) => a > b ? a : b));
-    final average = totals.fold(0, (sum, value) => sum + value) ~/ 4;
+    final maxMinutes = math.max(60, totals.reduce(math.max));
+    final completed = totals.length - (inProgress ? 1 : 0);
+    final average =
+        totals.take(completed).fold(0, (sum, value) => sum + value) ~/
+        completed;
 
     return Semantics(
       label:
-          'Last four weeks: ${totals.join(', ')} minutes; average $average minutes',
+          'Last four weeks: ${totals.join(', ')} minutes; '
+          '${inProgress ? 'the latest week is in progress; ' : ''}'
+          'completed-week average $average minutes',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Average ${formatDuration(Duration(minutes: average))}',
+            'Completed-week average ${formatDuration(Duration(minutes: average))}',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 12),
@@ -1427,7 +1487,9 @@ class _TrendChart extends StatelessWidget {
               for (var index = 0; index < totals.length; index++)
                 Expanded(
                   child: Text(
-                    _weekLabel(index),
+                    inProgress && index == totals.length - 1
+                        ? '${_weekLabel(index)}\nSo far'
+                        : _weekLabel(index),
                     textAlign: TextAlign.center,
                     style: AppText.caption.copyWith(
                       color: Theme.of(context).grove.inkMuted,
@@ -1688,7 +1750,7 @@ class _InsightsSummary extends StatelessWidget {
     required this.entryCount,
     required this.activeDays,
     this.goalHours = 0,
-    this.previousTotal = 0,
+    this.comparison,
     this.isCurrentWeek = true,
   });
 
@@ -1696,24 +1758,19 @@ class _InsightsSummary extends StatelessWidget {
   final int entryCount;
   final int activeDays;
   final int goalHours;
-  final int previousTotal;
+  final String? comparison;
   final bool isCurrentWeek;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final delta = previousTotal == 0
-        ? null
-        : ((totalMinutes - previousTotal) / previousTotal * 100).round();
     return HeroCard(
       eyebrow: isCurrentWeek ? 'THIS WEEK' : 'WEEK TOTAL',
       numeral: AnimatedCount(
         value: totalMinutes,
         format: (value) => formatDuration(Duration(minutes: value.round())),
       ),
-      caption: delta == null
-          ? null
-          : '${delta >= 0 ? '▲' : '▼'} ${delta.abs()}% vs last week',
+      caption: comparison,
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1726,7 +1783,8 @@ class _InsightsSummary extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '${(totalMinutes / (goalHours * 60) * 100).round()}% of ${goalHours}h goal',
+              '${(totalMinutes / (goalHours * 60) * 100).round()}% of '
+              '${isCurrentWeek ? '' : 'current '}${goalHours}h goal',
             ),
             const SizedBox(height: 16),
           ],
@@ -1743,7 +1801,7 @@ class _InsightsSummary extends StatelessWidget {
                       minutes: activeDays == 0 ? 0 : totalMinutes ~/ activeDays,
                     ),
                   ),
-                  label: 'avg / day',
+                  label: 'avg / active day',
                 ),
               ),
               Expanded(

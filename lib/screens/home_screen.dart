@@ -128,6 +128,9 @@ class HomeScreenState extends State<HomeScreen> {
   bool get _isDisplayingToday =>
       calendarDate(_activeDisplayDay) == calendarDate(_effectiveNow);
 
+  bool get _isDisplayingFuture =>
+      _activeDisplayDay.isAfter(calendarDate(_effectiveNow));
+
   List<WorkEntry> get _displayDayEntries {
     return widget.entries
         .where(
@@ -206,6 +209,7 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   void _logPreset(_SmartPreset preset) {
+    if (_isDisplayingFuture) return;
     HapticFeedback.selectionClick();
     final newEntry = WorkEntry(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -236,6 +240,7 @@ class HomeScreenState extends State<HomeScreen> {
         ? recentEntries
         : _displayDayEntries;
     final today = calendarDate(_effectiveNow);
+    final canLogForDay = !_isDisplayingFuture;
     final editorial = MediaQuery.sizeOf(context).width < 600;
     final palette = EditorialPalette.of(context);
     final showLeadActions =
@@ -268,11 +273,6 @@ class HomeScreenState extends State<HomeScreen> {
       key: const ValueKey('home-focus-timer'),
       workspace: widget.workspace,
       editorial: editorial,
-      onOpenEditor: (initialEntry) => _showEntrySheet(
-        context,
-        initialEntry: initialEntry,
-        isDuplicate: true,
-      ),
     );
     final content = <Widget>[
       _Header(
@@ -384,7 +384,10 @@ class HomeScreenState extends State<HomeScreen> {
         focusTimer,
       ],
       const SizedBox(height: 12),
-      if (!shortViewport) ...[quickLog, const SizedBox(height: 12)],
+      if (!shortViewport && canLogForDay) ...[
+        quickLog,
+        const SizedBox(height: 12),
+      ],
       _SectionHeader(
         title: _isDisplayingToday
             ? 'Recent work'
@@ -438,7 +441,7 @@ class HomeScreenState extends State<HomeScreen> {
                               color: palette.inkMuted,
                             ),
                           ),
-                          if (!showLeadActions)
+                          if (!showLeadActions && canLogForDay)
                             TextButton(
                               onPressed: () => _showEntrySheet(
                                 context,
@@ -459,10 +462,12 @@ class HomeScreenState extends State<HomeScreen> {
                       label: _isDisplayingToday
                           ? 'Start with the work you finished today.'
                           : 'No work recorded for ${shortDayLabel(_activeDisplayDay)}.',
-                      onLog: () => _showEntrySheet(
-                        context,
-                        targetDate: _activeDisplayDay,
-                      ),
+                      onLog: canLogForDay
+                          ? () => _showEntrySheet(
+                              context,
+                              targetDate: _activeDisplayDay,
+                            )
+                          : null,
                       onStartTimer: () {
                         HapticFeedback.lightImpact();
                         widget.workspace.startTimer();
@@ -501,7 +506,10 @@ class HomeScreenState extends State<HomeScreen> {
                 ],
               ),
       ),
-      if (shortViewport) ...[const SizedBox(height: 12), quickLog],
+      if (shortViewport && canLogForDay) ...[
+        const SizedBox(height: 12),
+        quickLog,
+      ],
     ];
     final body = SafeArea(
       bottom: false,
@@ -606,6 +614,10 @@ class HomeScreenState extends State<HomeScreen> {
     DateTime? targetDate,
     bool isDuplicate = false,
   }) async {
+    if (targetDate != null &&
+        calendarDate(targetDate).isAfter(calendarDate(_effectiveNow))) {
+      return false;
+    }
     final isNew = initialEntry == null || isDuplicate;
     final suggestedProject = isNew && _sortedEntries.isNotEmpty
         ? _sortedEntries.first.project
@@ -903,7 +915,6 @@ class _WeekDayStrip extends StatelessWidget {
 class _LiveFocusTimer extends StatefulWidget {
   const _LiveFocusTimer({
     required this.workspace,
-    required this.onOpenEditor,
     this.editorial = false,
     super.key,
   });
@@ -911,17 +922,12 @@ class _LiveFocusTimer extends StatefulWidget {
   final WorkspaceController workspace;
   final bool editorial;
 
-  /// Opens the entry editor for the finished session and resolves to true
-  /// when the entry was saved.
-  final Future<bool> Function(WorkEntry entry) onOpenEditor;
-
   @override
   State<_LiveFocusTimer> createState() => _LiveFocusTimerState();
 }
 
 class _LiveFocusTimerState extends State<_LiveFocusTimer> {
   bool _isExpanded = false;
-  bool _isLogging = false;
   late TextEditingController _titleController;
   late TextEditingController _projectController;
   final _projectFocus = FocusNode();
@@ -988,35 +994,7 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
     _titleController.clear();
   }
 
-  Future<void> _logSession() async {
-    if (_isLogging) return;
-    setState(() => _isLogging = true);
-    HapticFeedback.selectionClick();
-    final elapsedSeconds = _workspace.timerElapsed.inSeconds;
-    final minutes = math.max(1, (elapsedSeconds / 60).round());
-    final title = _workspace.timerTitle.trim().isEmpty
-        ? 'Focus session'
-        : _workspace.timerTitle.trim();
-
-    final entry = WorkEntry(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      title: title,
-      project: _workspace.timerProject,
-      duration: Duration(minutes: minutes),
-      date: calendarDate(DateTime.now()),
-      category: _workspace.timerCategory,
-    );
-
-    try {
-      final saved = await widget.onOpenEditor(entry);
-      if (saved && mounted) {
-        _workspace.resetTimer();
-        _titleController.clear();
-      }
-    } finally {
-      if (mounted) setState(() => _isLogging = false);
-    }
-  }
+  Future<void> _logSession() => showLiveTimerLogReview(context, _workspace);
 
   Widget _buildEditorialTimer(
     BuildContext context,
@@ -1086,7 +1064,9 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
                 ),
                 OutlinedButton(
                   style: _editorialSecondaryButton(palette),
-                  onPressed: _isLogging ? null : _logSession,
+                  onPressed: _workspace.isReviewingTimerLog
+                      ? null
+                      : _logSession,
                   child: const Text('Log'),
                 ),
                 TextButton(
@@ -1634,7 +1614,7 @@ class _EmptyEntries extends StatelessWidget {
   });
 
   final String label;
-  final VoidCallback onLog;
+  final VoidCallback? onLog;
   final VoidCallback onStartTimer;
 
   @override
@@ -1654,11 +1634,13 @@ class _EmptyEntries extends StatelessWidget {
           icon: const Icon(Icons.play_arrow_rounded),
           label: const Text('Start timer'),
         ),
-        action: FilledButton.icon(
-          onPressed: onLog,
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('Log entry'),
-        ),
+        action: onLog == null
+            ? null
+            : FilledButton.icon(
+                onPressed: onLog,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Log entry'),
+              ),
       ),
     );
   }

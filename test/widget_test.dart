@@ -6,6 +6,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:grove/data/grove_repository.dart';
 import 'package:grove/models/work_entry.dart';
 import 'package:grove/main.dart';
+import 'package:grove/services/live_timer_store.dart';
 import 'package:grove/services/notification_service.dart';
 
 class _FakeGroveRepository implements GroveRepository {
@@ -418,6 +419,9 @@ void main() {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    addTearDown(() => SharedPreferencesAsyncPlatform.instance = null);
 
     final repository = _FakeGroveRepository(
       snapshot: const WorkspaceSnapshot(
@@ -733,13 +737,34 @@ void main() {
     await tester.tap(find.text('Start Timer'));
     await tester.pump(const Duration(seconds: 1));
 
-    NotificationService.onAction!(NotificationService.pauseActionId);
+    final running = (await LiveTimerStore.read())!;
+    final pause = LiveTimerNotificationAction(
+      actionId: NotificationService.pauseActionId,
+      sessionId: running.sessionId!,
+      revision: running.revision,
+    );
+    NotificationService.onAction!(pause);
     await tester.pump();
     expect(find.text('Resume'), findsOneWidget);
 
-    NotificationService.onAction!(NotificationService.resumeActionId);
+    final paused = (await LiveTimerStore.read())!;
+    NotificationService.onAction!(
+      LiveTimerNotificationAction(
+        actionId: NotificationService.resumeActionId,
+        sessionId: paused.sessionId!,
+        revision: paused.revision,
+      ),
+    );
     await tester.pump();
     expect(find.text('Pause'), findsOneWidget);
+
+    NotificationService.onAction!(pause);
+    await tester.pump();
+    expect(
+      find.text('Pause'),
+      findsOneWidget,
+      reason: 'old Pause cannot stop a resumed timer',
+    );
 
     // Leave the timer paused so no ticker keeps running after the test.
     await tester.tap(find.text('Pause'));

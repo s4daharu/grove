@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
 import '../data/grove_repository.dart';
+import '../data/workspace_merge.dart';
 import '../models/work_entry.dart';
 import '../services/live_timer_store.dart';
 import '../services/local_backup_service.dart';
@@ -14,6 +16,8 @@ class WorkspaceSafetyBackupException implements Exception {
 
   final String message;
 }
+
+enum WorkspaceBackupOutcome { applied, unchanged, failed }
 
 /// Holds all workspace state and coordinates persistence through the
 /// repository. Screens observe it through [ListenableBuilder] or via
@@ -46,7 +50,13 @@ class WorkspaceController extends ChangeNotifier {
   int _timerTickCount = 0;
   Timer? _timerDetailsTimer;
   Future<void> _timerPersistenceQueue = Future<void>.value();
+  Future<void> _timerNotificationQueue = Future<void>.value();
   bool _isReconcilingTimer = false;
+  String? _timerSessionId;
+  int _timerRevision = 0;
+  int _timerMutation = 0;
+  bool _isReviewingTimerLog = false;
+  bool _disposed = false;
   String _timerTitle = '';
   String _timerProject = '';
   String _timerCategory = 'Build';
@@ -66,13 +76,20 @@ class WorkspaceController extends ChangeNotifier {
   String get themeMode => _themeMode;
   int get weeklyGoalHours => _weeklyGoalHours;
 
+  String? get timerSessionId => _timerSessionId;
+  int get timerRevision => _timerRevision;
+  bool get isReviewingTimerLog => _isReviewingTimerLog;
+
   bool get isTimerRunning => _timerStartedAt != null;
-  Duration get timerElapsed =>
-      _timerAccumulated +
-      (_timerStartedAt == null
-          ? Duration.zero
-          : DateTime.now().difference(_timerStartedAt!));
-  bool get hasTimerActive => timerElapsed > Duration.zero;
+  Duration get timerElapsed {
+    final startedAt = _timerStartedAt;
+    final segment = startedAt == null
+        ? Duration.zero
+        : DateTime.now().difference(startedAt);
+    return _timerAccumulated + (segment.isNegative ? Duration.zero : segment);
+  }
+
+  bool get hasTimerActive => _timerSessionId != null;
   String get timerTitle => _timerTitle;
   String get timerProject => _timerProject.isEmpty
       ? (_projects.isEmpty ? 'Grove' : _projects.first)
@@ -82,10 +99,12 @@ class WorkspaceController extends ChangeNotifier {
   /// Starts or resumes the live session.
   void startTimer() {
     if (isTimerRunning) return;
+    _timerSessionId ??= _newTimerSessionId();
+    _timerRevision++;
+    _timerMutation++;
     _timerStartedAt = DateTime.now();
     _syncTimerTicker();
-    _persistTimer();
-    unawaited(_syncLiveTimerNotification());
+    unawaited(_persistTimer(refreshNotification: true));
     notifyListeners();
   }
 
@@ -93,26 +112,139 @@ class WorkspaceController extends ChangeNotifier {
     if (!isTimerRunning) return;
     _timerAccumulated = Duration(milliseconds: timerElapsed.inMilliseconds);
     _timerStartedAt = null;
+    _timerRevision++;
+    _timerMutation++;
     _syncTimerTicker();
-    _persistTimer();
-    unawaited(_syncLiveTimerNotification());
+    unawaited(_persistTimer(refreshNotification: true));
     notifyListeners();
   }
 
   void resetTimer() {
+    final sessionId = _timerSessionId;
     _timerAccumulated = Duration.zero;
     _timerStartedAt = null;
+    _timerSessionId = null;
+    _timerRevision = 0;
+    _timerMutation++;
     _timerTitle = '';
+    _timerDetailsTimer?.cancel();
     _syncTimerTicker();
-    _persistTimer();
-    unawaited(NotificationService.cancelLiveTimer());
+    unawaited(
+      _persistTimer(expectedSessionId: sessionId, refreshNotification: true),
+    );
     notifyListeners();
+  }
+
+  String _newTimerSessionId() =>
+      '${DateTime.now().microsecondsSinceEpoch}-$_timerMutation';
+
+  static String _timerEntryId(String sessionId) => 'focus-timer:$sessionId';
+
+  // A timer can survive a workspace read failure, but its entry must never
+  // be written using the fallback or stale in-memory workspace.
+  bool get _hasWritableWorkspace =>
+      !_disposed && !_needsWorkspaceSetup && _loadError == null;
+
+  bool get _canSaveTimerLog => _hasWritableWorkspace && !_isLoading;
+
+  /// Reviews a snapshot of the active timer without pausing it. All entry
+  /// points share the same review and save lock.
+  Future<void> logTimer(
+    Future<WorkEntry?> Function(WorkEntry entry) review,
+  ) async {
+    final sessionId = _timerSessionId;
+    if (!_canSaveTimerLog || _isReviewingTimerLog || sessionId == null) {
+      return;
+    }
+    _isReviewingTimerLog = true;
+    notifyListeners();
+    try {
+      final entryId = _timerEntryId(sessionId);
+      if (_entries.any((entry) => entry.id == entryId)) {
+        resetTimer();
+        return;
+      }
+      final minutes = math.max(1, (timerElapsed.inSeconds / 60).round());
+      final title = timerTitle.trim();
+      final reviewed = await review(
+        WorkEntry(
+          id: entryId,
+          title: title.isEmpty ? 'Focus session' : title,
+          project: timerProject,
+          duration: Duration(minutes: minutes),
+          date: calendarDate(DateTime.now()),
+          category: timerCategory,
+        ),
+      );
+      if (reviewed == null ||
+          !_canSaveTimerLog ||
+          _timerSessionId != sessionId) {
+        return;
+      }
+      final nowSaved = await _commitTimerLog(
+        sessionId,
+        reviewed.copyWith(id: entryId),
+      );
+      if (nowSaved && !_disposed && _timerSessionId == sessionId) {
+        resetTimer();
+      }
+    } finally {
+      _isReviewingTimerLog = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<bool> _commitTimerLog(String sessionId, WorkEntry entry) {
+    if (!_canSaveTimerLog || _timerSessionId != sessionId) {
+      return Future.value(false);
+    }
+    // A backup operation started after acceptance marks the workspace busy
+    // while waiting on this queue. It must not invalidate an older save.
+    final saved = _persistenceQueue.then((_) async {
+      if (!_hasWritableWorkspace || _timerSessionId != sessionId) {
+        return false;
+      }
+      // Persist the stable ID before committing the entry. If the app closes
+      // between the DB write and resetting the timer, restore can detect that
+      // this exact session was already logged.
+      if (!await _persistTimer(requireCurrent: true)) {
+        if (!_disposed && _timerSessionId == sessionId) onSaveError?.call();
+        return false;
+      }
+      if (!_hasWritableWorkspace || _timerSessionId != sessionId) {
+        return false;
+      }
+      if (_entries.any((existing) => existing.id == entry.id)) return true;
+      final project = canonicalProject(entry.project);
+      final normalized = entry.copyWith(project: project);
+      try {
+        await _repository.saveWorkspace(
+          workspaceSnapshot().copyWith(
+            entries: [normalized, ..._entries],
+            projects: withProject(_projects, project),
+          ),
+        );
+      } catch (error) {
+        debugPrint('Unable to save focus session: $error');
+        if (!_disposed) onSaveError?.call();
+        return false;
+      }
+      if (!_disposed) {
+        _entries = [normalized, ..._entries];
+        _projects = withProject(_projects, project);
+        notifyListeners();
+      }
+      return true;
+    });
+    _persistenceQueue = saved.then<void>((_) {});
+    return saved;
   }
 
   void updateTimerDetails({String? title, String? project, String? category}) {
     if (title != null) _timerTitle = title;
     if (project != null) _timerProject = project;
     if (category != null) _timerCategory = category;
+    _timerMutation++;
     _timerDetailsTimer?.cancel();
     _timerDetailsTimer = Timer(
       const Duration(milliseconds: 700),
@@ -124,23 +256,26 @@ class WorkspaceController extends ChangeNotifier {
   /// Re-reads the persisted session and adopts it when it changed behind the
   /// app's back, e.g. after pause/resume from the notification actions.
   Future<void> reconcileTimerFromStorage() async {
-    if (_isReconcilingTimer) return;
+    if (_isReconcilingTimer || _isLoading || _disposed) return;
     _isReconcilingTimer = true;
+    final mutation = _timerMutation;
     try {
+      await _timerPersistenceQueue;
       final stored = await LiveTimerStore.read();
-      if (!_timerDiffersFrom(stored)) return;
-      _timerAccumulated = stored?.accumulated ?? Duration.zero;
-      _timerStartedAt = stored?.startedAt;
-      if (stored == null) {
-        _timerTitle = '';
-      } else {
-        if (stored.title.isNotEmpty) _timerTitle = stored.title;
-        if (stored.project.isNotEmpty) _timerProject = stored.project;
-        if (stored.category.isNotEmpty) _timerCategory = stored.category;
+      if (_disposed ||
+          mutation != _timerMutation ||
+          stored == null ||
+          stored.sessionId != _timerSessionId ||
+          stored.revision <= _timerRevision) {
+        return;
       }
+      _timerRevision = stored.revision;
+      _timerAccumulated = stored.accumulated;
+      _timerStartedAt = stored.startedAt;
+      _timerMutation++;
       _syncTimerTicker();
-      await _syncLiveTimerNotification();
-      notifyListeners();
+      _queueTimerNotification(_timerSessionId, _timerRevision);
+      if (!_disposed) notifyListeners();
     } catch (error) {
       debugPrint('Unable to reconcile live timer: $error');
     } finally {
@@ -175,40 +310,82 @@ class WorkspaceController extends ChangeNotifier {
     try {
       final stored = await LiveTimerStore.read();
       if (stored == null) return;
+      final storedSessionId = stored.sessionId;
+      if (storedSessionId != null &&
+          _entries.any((entry) => entry.id == _timerEntryId(storedSessionId))) {
+        // The DB commit succeeded before the previous process could clear
+        // the device-local timer. Acknowledge without creating another row.
+        if (await LiveTimerStore.write(
+          const LiveTimerState(),
+          expectedSessionId: storedSessionId,
+        )) {
+          _queueTimerNotification(null, 0);
+        }
+        return;
+      }
+      _timerSessionId = storedSessionId ?? _newTimerSessionId();
+      _timerRevision = stored.revision;
+      _timerMutation++;
       _timerAccumulated = stored.accumulated;
       _timerStartedAt = stored.startedAt;
       if (stored.title.isNotEmpty) _timerTitle = stored.title;
       if (stored.project.isNotEmpty) _timerProject = stored.project;
       if (stored.category.isNotEmpty) _timerCategory = stored.category;
       _syncTimerTicker();
-      await _syncLiveTimerNotification();
+      if (storedSessionId == null) {
+        await _persistTimer(refreshNotification: true);
+      } else {
+        _queueTimerNotification(_timerSessionId, _timerRevision);
+      }
     } catch (error) {
       debugPrint('Unable to restore live timer: $error');
     }
   }
 
-  bool _timerDiffersFrom(LiveTimerState? stored) {
-    if (stored == null) {
-      return _timerStartedAt != null || _timerAccumulated > Duration.zero;
-    }
-    return _timerStartedAt?.millisecondsSinceEpoch !=
-            stored.startedAt?.millisecondsSinceEpoch ||
-        _timerAccumulated != stored.accumulated;
-  }
-
-  void _persistTimer() {
+  Future<bool> _persistTimer({
+    String? expectedSessionId,
+    bool refreshNotification = false,
+    bool requireCurrent = false,
+  }) {
     final state = LiveTimerState(
       accumulated: _timerAccumulated,
       startedAt: _timerStartedAt,
       title: _timerTitle,
       project: _timerProject,
       category: _timerCategory,
+      sessionId: _timerSessionId,
+      revision: _timerRevision,
     );
-    _timerPersistenceQueue = _timerPersistenceQueue.then((_) async {
+    final saved = _timerPersistenceQueue.then((_) async {
+      if (requireCurrent && (_disposed || state.sessionId != _timerSessionId)) {
+        return false;
+      }
       try {
-        await LiveTimerStore.write(state);
+        final written = await LiveTimerStore.write(
+          state,
+          expectedSessionId: expectedSessionId,
+        );
+        if (!_disposed && !written) {
+          unawaited(reconcileTimerFromStorage());
+        } else if (!_disposed && refreshNotification) {
+          _queueTimerNotification(state.sessionId, state.revision);
+        }
+        return written;
       } catch (error) {
         debugPrint('Unable to persist live timer: $error');
+        return false;
+      }
+    });
+    _timerPersistenceQueue = saved.then<void>((_) {});
+    return saved;
+  }
+
+  void _queueTimerNotification(String? sessionId, int revision) {
+    _timerNotificationQueue = _timerNotificationQueue.then((_) async {
+      if (!_disposed &&
+          sessionId == _timerSessionId &&
+          revision == _timerRevision) {
+        await _syncLiveTimerNotification();
       }
     });
   }
@@ -226,11 +403,14 @@ class WorkspaceController extends ChangeNotifier {
       detail: detail,
       elapsed: timerElapsed,
       isRunning: isTimerRunning,
+      sessionId: _timerSessionId,
+      revision: _timerRevision,
     );
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _timerTicker?.cancel();
     _timerDetailsTimer?.cancel();
     super.dispose();
@@ -267,11 +447,12 @@ class WorkspaceController extends ChangeNotifier {
     } catch (error) {
       debugPrint('Unable to load saved workspace: $error');
       _loadError = 'Saved workspace could not be loaded.';
-    } finally {
-      _isLoading = false;
     }
     await _restoreTimerState();
-    if (!_needsWorkspaceSetup) {
+    _isLoading = false;
+    // A failed read leaves defaults or stale in-memory data. Neither is safe
+    // to rotate into the recovery copies or use to replace an existing alarm.
+    if (_loadError == null && !_needsWorkspaceSetup) {
       unawaited(LocalBackupService.runDaily(workspaceSnapshot()));
       // Re-post the reminder on every launch: it keeps the notification on the
       // current channel id after the rename and follows timezone changes.
@@ -292,12 +473,39 @@ class WorkspaceController extends ChangeNotifier {
   }) async {
     if (_isLoading) return false;
     final completeSnapshot = snapshot.withCompleteProjectReferences();
+    return await _applyWorkspaceBackup(
+          () => completeSnapshot,
+          captureBeforeReplace: captureBeforeReplace,
+        ) ==
+        WorkspaceBackupOutcome.applied;
+  }
+
+  Future<WorkspaceBackupOutcome> mergeWorkspace(WorkspaceSnapshot incoming) {
+    // A merge keeps local data. A failed load has no safe local baseline.
+    // Explicit Replace remains available as a separate recovery action.
+    if (_loadError != null) return Future.value(WorkspaceBackupOutcome.failed);
+    return _applyWorkspaceBackup(() {
+      final merged = mergeWorkspaceBackups(workspaceSnapshot(), incoming);
+      if (!merged.hasChanges && !_needsWorkspaceSetup) return null;
+      return merged.snapshot.withCompleteProjectReferences();
+    });
+  }
+
+  Future<WorkspaceBackupOutcome> _applyWorkspaceBackup(
+    WorkspaceSnapshot? Function() prepare, {
+    bool captureBeforeReplace = false,
+  }) async {
+    if (_isLoading) return WorkspaceBackupOutcome.failed;
     _isLoading = true;
     _loadError = null;
     notifyListeners();
 
     try {
       await _persistenceQueue;
+      // A merge must use the live workspace after all accepted earlier
+      // saves. Only a deliberate Replace may ignore that newer snapshot.
+      final completeSnapshot = prepare();
+      if (completeSnapshot == null) return WorkspaceBackupOutcome.unchanged;
       if (captureBeforeReplace && !_needsWorkspaceSetup) {
         await _requireSafetyBackup('restore');
       }
@@ -316,13 +524,13 @@ class WorkspaceController extends ChangeNotifier {
         hour: _reminderHour,
         minute: _reminderMinute,
       );
-      return true;
+      return WorkspaceBackupOutcome.applied;
     } on WorkspaceSafetyBackupException {
       rethrow;
     } catch (error) {
       debugPrint('Unable to replace workspace: $error');
       _loadError = 'Local data could not be reset.';
-      return false;
+      return WorkspaceBackupOutcome.failed;
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -393,7 +601,12 @@ class WorkspaceController extends ChangeNotifier {
   }
 
   Future<void> refreshReminderClock() async {
-    if (_isLoading || _needsWorkspaceSetup || !_remindersEnabled) return;
+    if (_isLoading ||
+        _loadError != null ||
+        _needsWorkspaceSetup ||
+        !_remindersEnabled) {
+      return;
+    }
     await ReminderScheduler.schedule(
       enabled: true,
       hour: _reminderHour,
@@ -624,8 +837,9 @@ class WorkspaceController extends ChangeNotifier {
   }
 
   void _saveWorkspace() {
-    final snapshot = workspaceSnapshot();
-    _queuePersistence(() => _repository.saveWorkspace(snapshot));
+    // A queued optimistic edit must include timer entries committed by older
+    // operations while this edit was waiting for its turn.
+    _queuePersistence(() => _repository.saveWorkspace(workspaceSnapshot()));
   }
 
   void _queuePersistence(Future<void> Function() operation) {
