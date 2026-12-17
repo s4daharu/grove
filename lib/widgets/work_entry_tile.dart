@@ -24,6 +24,14 @@ String formatDuration(Duration duration) {
   return '${hours}h ${minutes}m';
 }
 
+/// Stored entries may include seconds even though new logs default to minutes.
+String formatEntryDuration(Duration duration) {
+  final seconds = duration.inSeconds.remainder(60);
+  if (seconds == 0) return formatDuration(duration);
+  if (duration.inMinutes == 0) return '${seconds}s';
+  return '${formatDuration(duration)} ${seconds}s';
+}
+
 String formatEntryDate(DateTime date) => shortDayLabel(date);
 
 class WorkEntryTile extends StatefulWidget {
@@ -79,7 +87,7 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
       entry.category,
       dark: theme.brightness == Brightness.dark,
     );
-    final durationText = formatDuration(entry.duration);
+    final durationText = formatEntryDuration(entry.duration);
     final durationStyle = theme.textTheme.titleMedium?.copyWith(
       fontFeatures: AppText.numeralM.fontFeatures,
       fontWeight: FontWeight.w700,
@@ -399,118 +407,89 @@ Future<void> showEntryDetailSheet(
       maxHeight: MediaQuery.sizeOf(context).height * .85,
     ),
     builder: (context) {
-      final g = Theme.of(context).grove;
-      final dateLabel = shortDayLabel(entry.date, now: dayLabelNow);
+      final theme = Theme.of(context);
+      final g = theme.grove;
+      final day = calendarDate(entry.date);
+      final relative = shortDayLabel(day, now: dayLabelNow);
+      final date = '${shortMonth(day.month)} ${day.day}, ${day.year}';
+      final dateLabel = relative == 'Today' || relative == 'Yesterday'
+          ? '$relative · $date'
+          : '${shortWeekday(day.weekday)}, $date';
       return SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(22, 4, 22, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              Semantics(
+                header: true,
+                child: Text(entry.title, style: theme.textTheme.headlineSmall),
+              ),
+              const SizedBox(height: Space.s1),
+              Text(dateLabel, style: theme.textTheme.bodyMedium),
+              const SizedBox(height: Space.s4),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Space.s2,
                 children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: g.brandSoft,
-                      borderRadius: BorderRadius.circular(Radii.sm),
-                    ),
-                    child: Icon(categoryIcon(entry.category), color: g.brand),
+                  Text(
+                    formatEntryDuration(entry.duration),
+                    style: AppText.numeralL.copyWith(color: g.ink),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          entry.title,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${entry.project}  ·  $dateLabel',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
+                  CategoryPill(category: entry.category),
                 ],
               ),
-              const SizedBox(height: 16),
-              Text(
-                formatDuration(entry.duration),
-                style: AppText.numeralL.copyWith(
-                  color: Theme.of(context).grove.ink,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              const SizedBox(height: Space.s2),
+              Row(
                 children: [
-                  CategoryPill(category: entry.category),
-                  _DetailChip(
-                    icon: Icons.folder_outlined,
-                    label: entry.project,
-                  ),
-                  _DetailChip(
-                    icon: Icons.calendar_today_outlined,
-                    label: dateLabel,
+                  Icon(Icons.folder_outlined, size: 18, color: g.inkMuted),
+                  const SizedBox(width: Space.s2),
+                  Expanded(
+                    child: Text(
+                      entry.project,
+                      style: theme.textTheme.bodyLarge,
+                    ),
                   ),
                 ],
               ),
               if (entry.note.trim().isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text('Note', style: Theme.of(context).textTheme.labelLarge),
-                const SizedBox(height: 5),
-                Text(
-                  entry.note.trim(),
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
+                const Divider(height: Space.s6),
+                Text('Note', style: theme.textTheme.labelLarge),
+                const SizedBox(height: Space.s1),
+                Text(entry.note.trim(), style: theme.textTheme.bodyLarge),
               ],
-              const SizedBox(height: 20),
-              Row(
+              const SizedBox(height: Space.s5),
+              OverflowBar(
+                spacing: Space.s2,
+                overflowSpacing: Space.s2,
+                alignment: MainAxisAlignment.center,
+                overflowAlignment: OverflowBarAlignment.center,
                 children: [
-                  if (onEdit != null) ...[
-                    Expanded(
-                      child: FilledButton.tonal(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Theme.of(context).grove.brandSoft,
-                          foregroundColor: Theme.of(context).grove.brand,
-                        ),
-                        onPressed: () {
-                          Navigator.pop(context);
-                          onEdit();
-                        },
-                        child: const Text('Edit'),
-                      ),
+                  if (onEdit != null)
+                    FilledButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        onEdit();
+                      },
+                      child: const Text('Edit'),
                     ),
-                    const SizedBox(width: 8),
-                  ],
                   if (onDuplicate != null)
-                    Expanded(
-                      child: FilledButton.tonal(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Theme.of(context).grove.brandSoft,
-                          foregroundColor: Theme.of(context).grove.brand,
-                        ),
-                        onPressed: () {
-                          Navigator.pop(context);
-                          onDuplicate();
-                        },
-                        child: const Text('Log again'),
-                      ),
+                    OutlinedButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        onDuplicate();
+                      },
+                      child: const Text('Log again'),
                     ),
                 ],
               ),
               if (onDelete != null)
                 Center(
                   child: TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(context).grove.danger,
-                    ),
+                    style: TextButton.styleFrom(foregroundColor: g.danger),
                     onPressed: () {
                       Navigator.pop(context);
                       onDelete();
@@ -524,37 +503,4 @@ Future<void> showEntryDetailSheet(
       );
     },
   );
-}
-
-class _DetailChip extends StatelessWidget {
-  const _DetailChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

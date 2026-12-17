@@ -97,4 +97,30 @@ void main() {
 
     expect(find.text('No local backups yet'), findsOneWidget);
   });
+
+  testWidgets(
+    'narrow large-text users can reach the last snapshot and save it',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      LocalBackupSelection? selection;
+      await pumpSheetHost(tester, [
+        recentBackup,
+        olderBackup,
+      ], (value) => selection = value);
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final save = find.byTooltip('Save a copy').last;
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save.hitTestable());
+      await tester.pumpAndSettle();
+      expect(selection?.action, LocalBackupAction.export);
+      expect(selection?.backup.fileName, 'backup-2026-10-15.json');
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

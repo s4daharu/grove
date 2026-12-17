@@ -76,8 +76,18 @@ jobs:
           build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           test -x "$build_tools/apksigner" && test -x "$build_tools/aapt"
           signature="$("$build_tools/apksigner" verify --print-certs "$artifact")"
-          mapfile -t signers < <(sed -nE 's/^(V[0-9]+ )?Signer( #[0-9]+)?: certificate SHA-256 digest: ([0-9a-f]+)$/\3/p' <<< "$signature" | sort -u)
-          [[ "${#signers[@]}" -eq 1 && "${signers[0]}" == "$GROVE_SIGNER" ]]
+          # Build Tools 36 prints "Signer #1"; 37 can print "V3.0 Signer:".
+          signer_re='^(V[0-9]+(\.[0-9]+)? )?Signer( #[0-9]+)?:? certificate SHA-256 digest: ([0-9a-f]{64})$'
+          saw_signer=false
+          while IFS= read -r line; do
+            [[ "$line" =~ certificate[[:space:]]+SHA-256 ]] || continue
+            [[ "$line" == "Source Stamp Signer: certificate SHA-256 digest: "* ]] && continue
+            # Every APK signer must be recognized and match the same pin.
+            [[ "$line" =~ $signer_re ]]
+            [[ "${BASH_REMATCH[4]}" == "$GROVE_SIGNER" ]]
+            saw_signer=true
+          done <<< "$signature"
+          [[ "$saw_signer" == true ]]
           abis="$(unzip -Z1 "$artifact" | awk -F/ '$1 == "lib" && NF > 2 {print $2}' | sort -u)"
           [[ "$abis" == "arm64-v8a" ]]
           version="${artifact#Grove-v}"

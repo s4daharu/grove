@@ -13,6 +13,8 @@ import '../widgets/ui/project_picker.dart';
 import '../models/work_entry.dart';
 import 'workspace_controller.dart';
 
+enum _FocusMenuAction { discard }
+
 Future<void> showFocusSession(
   BuildContext context, {
   required WorkspaceController workspace,
@@ -271,35 +273,37 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                   spacing: Space.s2,
                   runSpacing: Space.s3,
                   children: [
-                    _FocusControl(
-                      label: 'Discard',
-                      actionLabel: 'Discard session',
-                      icon: Icons.close_rounded,
-                      intent: _FocusControlIntent.destructive,
-                      onTap: _discard,
-                    ),
-                    _FocusControl(
-                      label: running ? 'Pause' : 'Resume',
-                      icon: running
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      intent: _FocusControlIntent.primary,
-                      onTap: () {
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 52),
+                        backgroundColor: g.brandFill,
+                        foregroundColor: g.onBrandFill,
+                      ),
+                      onPressed: () {
                         HapticFeedback.lightImpact();
                         running
                             ? workspace.pauseTimer()
                             : workspace.startTimer();
                       },
+                      icon: Icon(
+                        running
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                      ),
+                      label: Text(running ? 'Pause' : 'Resume'),
                     ),
-                    _FocusControl(
-                      label: 'Log',
-                      actionLabel: 'Log session',
-                      icon: Icons.check_rounded,
-                      intent: _FocusControlIntent.complete,
-                      onTap: () {
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 52),
+                        backgroundColor: g.brandSoft,
+                        foregroundColor: g.onBrandSoft,
+                      ),
+                      onPressed: () {
                         Navigator.pop(context);
                         widget.onLog();
                       },
+                      icon: const Icon(Icons.check_rounded),
+                      label: const Text('Review & log'),
                     ),
                   ],
                 );
@@ -375,6 +379,25 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                               ),
                             ),
                           ),
+                          PopupMenuButton<_FocusMenuAction>(
+                            tooltip: 'Focus actions',
+                            icon: const Icon(Icons.more_vert_rounded),
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size.square(48),
+                              foregroundColor: g.ink,
+                            ),
+                            popUpAnimationStyle:
+                                MediaQuery.disableAnimationsOf(context)
+                                ? AnimationStyle.noAnimation
+                                : null,
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(
+                                value: _FocusMenuAction.discard,
+                                child: Text('Discard session'),
+                              ),
+                            ],
+                            onSelected: (_) => _discard(),
+                          ),
                         ],
                       ),
                     ),
@@ -412,70 +435,6 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-enum _FocusControlIntent { primary, complete, destructive }
-
-class _FocusControl extends StatelessWidget {
-  const _FocusControl({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-    required this.intent,
-    this.actionLabel,
-  });
-
-  final String label;
-  final String? actionLabel;
-  final IconData icon;
-  final VoidCallback onTap;
-  final _FocusControlIntent intent;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final g = theme.grove;
-    final primary = intent == _FocusControlIntent.primary;
-    final (background, foreground) = switch (intent) {
-      _FocusControlIntent.primary => (g.brandFill, g.onBrandFill),
-      _FocusControlIntent.complete => (g.surfaceRaised, g.brand),
-      _FocusControlIntent.destructive => (g.dangerSoft, g.danger),
-    };
-
-    return SizedBox(
-      width: primary ? 92 : 76,
-      child: Column(
-        children: [
-          SizedBox(
-            height: 76,
-            child: Center(
-              child: IconButton.filled(
-                tooltip: actionLabel ?? label,
-                onPressed: onTap,
-                style: IconButton.styleFrom(
-                  minimumSize: Size.square(primary ? 76 : 52),
-                  backgroundColor: background,
-                  foregroundColor: foreground,
-                  side: intent == _FocusControlIntent.complete
-                      ? BorderSide(color: theme.colorScheme.outline)
-                      : null,
-                ),
-                icon: Icon(icon, size: primary ? 32 : 22),
-              ),
-            ),
-          ),
-          const SizedBox(height: Space.s1),
-          ExcludeSemantics(
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: AppText.caption.copyWith(color: g.inkMuted),
-            ),
-          ),
-        ],
       ),
     );
   }

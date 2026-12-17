@@ -43,6 +43,81 @@ void main() {
     await root.delete(recursive: true);
   });
 
+  void Function() deleteCurrentEntry() {
+    final entry = workspace.entries.single;
+    final index = workspace.removeEntry(entry)!;
+    return () => workspace.restoreEntry(entry, index);
+  }
+
+  test(
+    'reset invalidates delete Undo even if the project is recreated',
+    () async {
+      final undo = deleteCurrentEntry();
+      LocalBackupService.debugDirectoryOverride = Directory(
+        '${root.path}/valid',
+      );
+      expect(await workspace.clearWorkspace(), isTrue);
+      workspace.addProject('Grove');
+      undo();
+      await workspace.flushPersistence();
+      expect(workspace.entries, isEmpty);
+      expect((await repository.load()).entries, isEmpty);
+    },
+  );
+
+  test('replace invalidates delete Undo even with the same projects', () async {
+    final undo = deleteCurrentEntry();
+    expect(
+      await workspace.replaceWorkspace(
+        const WorkspaceSnapshot(entries: [], projects: ['Grove']),
+      ),
+      isTrue,
+    );
+    undo();
+    await workspace.flushPersistence();
+    expect(workspace.entries, isEmpty);
+    expect((await repository.load()).entries, isEmpty);
+  });
+
+  test('delete Undo cannot duplicate an ID restored by a merge', () async {
+    final undo = deleteCurrentEntry();
+    await workspace.mergeWorkspace(_snapshot('Newer work'));
+    undo();
+    await workspace.flushPersistence();
+    expect(workspace.entries.single.title, 'Newer work');
+    expect((await repository.load()).entries!.single.title, 'Newer work');
+  });
+
+  test('delete Undo cannot restore work from a deleted project', () async {
+    final undo = deleteCurrentEntry();
+    workspace.addProject('Other');
+    expect(workspace.deleteProject('Grove'), isTrue);
+    undo();
+    await workspace.flushPersistence();
+    expect(workspace.entries, isEmpty);
+    expect((await repository.load()).entries, isEmpty);
+  });
+
+  test('delete Undo still works after a project changes case', () async {
+    final undo = deleteCurrentEntry();
+    expect(workspace.renameProject('Grove', 'GROVE'), isTrue);
+    undo();
+    await workspace.flushPersistence();
+    expect(workspace.entries.single.project, 'GROVE');
+    expect((await repository.load()).entries!.single.project, 'GROVE');
+  });
+
+  test('delete Undo still works after an unrelated merge', () async {
+    final undo = deleteCurrentEntry();
+    await workspace.mergeWorkspace(
+      const WorkspaceSnapshot(projects: ['Other']),
+    );
+    undo();
+    await workspace.flushPersistence();
+    expect(workspace.entries.single.title, 'Current work');
+    expect((await repository.load()).entries!.single.title, 'Current work');
+  });
+
   test('reset cannot erase entries when the safety copy fails', () async {
     await expectLater(
       workspace.clearWorkspace(),

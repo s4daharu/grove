@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
@@ -160,7 +162,14 @@ class GroveNavBar extends StatelessWidget {
 
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      // Android's gesture zone can extend above its visible navigation bar.
+      // SafeArea takes the larger inset, never their sum.
+      minimum: EdgeInsets.fromLTRB(
+        12,
+        4,
+        12,
+        math.max(8, MediaQuery.systemGestureInsetsOf(context).bottom),
+      ),
       child: GroveNavigationChrome(
         child: Row(
           children: [

@@ -61,10 +61,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('11h 20m'), findsWidgets);
+      expect(find.text('Through Tue · same days last week'), findsOneWidget);
+      expect(find.text('Busiest day: Wed · 8h 20m'), findsOneWidget);
       expect(
-        find.text('Through Tue: 50% more than previous week'),
-        findsOneWidget,
+        tester.getTopLeft(find.text('Busiest day: Wed · 8h 20m')).dy,
+        lessThan(tester.getTopLeft(find.text('Daily rhythm')).dy),
       );
+      expect(find.text('3h vs 2h · 50% more'), findsOneWidget);
       expect(find.text('avg / active day'), findsOneWidget);
       expect(find.text('Completed-week average 11h'), findsOneWidget);
 
@@ -73,15 +76,12 @@ void main() {
       expect(find.text('WEEK TOTAL'), findsOneWidget);
       expect(find.text('Mar 2 - Mar 8'), findsOneWidget);
       expect(find.text('55% of current 40h goal'), findsOneWidget);
-      expect(find.text('100% more than previous week'), findsOneWidget);
+      expect(find.text('22h vs 11h · 100% more'), findsOneWidget);
       expect(find.text('Completed-week average 8h 15m'), findsOneWidget);
       await tester.tap(find.byTooltip('Next week'));
       await tester.pumpAndSettle();
       expect(find.text('Mar 9 - Mar 15'), findsOneWidget);
-      expect(
-        find.text('Through Tue: 50% more than previous week'),
-        findsOneWidget,
-      );
+      expect(find.text('3h vs 2h · 50% more'), findsOneWidget);
     },
   );
 
@@ -105,10 +105,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text('Through Mon: 200% more than previous week'),
-      findsOneWidget,
-    );
+    expect(find.text('3h vs 1h · 200% more'), findsOneWidget);
   });
 
   testWidgets('week selection anchors a UTC clock to the local calendar', (
@@ -133,10 +130,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mar 2 - Mar 8'), findsOneWidget);
     expect(find.text('6h'), findsWidgets);
-    expect(
-      find.text('Through Sat: 100% more than previous week'),
-      findsOneWidget,
-    );
+    expect(find.text('1h vs 30m · 100% more'), findsOneWidget);
   });
 
   testWidgets('same-week midnight refresh compares only newly completed days', (
@@ -156,12 +150,9 @@ void main() {
     }
 
     await render(DateTime(2026, 3, 9, 23));
-    expect(find.textContaining('than previous week'), findsNothing);
+    expect(find.textContaining('same days last week'), findsNothing);
     await render(DateTime(2026, 3, 10));
-    expect(
-      find.text('Through Mon: 400% more than previous week'),
-      findsOneWidget,
-    );
+    expect(find.text('5h vs 1h · 400% more'), findsOneWidget);
   });
 
   testWidgets('a zero prior comparison period never reports a percentage', (
@@ -181,11 +172,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Through Mon: no prior time logged'), findsOneWidget);
-    expect(
-      find.textContaining(RegExp(r'% (more|less) than previous week')),
-      findsNothing,
-    );
+    expect(find.text('1h 15m vs 0m'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'% (more|less)')), findsNothing);
   });
 
   testWidgets('weekday averages count completed occurrences, not future days', (
@@ -204,6 +192,7 @@ void main() {
       ),
     );
     await tester.scrollUntilVisible(find.text('Weekday pattern'), 300);
+    expect(find.text('Average per weekday · Feb 9 – Mar 10'), findsOneWidget);
     final labels = tester
         .widgetList<Semantics>(find.byType(Semantics))
         .map((widget) => widget.properties.label);
@@ -234,6 +223,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Build').last, 350);
       await tester.ensureVisible(find.text('Build').last);
       await tester.pumpAndSettle();
+      expect(find.byType(DonutChart), findsNothing);
       await tester.tap(find.text('Build').last);
       expect(observedCategory, 'Build');
       expect(observedFrom, DateTime(2026, 3, 2));
@@ -264,7 +254,8 @@ void main() {
       expect(chart().segments[chart().selectedIndex!].label, 'Build');
       await tester.pumpWidget(insights([_entry('Learning', 90)]));
       await tester.pumpAndSettle();
-      expect(chart().selectedIndex, isNull);
+      expect(find.byType(DonutChart), findsNothing);
+      expect(find.text('100%  ·  1h 30m'), findsOneWidget);
     },
   );
 
@@ -295,11 +286,80 @@ void main() {
     );
     pending.complete([_entry('Learning', 190)]);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byType(DonutChart), 220);
+    await tester.scrollUntilVisible(find.text('Build'), 220);
     await tester.pumpAndSettle();
-    final chart = tester.widget<DonutChart>(find.byType(DonutChart));
-    expect(chart.totalMinutes, 35);
-    expect(chart.segments.single.label, 'Build');
+    expect(find.text('100%  ·  35m'), findsOneWidget);
+    expect(find.text('Learning'), findsNothing);
+  });
+
+  testWidgets('month grid is readable and drills into a full-size day', (
+    tester,
+  ) async {
+    final selected = <DateTime>[];
+    await tester.pumpWidget(
+      _wrap(
+        InsightsScreen(
+          entries: [_entry('Build', 765)],
+          weekStartsMonday: true,
+          now: _today,
+          onOpenTimelineFiltered: ({from, through, category, project}) {
+            expect(from, through);
+            selected.add(from!);
+          },
+        ),
+      ),
+    );
+    final day = find.byKey(const ValueKey('month-day-2026-3-8'));
+    await tester.scrollUntilVisible(day, 240);
+    await tester.ensureVisible(day);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: day, matching: find.byType(Text)),
+      findsOneWidget,
+    );
+    expect(tester.getSize(day).width, greaterThanOrEqualTo(48));
+    expect(tester.getSize(day).height, greaterThanOrEqualTo(48));
+    final tooltip = tester.widget<Tooltip>(
+      find.descendant(of: day, matching: find.byType(Tooltip)),
+    );
+    expect(tooltip.message, 'Today · 12h 45m');
+    await tester.tap(day);
+    expect(selected, [DateTime(2026, 3, 8)]);
+  });
+
+  testWidgets('320dp month view switches from undersized cells to day rows', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final semantics = tester.ensureSemantics();
+    try {
+      final selected = <DateTime>[];
+      await tester.pumpWidget(
+        _wrap(
+          InsightsScreen(
+            entries: [_entry('Build', 765)],
+            weekStartsMonday: true,
+            now: _today,
+            onOpenTimelineFiltered: ({from, through, category, project}) {
+              expect(from, through);
+              selected.add(from!);
+            },
+          ),
+        ),
+      );
+      await tester.scrollUntilVisible(find.text('Month view'), 260);
+      final day = find.bySemanticsLabel(RegExp('Today, Sunday.*March 8')).last;
+      await tester.scrollUntilVisible(day.hitTestable(), 150);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('month-day-2026-3-8')), findsNothing);
+      expect(tester.getSize(day).width, greaterThanOrEqualTo(48));
+      await tester.tap(day);
+      expect(selected, [DateTime(2026, 3, 8)]);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   for (final dark in [false, true]) {

@@ -82,7 +82,7 @@ else:
 
 
 class PrereleaseWorkflowTests(unittest.TestCase):
-    def run_scenario(self, scenario):
+    def run_scenario(self, scenario, *, signer_output=None, signer_status=0):
         script = textwrap.dedent(WORKFLOW.read_text().split("        run: |\n", 1)[1])
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
@@ -98,7 +98,12 @@ class PrereleaseWorkflowTests(unittest.TestCase):
 
             executable(bin_dir / "gh", "#!/usr/bin/env python3\n" + FAKE_GH)
             digest = "b" * 64 if scenario == "signer" else SIGNER
-            executable(tools / "apksigner", f"#!/bin/sh\nprintf 'V2 Signer: certificate SHA-256 digest: {digest}\\n'\n")
+            if signer_output is None:
+                signer_output = f"V2 Signer: certificate SHA-256 digest: {digest}"
+            executable(
+                tools / "apksigner",
+                f"#!/bin/sh\ncat <<'CERTS'\n{signer_output}\nCERTS\nexit {signer_status}\n",
+            )
             app_id = "com.grove.app.beta" if scenario == "beta" else "com.grove.app"
             executable(
                 tools / "aapt",
@@ -148,6 +153,38 @@ class PrereleaseWorkflowTests(unittest.TestCase):
         for scenario in ["fork", "duplicate", "signer", "abi", "beta", "existing_tag"]:
             with self.subTest(scenario=scenario):
                 result, calls = self.run_scenario(scenario)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("--method POST", calls)
+
+    def test_legacy_and_versioned_signer_formats_publish(self):
+        digest = f"certificate SHA-256 digest: {SIGNER}"
+        for output in [
+            f"Signer #1 {digest}",
+            f"V3.0 Signer: {digest}",
+            f"Signer #1: {digest}",
+            f"V3 Signer: {digest}\nV3.1 Signer: {digest}",
+            f"V2 Signer: {digest}\nSource Stamp Signer: certificate SHA-256 digest: {'b' * 64}",
+        ]:
+            with self.subTest(output=output):
+                result, calls = self.run_scenario("success", signer_output=output)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("--method PATCH", calls)
+
+    def test_unverified_or_conflicting_signers_never_create_draft(self):
+        pinned = f"certificate SHA-256 digest: {SIGNER}"
+        other = "certificate SHA-256 digest: " + "b" * 64
+        for output, status in [
+            (f"V2 Signer: {pinned}", 1),
+            (f"Source Stamp Signer: {pinned}", 0),
+            (f"V2 Signer: {pinned}\nV3.0 Signer: {other}", 0),
+            (f"Signer #1 {pinned}\nSigner #2 {other}", 0),
+            (f"V2 Signer: {pinned}\nUnknown Signer: {other}", 0),
+            (f"V2 Signer: {pinned}\nV3.0 Signer: certificate SHA-256 digest: invalid", 0),
+        ]:
+            with self.subTest(output=output, status=status):
+                result, calls = self.run_scenario(
+                    "success", signer_output=output, signer_status=status,
+                )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertNotIn("--method POST", calls)
 

@@ -61,8 +61,11 @@ void main() {
     selected = null;
   });
 
-  Future<void> showSheet(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 1200);
+  Future<void> showSheet(
+    WidgetTester tester, {
+    Size size = const Size(800, 1200),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
@@ -145,5 +148,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.saved, isEmpty);
     expect(selected, isNull);
+  });
+
+  testWidgets('an unconfigured build never prompts for a Google account',
+      (tester) async {
+    final unconfiguredStore = GoogleDriveBackupService();
+    addTearDown(unconfiguredStore.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              onPressed: () => showGoogleDriveBackupsSheet(
+                context,
+                store: unconfiguredStore,
+                onUpload: () async {},
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Connect Google account'), findsNothing);
+    expect(find.text('Reconnect access'), findsNothing);
+  }, skip: GoogleDriveBackupService.isConfigured);
+
+  testWidgets('connected Drive actions remain reachable at 320dp and 200% text',
+      (tester) async {
+    store.email = 'small-screen-tester@example.com';
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await showSheet(tester, size: const Size(320, 640));
+    await tester.scrollUntilVisible(
+      find.text('Disconnect'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Disconnect').hitTestable());
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Connect Google account'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Connect Google account').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

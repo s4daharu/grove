@@ -1,25 +1,17 @@
-import 'dart:convert';
-
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 
-import '../models/work_entry.dart';
-import '../services/local_backup_service.dart';
-import '../services/google_drive_backup_service.dart';
-import '../theme/app_theme.dart';
-import '../widgets/work_entry_tile.dart';
 import '../app_info.dart';
-import '../widgets/ui/segmented_pill.dart';
-import '../widgets/ui/grove_sliver_header.dart';
+import '../theme/app_theme.dart';
 import '../widgets/ui/grove_sheet.dart';
-import '../widgets/ui/action_tile.dart';
+import '../widgets/ui/grove_sliver_header.dart';
+import '../widgets/ui/segmented_pill.dart';
+import '../widgets/ui/settings_group.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
-    required this.entries,
-    required this.projects,
+    required this.projectCount,
+    required this.onOpenProjects,
+    required this.onOpenDataBackup,
     required this.weekStartsMonday,
     required this.remindersEnabled,
     required this.reminderHour,
@@ -32,20 +24,12 @@ class SettingsScreen extends StatelessWidget {
     required this.onReminderTimeChanged,
     required this.onThemeModeChanged,
     this.onWeeklyGoalHoursChanged,
-    required this.onBackupWorkspace,
-    required this.onShareBackup,
-    required this.onRestoreBackup,
-    required this.onOpenLocalBackups,
-    required this.onOpenGoogleDriveBackups,
-    required this.onClearWorkspace,
-    required this.onAddProject,
-    required this.onRenameProject,
-    required this.onDeleteProject,
     super.key,
   });
 
-  final List<WorkEntry> entries;
-  final List<String> projects;
+  final int projectCount;
+  final VoidCallback onOpenProjects;
+  final VoidCallback onOpenDataBackup;
   final bool weekStartsMonday;
   final bool remindersEnabled;
   final int reminderHour;
@@ -59,15 +43,6 @@ class SettingsScreen extends StatelessWidget {
   final void Function(int hour, int minute) onReminderTimeChanged;
   final ValueChanged<String> onThemeModeChanged;
   final ValueChanged<int>? onWeeklyGoalHoursChanged;
-  final VoidCallback onBackupWorkspace;
-  final VoidCallback onShareBackup;
-  final VoidCallback onRestoreBackup;
-  final VoidCallback onOpenLocalBackups;
-  final VoidCallback onOpenGoogleDriveBackups;
-  final VoidCallback onClearWorkspace;
-  final ValueChanged<String> onAddProject;
-  final void Function(String oldName, String newName) onRenameProject;
-  final ValueChanged<String> onDeleteProject;
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +65,7 @@ class SettingsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _SettingsGroup(
+                      SettingsGroup(
                         title: 'Appearance',
                         children: [
                           Padding(
@@ -120,7 +95,7 @@ class SettingsScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 24),
-                      _SettingsGroup(
+                      SettingsGroup(
                         title: 'Work week',
                         children: [
                           _SettingsValueTile(
@@ -139,7 +114,7 @@ class SettingsScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 24),
-                      _SettingsGroup(
+                      SettingsGroup(
                         title: 'Reminders',
                         children: [
                           SwitchListTile.adaptive(
@@ -165,95 +140,32 @@ class SettingsScreen extends StatelessWidget {
                           ],
                         ],
                       ),
-                      const SizedBox(height: 16),
-                      _SettingsGroup(
-                        title: 'Projects',
-                        children: [
-                          if (projects.isEmpty) const _SettingsEmptyRow(),
-                          _SettingsTile(
-                            icon: Icons.add_business_outlined,
-                            title: 'Add project',
-                            subtitle: 'Create a project for new work',
-                            onTap: () => _showAddProject(context),
-                            isLast: projects.isEmpty,
-                          ),
-                          ...projects.asMap().entries.map(
-                            (item) => _SettingsTile(
-                              icon: Icons.folder_outlined,
-                              title: item.value,
-                              subtitle: _projectSubtitle(item.value),
-                              onTap: () =>
-                                  _showProjectActions(context, item.value),
-                              isLast: item.key == projects.length - 1,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      _SettingsGroup(
-                        title: 'Backup & data',
-                        children: [
-                          _SettingsTile(
-                            icon: Icons.download_outlined,
-                            title: 'Export entries (CSV)',
-                            subtitle: 'Save, share, or copy CSV summary',
-                            onTap: () => _exportEntries(context),
-                          ),
-                          _SettingsTile(
-                            icon: Icons.save_alt_outlined,
-                            title: 'Back up workspace',
-                            subtitle: 'Save all local data as JSON',
-                            onTap: onBackupWorkspace,
-                          ),
-                          _SettingsTile(
-                            icon: Icons.ios_share_outlined,
-                            title: 'Share workspace backup',
-                            subtitle: 'Send a JSON backup to another app',
-                            onTap: onShareBackup,
-                          ),
-                          _SettingsTile(
-                            icon: Icons.upload_file_outlined,
-                            title: 'Restore workspace',
-                            subtitle: 'Replace local data from a JSON backup',
-                            onTap: onRestoreBackup,
-                          ),
-                          _SettingsTile(
-                            icon: Icons.history_rounded,
-                            title: 'Local backups',
-                            subtitle:
-                                'Automatic daily snapshots, newest '
-                                '${LocalBackupService.maxBackups} kept',
-                            onTap: onOpenLocalBackups,
-                          ),
-                          _SettingsTile(
-                            icon: Icons.cloud_outlined,
-                            title: 'Google Drive backups',
-                            subtitle: GoogleDriveBackupService.isConfigured
-                                ? 'Back up and restore private cloud snapshots'
-                                : 'Requires Google Cloud OAuth setup',
-                            onTap: onOpenGoogleDriveBackups,
-                          ),
-                        ],
-                      ),
                       const SizedBox(height: 24),
-                      _SettingsGroup(
-                        title: 'Danger zone',
+                      SettingsGroup(
+                        title: 'Workspace',
                         children: [
-                          _SettingsTile(
-                            icon: Icons.delete_sweep_outlined,
-                            title: 'Clear all workspace data',
-                            subtitle: 'Remove entries and projects',
-                            onTap: onClearWorkspace,
-                            accentColor: Theme.of(context).grove.danger,
+                          SettingsTile(
+                            icon: Icons.folder_open_outlined,
+                            title: 'Projects',
+                            subtitle: projectCount == 0
+                                ? 'Add your first project'
+                                : '$projectCount ${projectCount == 1 ? 'project' : 'projects'}',
+                            onTap: onOpenProjects,
+                          ),
+                          SettingsTile(
+                            icon: Icons.inventory_2_outlined,
+                            title: 'Data & backup',
+                            subtitle: 'Export, back up or restore your work',
+                            onTap: onOpenDataBackup,
                             isLast: true,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
-                      _SettingsGroup(
+                      const SizedBox(height: 24),
+                      SettingsGroup(
                         title: 'About',
                         children: [
-                          _SettingsTile(
+                          SettingsTile(
                             icon: Icons.info_outline_rounded,
                             title: 'About Grove',
                             subtitle: 'Version $displayVersion',
@@ -288,7 +200,7 @@ class SettingsScreen extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 8),
                                       const Text(
-                                        'Your work is stored on this device. Google Drive backups are optional.',
+                                        'Grove saves your work on this device. You can use it without an account. Android may also back up app data if device backup is on.',
                                       ),
                                       TextButton(
                                         onPressed: () => showLicensePage(
@@ -318,69 +230,6 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _projectSubtitle(String project) {
-    final count = entries.where((entry) => entry.project == project).length;
-    final minutes = entries
-        .where((entry) => entry.project == project)
-        .fold(0, (total, entry) => total + entry.minutes);
-    return '$count ${count == 1 ? 'entry' : 'entries'}  ·  ${formatDuration(Duration(minutes: minutes))}';
-  }
-
-  Future<void> _showAddProject(BuildContext context) async {
-    final project = await showDialog<String>(
-      context: context,
-      builder: (_) => const _ProjectNameDialog(
-        title: 'New project',
-        submitLabel: 'Add project',
-      ),
-    );
-    if (!context.mounted || project == null || project.isEmpty) return;
-    onAddProject(project);
-  }
-
-  Future<void> _showProjectActions(BuildContext context, String project) async {
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Rename project'),
-              onTap: () => Navigator.pop(context, 'rename'),
-            ),
-            if (projects.length > 1)
-              ListTile(
-                leading: const Icon(Icons.delete_outline_rounded),
-                title: const Text('Delete project'),
-                onTap: () => Navigator.pop(context, 'delete'),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (!context.mounted) return;
-    if (action == 'delete') {
-      onDeleteProject(project);
-    } else if (action == 'rename') {
-      _showRenameProject(context, project);
-    }
-  }
-
-  Future<void> _showRenameProject(BuildContext context, String project) async {
-    final renamed = await showDialog<String>(
-      context: context,
-      builder: (_) => _ProjectNameDialog(
-        title: 'Rename project',
-        submitLabel: 'Save',
-        initialValue: project,
-      ),
-    );
-    if (!context.mounted || renamed == null || renamed.isEmpty) return;
-    onRenameProject(project, renamed);
   }
 
   Future<void> _showWeekStartChoices(BuildContext context) async {
@@ -416,6 +265,7 @@ class SettingsScreen extends StatelessWidget {
             GroveSheetOption(value: hours, label: _goalLabel(hours)),
         ],
         selectedValue: weeklyGoalHours,
+        beforeChoices: const _CustomGoalInput(),
       ),
     );
     if (context.mounted && choice != null) {
@@ -446,165 +296,6 @@ class SettingsScreen extends StatelessWidget {
     final minute = reminderMinute.toString().padLeft(2, '0');
     return '$hour12:$minute $period';
   }
-
-  String _generateCsv() {
-    final rows = [
-      'Date,Title,Project,Category,Minutes,Note',
-      ...entries.map(
-        (entry) => [
-          _csvValue(_formatDate(entry.date)),
-          _csvValue(entry.title),
-          _csvValue(entry.project),
-          _csvValue(entry.category),
-          '${entry.minutes}',
-          _csvValue(entry.note),
-        ].join(','),
-      ),
-    ];
-    return rows.join('\n');
-  }
-
-  Future<void> _exportEntries(BuildContext context) async {
-    final csvContent = _generateCsv();
-    final count = entries.length;
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheetContext) => GroveSheet(
-        scrollHeader: true,
-        title: 'Export entries as CSV',
-        subtitle:
-            'Exporting all $count ${count == 1 ? 'entry' : 'entries'} in your workspace.',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ActionTile(
-              icon: Icons.ios_share_outlined,
-              title: 'Share CSV file',
-              subtitle: 'Send to another app or contact',
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                await SharePlus.instance.share(
-                  ShareParams(
-                    title: 'Grove Export',
-                    files: [
-                      XFile.fromData(
-                        Uint8List.fromList(utf8.encode(csvContent)),
-                        name: 'grove_entries.csv',
-                        mimeType: 'text/csv',
-                      ),
-                    ],
-                    fileNameOverrides: const ['grove_entries.csv'],
-                  ),
-                );
-              },
-            ),
-            ActionTile(
-              icon: Icons.save_alt_outlined,
-              title: 'Save CSV file to device',
-              subtitle: 'Save as a .csv file',
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                final path = await FilePicker.platform.saveFile(
-                  fileName: 'grove_entries.csv',
-                  type: FileType.custom,
-                  allowedExtensions: ['csv'],
-                  bytes: Uint8List.fromList(utf8.encode(csvContent)),
-                );
-                if (path != null && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('CSV file saved')),
-                  );
-                }
-              },
-            ),
-            ActionTile(
-              icon: Icons.copy_rounded,
-              title: 'Copy CSV to clipboard',
-              subtitle: 'Copy raw CSV data as text',
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                await Clipboard.setData(ClipboardData(text: csvContent));
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      const SnackBar(
-                        content: Text('CSV summary copied to clipboard'),
-                      ),
-                    );
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _csvValue(String value) {
-    final escaped = value
-        .replaceAll('"', '""')
-        .replaceAll('\r\n', ' ')
-        .replaceAll('\n', ' ');
-    return '"$escaped"';
-  }
-
-  String _formatDate(DateTime value) =>
-      '${value.year}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
-}
-
-class _ProjectNameDialog extends StatefulWidget {
-  const _ProjectNameDialog({
-    required this.title,
-    required this.submitLabel,
-    this.initialValue = '',
-  });
-
-  final String title;
-  final String submitLabel;
-  final String initialValue;
-
-  @override
-  State<_ProjectNameDialog> createState() => _ProjectNameDialogState();
-}
-
-class _ProjectNameDialogState extends State<_ProjectNameDialog> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initialValue,
-  );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(hintText: 'Project name'),
-        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, _controller.text.trim()),
-          child: Text(widget.submitLabel),
-        ),
-      ],
-    );
-  }
 }
 
 class GroveSheetOption<T> {
@@ -620,11 +311,13 @@ class GroveOptionSheet<T> extends StatelessWidget {
     required this.title,
     required this.options,
     required this.selectedValue,
+    this.beforeChoices,
   });
 
   final String title;
   final List<GroveSheetOption<T>> options;
   final T selectedValue;
+  final Widget? beforeChoices;
 
   @override
   Widget build(BuildContext context) {
@@ -637,54 +330,18 @@ class GroveOptionSheet<T> extends StatelessWidget {
           if (value != null) Navigator.of(context).pop(value);
         },
         child: Column(
-          children: options
-              .map(
-                (option) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Radio<T>(value: option.value),
-                  title: Text(option.label),
-                  onTap: () => Navigator.of(context).pop(option.value),
-                ),
-              )
-              .toList(),
+          children: [
+            ?beforeChoices,
+            for (final option in options)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Radio<T>(value: option.value),
+                title: Text(option.label),
+                onTap: () => Navigator.of(context).pop(option.value),
+              ),
+          ],
         ),
       ),
-    );
-  }
-}
-
-class _SettingsGroup extends StatelessWidget {
-  const _SettingsGroup({required this.title, required this.children});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              title.toUpperCase(),
-              style: AppText.eyebrow.copyWith(color: theme.grove.inkMuted),
-            ),
-          ),
-        ),
-        Material(
-          color: theme.appSurface,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.md),
-            side: BorderSide(color: theme.appLine),
-          ),
-          child: Column(children: children),
-        ),
-      ],
     );
   }
 }
@@ -749,81 +406,67 @@ class _SettingsValueTile extends StatelessWidget {
   }
 }
 
-class _SettingsTile extends StatelessWidget {
-  const _SettingsTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.isLast = false,
-    this.accentColor,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final bool isLast;
-  final Color? accentColor;
+class _CustomGoalInput extends StatefulWidget {
+  const _CustomGoalInput();
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        ListTile(
-          onTap: onTap,
-          tileColor: accentColor == null ? null : theme.grove.dangerSoft,
-          leading: Icon(
-            icon,
-            size: 20,
-            color: accentColor ?? theme.grove.brand,
-          ),
-          title: Text(
-            title,
-            style: theme.textTheme.titleMedium?.copyWith(color: accentColor),
-          ),
-          subtitle: Text(subtitle),
-          trailing: icon == Icons.folder_outlined
-              ? IconButton(
-                  tooltip: 'Project actions',
-                  onPressed: onTap,
-                  icon: const Icon(Icons.more_horiz_rounded),
-                )
-              : Icon(Icons.chevron_right_rounded, color: theme.appMutedInk),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 3,
-          ),
-        ),
-        if (!isLast) const Divider(height: 1, indent: 16, endIndent: 16),
-      ],
-    );
-  }
+  State<_CustomGoalInput> createState() => _CustomGoalInputState();
 }
 
-class _SettingsEmptyRow extends StatelessWidget {
-  const _SettingsEmptyRow();
+class _CustomGoalInputState extends State<_CustomGoalInput> {
+  final _hours = TextEditingController();
+  bool _invalid = false;
+
+  @override
+  void dispose() {
+    _hours.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    // Reject fractions and pasted non-decimal values instead of changing
+    // their meaning. Only the separate Off choice can clear the goal.
+    final text = _hours.text.trim();
+    final hours = int.tryParse(text, radix: 10);
+    if (hours == null || hours < 1 || hours > 168) {
+      setState(() => _invalid = true);
+      return;
+    }
+    Navigator.of(context).pop(hours);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Row(
-        children: [
-          Icon(
-            Icons.folder_open_outlined,
-            color: Theme.of(context).appMutedInk,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'No projects yet. Add one to organize future entries.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ),
-        ],
+    final field = TextField(
+      controller: _hours,
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _submit(),
+      onChanged: (_) {
+        if (_invalid) setState(() => _invalid = false);
+      },
+      decoration: InputDecoration(
+        labelText: 'Custom hours',
+        hintText: '1–168',
+        errorText: _invalid ? 'Enter a whole number from 1 to 168.' : null,
+        errorMaxLines: 5,
       ),
+    );
+    final save = FilledButton(onPressed: _submit, child: const Text('Save'));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: MediaQuery.textScalerOf(context).scale(14) > 20
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [field, const SizedBox(height: 12), save],
+            )
+          : Row(
+              children: [
+                Expanded(child: field),
+                const SizedBox(width: 12),
+                save,
+              ],
+            ),
     );
   }
 }

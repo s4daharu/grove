@@ -50,6 +50,9 @@ class TimelineScreen extends StatefulWidget {
 }
 
 class TimelineScreenState extends State<TimelineScreen> {
+  // Keep the field and its input connection when the keyboard makes the
+  // viewport too short to pin the header.
+  final _searchHeaderKey = GlobalKey();
   late final TextEditingController _searchController;
   Timer? _searchDebounce;
   String _filter = 'All';
@@ -180,6 +183,7 @@ class TimelineScreenState extends State<TimelineScreen> {
                     ),
                 ],
                 pinnedBottom: PreferredSize(
+                  key: _searchHeaderKey,
                   preferredSize: Size.fromHeight(
                     64 * MediaQuery.textScalerOf(context).scale(1),
                   ),
@@ -407,8 +411,7 @@ class TimelineScreenState extends State<TimelineScreen> {
       widgets.add(
         SliverMainAxisGroup(
           slivers: [
-            SliverPersistentHeader(
-              pinned: true,
+            GroveAdaptiveHeader(
               delegate: GrovePinnedHeader(
                 height: 48 * MediaQuery.textScalerOf(context).scale(1),
                 child: Padding(

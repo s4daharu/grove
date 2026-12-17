@@ -151,8 +151,7 @@ void main() {
         ),
         InsightsScreen(entries: [_entry], weekStartsMonday: true, now: _now),
         SettingsScreen(
-          entries: [_entry],
-          projects: const ['Grove'],
+          projectCount: 1,
           weekStartsMonday: true,
           remindersEnabled: true,
           reminderHour: 20,
@@ -162,15 +161,8 @@ void main() {
           onRemindersChanged: (_) {},
           onReminderTimeChanged: (_, _) {},
           onThemeModeChanged: (_) {},
-          onBackupWorkspace: () {},
-          onShareBackup: () {},
-          onRestoreBackup: () {},
-          onOpenLocalBackups: () {},
-          onOpenGoogleDriveBackups: () {},
-          onClearWorkspace: () {},
-          onAddProject: (_) {},
-          onRenameProject: (_, _) {},
-          onDeleteProject: (_) {},
+          onOpenProjects: () {},
+          onOpenDataBackup: () {},
         ),
         const WorkEntryEditor(projects: ['Grove']),
         FocusSessionPage(workspace: workspace, onLog: () {}),
@@ -410,14 +402,14 @@ void main() {
     await tester.tap(find.text('Open Focus'));
     await tester.pumpAndSettle();
     expect(find.text('RUNNING'), findsOneWidget);
-    await tester.tap(find.byTooltip('Pause'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Pause'));
     await tester.pump();
     expect(workspace.isTimerRunning, isFalse);
     expect(find.text('PAUSED'), findsOneWidget);
-    await tester.tap(find.byTooltip('Resume'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Resume'));
     await tester.pump();
     expect(workspace.isTimerRunning, isTrue);
-    await tester.tap(find.byTooltip('Log session'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Review & log'));
     await tester.pumpAndSettle();
     expect(logged, isTrue);
     workspace.resetTimer();

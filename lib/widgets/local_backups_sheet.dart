@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/work_entry.dart';
 import '../services/local_backup_service.dart';
 import 'ui/grove_card.dart';
+import 'ui/grove_sheet.dart';
 import 'ui/empty_state.dart';
 
 /// What the sheet should do with the chosen snapshot.
@@ -24,7 +25,7 @@ Future<LocalBackupSelection?> showLocalBackupsSheet(
 ) {
   return showModalBottomSheet<LocalBackupSelection>(
     context: context,
-    showDragHandle: true,
+    isScrollControlled: true,
     useSafeArea: true,
     builder: (context) => _LocalBackupsSheet(backups: backups),
   );
@@ -60,37 +61,24 @@ class _LocalBackupsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Local backups', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 4),
-          Text(
-            backups.isEmpty
-                ? 'One is saved automatically the first time the app opens each day.'
-                : "Daily snapshots, plus captures before a restore or reset; the newest "
-                      '${LocalBackupService.maxBackups} are kept. Tap one to restore it, '
-                      'or save a copy elsewhere.',
-            style: theme.textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 16),
-          if (backups.isEmpty)
-            const EmptyState(
+    return GroveSheet(
+      title: 'Local backups',
+      scrollHeader: true,
+      subtitle:
+          'Grove tries to save a daily copy when you open your workspace. '
+          'Replacing or clearing it requires a safety copy. '
+          'The newest ${LocalBackupService.maxBackups} snapshots are kept.'
+          '${backups.isEmpty ? '' : ' Tap one to restore or merge it.'}',
+      child: backups.isEmpty
+          ? const EmptyState(
               icon: Icons.history_rounded,
               title: 'No local backups yet',
             )
-          else
-            Flexible(
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: backups.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final backup = backups[index];
-                  return GroveCard(
+          : Column(
+              spacing: 8,
+              children: [
+                for (final backup in backups)
+                  GroveCard(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -125,12 +113,9 @@ class _LocalBackupsSheet extends StatelessWidget {
                         LocalBackupSelection(backup, LocalBackupAction.restore),
                       ),
                     ),
-                  );
-                },
-              ),
+                  ),
+              ],
             ),
-        ],
-      ),
     );
   }
 }

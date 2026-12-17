@@ -136,17 +136,28 @@ void main() {
       date: upcoming,
       category: 'Build',
     );
+    final previous = futureEntry.copyWith(
+      id: 'history',
+      title: 'Previous entry',
+      date: today,
+    );
     final workspace = WorkspaceController(
-      repository: InMemoryGroveRepository(),
+      repository: InMemoryGroveRepository(
+        snapshot: WorkspaceSnapshot(
+          entries: [futureEntry, previous],
+          projects: const ['Grove'],
+        ),
+      ),
     );
     addTearDown(workspace.dispose);
+    await workspace.load();
     final added = <WorkEntry>[];
     await tester.pumpWidget(
       MaterialApp(
         theme: buildAppTheme(),
         home: HomeScreen(
           workspace: workspace,
-          entries: [futureEntry],
+          entries: workspace.entries,
           projects: const ['Grove'],
           weekStartsMonday: true,
           now: today,
@@ -173,9 +184,9 @@ void main() {
     expect(find.text('Quick log'), findsNothing);
     expect(added, isEmpty);
 
-    // Label uses the actual calendar as displayed by the existing week strip.
-    await _selectDay(tester, shortDayLabel(yesterday));
-    final preset = find.text('+ Existing future entry');
+    expect(workspace.entries.map((e) => e.id), ['future', 'history']);
+    await _selectDay(tester, 'Yesterday');
+    final preset = find.text('+ Previous entry');
     await tester.scrollUntilVisible(
       preset,
       120,
@@ -183,7 +194,9 @@ void main() {
     );
     await tester.tap(preset);
     await tester.pumpAndSettle();
-    expect(added.single.date, yesterday);
+    expect(workspace.entries.length, 3);
+    expect(workspace.entries.first.date, yesterday);
+    expect(workspace.entries.skip(1).map((e) => e.id), ['future', 'history']);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

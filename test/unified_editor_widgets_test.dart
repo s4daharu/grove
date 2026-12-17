@@ -86,10 +86,11 @@ void main() {
         final editor = find.byType(WorkEntryEditor);
         expect(editor, findsOneWidget);
         expect(
-          find.text('From Focus · 12:48 rounded to 13 min').hitTestable(),
+          find.text('From Focus · 0:12:48 rounded to 13 min').hitTestable(),
           findsOneWidget,
         );
         expect(find.text('Title'), findsOneWidget);
+        expect(tester.testTextInput.isVisible, isFalse);
         expect(
           find.widgetWithText(FilledButton, 'Save entry').hitTestable(),
           findsOneWidget,

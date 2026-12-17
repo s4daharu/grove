@@ -38,8 +38,7 @@ final _entries = [
 
 SettingsScreen _settings({bool dark = false}) => SettingsScreen(
   displayVersion: '0.4.9',
-  entries: _entries,
-  projects: const ['Grove', 'Client work'],
+  projectCount: 2,
   weekStartsMonday: true,
   remindersEnabled: true,
   reminderHour: 20,
@@ -49,15 +48,8 @@ SettingsScreen _settings({bool dark = false}) => SettingsScreen(
   onRemindersChanged: (_) {},
   onReminderTimeChanged: (_, _) {},
   onThemeModeChanged: (_) {},
-  onBackupWorkspace: () {},
-  onShareBackup: () {},
-  onRestoreBackup: () {},
-  onOpenLocalBackups: () {},
-  onOpenGoogleDriveBackups: () {},
-  onClearWorkspace: () {},
-  onAddProject: (_) {},
-  onRenameProject: (_, _) {},
-  onDeleteProject: (_) {},
+  onOpenProjects: () {},
+  onOpenDataBackup: () {},
 );
 
 class _RunningWorkspace extends WorkspaceController {
@@ -154,7 +146,19 @@ void main() {
       } else if (name.startsWith('insights')) {
         index = 2;
         screen = InsightsScreen(
-          entries: _entries,
+          entries: [
+            ..._entries,
+            _entries.first.copyWith(
+              id: 'this-friday',
+              date: DateTime(2026, 11, 13),
+              duration: const Duration(hours: 7),
+            ),
+            _entries.first.copyWith(
+              id: 'last-friday',
+              date: DateTime(2026, 11, 6),
+              duration: const Duration(hours: 8, minutes: 20),
+            ),
+          ],
           weekStartsMonday: true,
           weeklyGoalHours: 40,
           now: _date,
@@ -198,7 +202,6 @@ void main() {
             child: child!,
           ),
           home: Scaffold(
-            extendBody: true,
             body: screen,
             bottomNavigationBar:
                 name.contains('editor') ||

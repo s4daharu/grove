@@ -1,6 +1,21 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
+/// Keep headers sticky only while they leave room to read and tap the
+/// list. Use the actual viewport after the dock, timer and safe insets.
+class GroveAdaptiveHeader extends StatelessWidget {
+  const GroveAdaptiveHeader({required this.delegate, super.key});
+  final SliverPersistentHeaderDelegate delegate;
+
+  @override
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, constraints) => SliverPersistentHeader(
+      pinned: delegate.minExtent * 2 <= constraints.viewportMainAxisExtent,
+      delegate: delegate,
+    ),
+  );
+}
+
 class GroveSliverHeader extends StatelessWidget {
   const GroveSliverHeader({
     required this.title,
@@ -14,8 +29,7 @@ class GroveSliverHeader extends StatelessWidget {
   final List<Widget>? actions;
   final PreferredSizeWidget? pinnedBottom;
   @override
-  Widget build(BuildContext context) => SliverPersistentHeader(
-    pinned: true,
+  Widget build(BuildContext context) => GroveAdaptiveHeader(
     delegate: _LargeTitleHeader(
       title: title,
       subtitle: subtitle,

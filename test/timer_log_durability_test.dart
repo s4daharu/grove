@@ -74,7 +74,7 @@ Future<void> _openReview(WidgetTester tester) async {
   expect(focus, findsOneWidget);
   final logSession = find.descendant(
     of: focus,
-    matching: find.byTooltip('Log session'),
+    matching: find.widgetWithText(FilledButton, 'Review & log'),
   );
   expect(logSession.hitTestable(), findsOneWidget);
   await tester.tap(logSession);
@@ -100,6 +100,28 @@ void main() {
       () => DynamicLibrary.open('libsqlite3.so.0'),
     );
   }
+
+  testWidgets('closing Review & log keeps the same running session', (
+    tester,
+  ) async {
+    final repository = _Repository();
+    await _start(tester, repository);
+    final workspace = tester
+        .widget<AppShell>(find.byType(AppShell, skipOffstage: false))
+        .workspace;
+    final session = workspace.timerSessionId;
+    expect(session, isNotNull);
+
+    await _openReview(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WorkEntryEditor), findsNothing);
+    expect(workspace.timerSessionId, session);
+    expect(workspace.isTimerRunning, isTrue);
+    expect(repository.attempted, isEmpty);
+    expect((await repository.load()).entries, isEmpty);
+  });
 
   testWidgets('timer stays active until the entry is durably saved', (
     tester,

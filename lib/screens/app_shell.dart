@@ -25,6 +25,7 @@ import 'focus_session_page.dart';
 import 'home_screen.dart';
 import 'insights_screen.dart';
 import 'settings_screen.dart';
+import 'settings_workspace_pages.dart';
 import 'timeline_screen.dart';
 import 'workspace_controller.dart';
 
@@ -177,7 +178,10 @@ class _AppShellState extends State<AppShell>
     unawaited(_selectTab(1));
   }
 
+  final _insightsKey = GlobalKey<InsightsScreenState>();
+
   void _openInsights() {
+    _insightsKey.currentState?.showCurrentWeek();
     unawaited(_selectTab(2));
   }
 
@@ -341,6 +345,7 @@ class _AppShellState extends State<AppShell>
     final action = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Restore workspace backup?'),
         content: Text(
           'The backup contains ${imported.entries?.length ?? 0} entries and ${imported.projects?.length ?? 0} projects. Replace the current workspace or merge entries into it. Merge keeps current preferences.',
@@ -478,10 +483,11 @@ class _AppShellState extends State<AppShell>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Clear workspace?'),
         content: const Text(
-          'Remove all entries and projects from this device. Grove will '
-          'save a local safety backup first.',
+          'Remove all entries and projects and reset settings on this device. '
+          'Grove must save a local safety backup first.',
         ),
         actions: [
           TextButton(
@@ -492,7 +498,7 @@ class _AppShellState extends State<AppShell>
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).grove.danger,
-              foregroundColor: Theme.of(context).grove.canvas,
+              foregroundColor: Theme.of(context).grove.onDanger,
             ),
             child: const Text('Clear all data'),
           ),
@@ -514,7 +520,11 @@ class _AppShellState extends State<AppShell>
     Future<bool> Function() change,
   ) async {
     try {
-      return await change();
+      final changed = await change();
+      if (changed && mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      }
+      return changed;
     } on WorkspaceSafetyBackupException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -545,6 +555,36 @@ class _AppShellState extends State<AppShell>
       );
   }
 
+  // A pushed page outlives the Settings tab during a restore or reset. Build
+  // it from the live workspace so project totals and CSV exports stay current.
+  void _openSettingsPage(Widget Function() page) {
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: Motion.duration(context),
+        reverseTransitionDuration: Motion.duration(context),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+        pageBuilder: (_, _, _) => ListenableBuilder(
+          listenable: _workspace,
+          builder: (context, _) {
+            if (_workspace.loadError != null) {
+              return Scaffold(
+                appBar: AppBar(),
+                body: Center(child: Text(_workspace.loadError!)),
+              );
+            }
+            if (_workspace.isLoading) {
+              return const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              );
+            }
+            return page();
+          },
+        ),
+      ),
+    );
+  }
+
   void _addProject(String project) {
     if (!_workspace.addProject(project)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -573,6 +613,11 @@ class _AppShellState extends State<AppShell>
     }
   }
 
+  // The fade-through slide must not paint into the dock's outer margins.
+  Widget _slideTabs({required Widget child}) => ClipRect(
+    child: SlideTransition(position: _tabSlide, child: child),
+  );
+
   Widget _buildMiniTimer({required bool useRail}) {
     if (!_workspace.hasTimerActive || (useRail && _selectedIndex == 0)) {
       return const SizedBox(width: double.infinity);
@@ -583,7 +628,9 @@ class _AppShellState extends State<AppShell>
       onLogSession: _logLiveSession,
       onOpenFocus: _openFocus,
     );
-    if (!useRail) return player;
+    if (!useRail) {
+      return SafeArea(top: false, bottom: false, child: player);
+    }
 
     return SafeArea(
       top: false,
@@ -662,10 +709,8 @@ class _AppShellState extends State<AppShell>
         final miniTimer = _buildMiniTimer(useRail: useRail);
 
         return Scaffold(
-          // Keep the dock's margins transparent and paint the scrollable body
-          // beneath it. Each screen consumes the supplied bottom inset as
-          // trailing scroll padding, not as a viewport-sized SafeArea.
-          extendBody: !useRail,
+          // Reserve the measured dock and player once. Scaffold removes their
+          // bottom safe inset from the tabs, leaving only the content gutters.
           body: Row(
             children: [
               if (useRail)
@@ -678,8 +723,7 @@ class _AppShellState extends State<AppShell>
               Expanded(
                 child: FadeTransition(
                   opacity: _tabOpacity,
-                  child: SlideTransition(
-                    position: _tabSlide,
+                  child: _slideTabs(
                     child: IndexedStack(
                       index: _selectedIndex,
                       children: [
@@ -708,6 +752,7 @@ class _AppShellState extends State<AppShell>
                           onDeleteEntry: _removeEntry,
                         ),
                         InsightsScreen(
+                          key: _insightsKey,
                           entries: _workspace.entries,
                           weekStartsMonday: _workspace.weekStartsMonday,
                           weeklyGoalHours: _workspace.weeklyGoalHours,
@@ -715,8 +760,29 @@ class _AppShellState extends State<AppShell>
                           onOpenTimelineFiltered: _openTimelineFiltered,
                         ),
                         SettingsScreen(
-                          entries: _workspace.entries,
-                          projects: _workspace.projects,
+                          projectCount: _workspace.projects.length,
+                          onOpenProjects: () => _openSettingsPage(
+                            () => ProjectsPage(
+                              entries: _workspace.entries,
+                              projects: _workspace.projects,
+                              onAddProject: _addProject,
+                              onRenameProject: _renameProject,
+                              onDeleteProject: _deleteProject,
+                            ),
+                          ),
+                          onOpenDataBackup: () => _openSettingsPage(
+                            () => DataBackupPage(
+                              entries: _workspace.entries,
+                              onBackupWorkspace: () =>
+                                  _backupWorkspace(share: false),
+                              onShareBackup: () =>
+                                  _backupWorkspace(share: true),
+                              onRestoreBackup: _restoreBackup,
+                              onOpenLocalBackups: _showLocalBackups,
+                              onOpenGoogleDriveBackups: _showGoogleDriveBackups,
+                              onClearWorkspace: _clearWorkspace,
+                            ),
+                          ),
                           weekStartsMonday: _workspace.weekStartsMonday,
                           remindersEnabled: _workspace.remindersEnabled,
                           reminderHour: _workspace.reminderHour,
@@ -729,16 +795,6 @@ class _AppShellState extends State<AppShell>
                           onThemeModeChanged: _workspace.changeThemeMode,
                           onWeeklyGoalHoursChanged:
                               _workspace.changeWeeklyGoalHours,
-                          onBackupWorkspace: () =>
-                              _backupWorkspace(share: false),
-                          onShareBackup: () => _backupWorkspace(share: true),
-                          onRestoreBackup: _restoreBackup,
-                          onOpenLocalBackups: _showLocalBackups,
-                          onOpenGoogleDriveBackups: _showGoogleDriveBackups,
-                          onClearWorkspace: _clearWorkspace,
-                          onAddProject: _addProject,
-                          onRenameProject: _renameProject,
-                          onDeleteProject: _deleteProject,
                         ),
                       ],
                     ),

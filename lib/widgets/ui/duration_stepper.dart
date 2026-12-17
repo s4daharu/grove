@@ -3,15 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../theme/app_text.dart';
 import '../../theme/app_tokens.dart';
-import '../work_entry_tile.dart' show formatDuration;
+import '../work_entry_tile.dart' show formatEntryDuration;
 
 class DurationStepper extends StatefulWidget {
   const DurationStepper({
     required this.minutes,
     required this.onChanged,
+    this.onCustomize,
+    this.seconds = 0,
     super.key,
   });
   final int minutes;
+  final int seconds;
+  final VoidCallback? onCustomize;
   final ValueChanged<int> onChanged;
   @override
   State<DurationStepper> createState() => _DurationStepperState();
@@ -22,7 +26,8 @@ class _DurationStepperState extends State<DurationStepper> {
   void _tick(int delta) {
     HapticFeedback.lightImpact();
     final nextMinutes = widget.minutes + delta;
-    widget.onChanged(nextMinutes < 1 ? 1 : nextMinutes);
+    final minimum = widget.seconds == 0 ? 1 : 0;
+    widget.onChanged(nextMinutes < minimum ? minimum : nextMinutes);
   }
 
   void _stop() {
@@ -52,7 +57,7 @@ class _DurationStepperState extends State<DurationStepper> {
         minimumSize: const Size(48, 48),
         backgroundColor: Theme.of(context).grove.surface,
         foregroundColor: Theme.of(context).grove.ink,
-        side: BorderSide(color: Theme.of(context).grove.hairline),
+        side: BorderSide(color: Theme.of(context).colorScheme.outline),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.sm),
         ),
@@ -61,25 +66,59 @@ class _DurationStepperState extends State<DurationStepper> {
       icon: Icon(direction < 0 ? Icons.remove_rounded : Icons.add_rounded),
     ),
   );
+
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      _button(-1),
-      const SizedBox(width: Space.s4),
-      Flexible(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            formatDuration(Duration(minutes: widget.minutes)),
-            style: AppText.numeralL.copyWith(
-              color: Theme.of(context).grove.ink,
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final readout = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        formatEntryDuration(
+          Duration(minutes: widget.minutes, seconds: widget.seconds),
         ),
+        style: AppText.numeralL.copyWith(color: theme.grove.ink),
       ),
-      const SizedBox(width: Space.s4),
-      _button(1),
-    ],
-  );
+    );
+    // Hold both targets still as a new digit or unit changes the readout.
+    return SizedBox(
+      width: 296,
+      child: Row(
+        children: [
+          _button(-1),
+          const SizedBox(width: Space.s2),
+          Expanded(
+            child: widget.onCustomize == null
+                ? readout
+                : TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.all(Space.s1),
+                    ),
+                    onPressed: widget.onCustomize,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          height:
+                              MediaQuery.textScalerOf(
+                                context,
+                              ).scale(AppText.numeralL.fontSize!) *
+                              AppText.numeralL.height!,
+                          child: readout,
+                        ),
+                        Text(
+                          'Custom',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: theme.grove.brand,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+          const SizedBox(width: Space.s2),
+          _button(1),
+        ],
+      ),
+    );
+  }
 }

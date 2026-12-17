@@ -29,21 +29,18 @@ class _NegativeTimer extends WorkspaceController {
 }
 
 void main() {
-  test(
-    'shared timer digits roll over at the hour with padded minute parts',
-    () {
-      expect(formatLiveTimer(const Duration(minutes: 9, seconds: 5)), '09:05');
-      expect(
-        formatLiveTimer(const Duration(minutes: 59, seconds: 59)),
-        '59:59',
-      );
-      expect(formatLiveTimer(const Duration(hours: 1)), '1:00:00');
-      expect(
-        formatLiveTimer(const Duration(hours: 2, minutes: 3, seconds: 1)),
-        '2:03:01',
-      );
-    },
-  );
+  test('shared timer digits show hours even below one hour', () {
+    expect(formatLiveTimer(const Duration(minutes: 9, seconds: 5)), '0:09:05');
+    expect(
+      formatLiveTimer(const Duration(minutes: 59, seconds: 59)),
+      '0:59:59',
+    );
+    expect(formatLiveTimer(const Duration(hours: 1)), '1:00:00');
+    expect(
+      formatLiveTimer(const Duration(hours: 2, minutes: 3, seconds: 1)),
+      '2:03:01',
+    );
+  });
 
   for (final brightness in Brightness.values) {
     testWidgets('dock chrome and selected ink stay fixed in $brightness', (
@@ -210,7 +207,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('00:00'), findsOneWidget);
+    expect(find.text('0:00:00'), findsOneWidget);
   });
 
   testWidgets('short tablet rail keeps its navigation and Log control', (

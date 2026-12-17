@@ -11,7 +11,10 @@ import 'package:grove/theme/app_theme.dart';
 import 'package:grove/widgets/timer_mini_player.dart';
 
 class _TimerWorkspace extends WorkspaceController {
-  _TimerWorkspace() : super(repository: InMemoryGroveRepository());
+  _TimerWorkspace({
+    this.activeElapsed = const Duration(hours: 120, minutes: 3, seconds: 1),
+  }) : super(repository: InMemoryGroveRepository());
+  final Duration activeElapsed;
   bool running = true;
   bool active = true;
   int resets = 0;
@@ -21,9 +24,7 @@ class _TimerWorkspace extends WorkspaceController {
   @override
   bool get hasTimerActive => active;
   @override
-  Duration get timerElapsed => active
-      ? const Duration(hours: 120, minutes: 3, seconds: 1)
-      : Duration.zero;
+  Duration get timerElapsed => active ? activeElapsed : Duration.zero;
   @override
   String get timerTitle => 'Review the draft for Grove';
   @override
@@ -178,9 +179,9 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          final pause = find.byTooltip('Pause');
-          final log = find.byTooltip('Log session');
-          final discard = find.byTooltip('Discard session');
+          final pause = find.widgetWithText(FilledButton, 'Pause');
+          final log = find.widgetWithText(FilledButton, 'Review & log');
+          final overflow = find.byTooltip('Focus actions');
           final scroll = find
               .descendant(
                 of: find.byType(FocusSessionPage),
@@ -193,29 +194,21 @@ void main() {
             scrollable: scroll,
           );
           await tester.pumpAndSettle();
-          for (final control in [pause, log, discard]) {
+          for (final control in [pause, log, overflow]) {
             expect(
               tester.getSize(control).shortestSide,
               greaterThanOrEqualTo(48),
             );
           }
-
-          Color? fill(Finder control) => tester
-              .widget<IconButton>(
-                find
-                    .ancestor(of: control, matching: find.byType(IconButton))
-                    .first,
-              )
-              .style
-              ?.backgroundColor
-              ?.resolve({});
-          expect({fill(pause), fill(log), fill(discard)}.length, 3);
+          expect(find.text('Discard session'), findsNothing);
+          final more = tester.getSemantics(overflow).getSemanticsData();
+          expect(more.hasAction(SemanticsAction.tap), isTrue);
           await tester.tap(pause);
           await tester.pumpAndSettle();
           expect(workspace.running, isFalse);
           expect(workspace.active, isTrue);
           expect(workspace.resets, 0);
-          expect(find.byTooltip('Resume'), findsOneWidget);
+          expect(find.widgetWithText(FilledButton, 'Resume'), findsOneWidget);
           expect(tester.takeException(), isNull);
         } finally {
           semantics.dispose();
@@ -223,6 +216,26 @@ void main() {
       },
     );
   }
+
+  testWidgets('Focus and mini-player both show leading hours below one hour', (
+    tester,
+  ) async {
+    _size(tester, const Size(320, 520));
+    final workspace = _TimerWorkspace(
+      activeElapsed: const Duration(minutes: 9, seconds: 5),
+    );
+    addTearDown(workspace.dispose);
+
+    await tester.pumpWidget(
+      _wrap(TimerMiniPlayer(workspace: workspace, onLogSession: () {})),
+    );
+    expect(find.text('0:09:05'), findsOneWidget);
+    await tester.pumpWidget(
+      _wrap(FocusSessionPage(workspace: workspace, onLog: () {})),
+    );
+    expect(find.text('0:09:05'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('discard review stays usable on a short phone at 2x', (
     tester,
@@ -247,20 +260,12 @@ void main() {
     );
     await tester.tap(find.text('Open Focus'));
     await tester.pumpAndSettle();
-    final discard = find.byTooltip('Discard session');
-    final focusScroll = find
-        .descendant(
-          of: find.byType(FocusSessionPage),
-          matching: find.byType(Scrollable),
-        )
-        .first;
     Future<void> openReview() async {
-      await tester.scrollUntilVisible(
-        discard.hitTestable(),
-        160,
-        scrollable: focusScroll,
-      );
-      await tester.tap(discard);
+      expect(find.text('Discard session'), findsNothing);
+      await tester.tap(find.byTooltip('Focus actions').hitTestable());
+      await tester.pumpAndSettle();
+      expect(workspace.resets, 0);
+      await tester.tap(find.text('Discard session').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('Discard session?'), findsOneWidget);
     }

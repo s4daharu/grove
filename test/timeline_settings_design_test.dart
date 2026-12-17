@@ -326,8 +326,7 @@ void main() {
         _app(
           StatefulBuilder(
             builder: (context, update) => SettingsScreen(
-              entries: _entries,
-              projects: [_longProject, 'Grove'],
+              projectCount: 2,
               weekStartsMonday: weekStartsMonday,
               remindersEnabled: reminders,
               reminderHour: 18,
@@ -341,15 +340,8 @@ void main() {
               onThemeModeChanged: (value) => update(() => theme = value),
               onWeeklyGoalHoursChanged: (value) =>
                   update(() => weeklyGoal = value),
-              onBackupWorkspace: () {},
-              onShareBackup: () {},
-              onRestoreBackup: () {},
-              onOpenLocalBackups: () {},
-              onOpenGoogleDriveBackups: () {},
-              onClearWorkspace: () {},
-              onAddProject: (_) {},
-              onRenameProject: (_, _) {},
-              onDeleteProject: (_) {},
+              onOpenProjects: () {},
+              onOpenDataBackup: () {},
             ),
           ),
         ),

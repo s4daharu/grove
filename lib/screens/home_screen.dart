@@ -61,7 +61,8 @@ class HomeScreenState extends State<HomeScreen> {
   List<WorkEntry>? _sortedSource;
   List<WorkEntry> _cachedSorted = const [];
   List<WorkEntry>? _presetSource;
-  List<String>? _presetProjects;
+  DateTime? _presetDay;
+  bool _savingPreset = false;
   List<_SmartPreset> _cachedPresets = const [];
   late bool _hasActiveTimer;
 
@@ -147,101 +148,105 @@ class HomeScreenState extends State<HomeScreen> {
     return _displayDayEntries.fold(0, (total, entry) => total + entry.minutes);
   }
 
-  List<_SmartPreset> get _smartPresets {
-    if (identical(_presetSource, widget.entries) &&
-        identical(_presetProjects, widget.projects)) {
+  List<_SmartPreset> _smartPresets(DateTime today) {
+    if (identical(_presetSource, widget.entries) && _presetDay == today) {
       return _cachedPresets;
     }
-    final presets = <_SmartPreset>[];
-    final counts = <String, int>{};
-    final entryMap = <String, WorkEntry>{};
-
+    final counts = <_SmartPreset, int>{};
     for (final entry in widget.entries) {
-      final key =
-          '${entry.title}|${entry.project}|${entry.category}|${entry.duration.inMinutes}';
-      counts[key] = (counts[key] ?? 0) + 1;
-      entryMap[key] = entry;
-    }
-
-    final sortedKeys = counts.keys.toList()
-      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
-
-    for (final key in sortedKeys.take(3)) {
-      final entry = entryMap[key]!;
-      presets.add(
-        _SmartPreset(
-          title: entry.title,
-          project: entry.project,
-          category: entry.category,
-          duration: entry.duration,
-        ),
+      if (calendarDate(entry.date).isAfter(today)) continue;
+      final preset = (
+        title: entry.title,
+        project: entry.project,
+        category: entry.category,
+        duration: entry.duration,
       );
+      counts[preset] = (counts[preset] ?? 0) + 1;
     }
-
-    if (presets.isEmpty) {
-      final defaultProject = widget.projects.isEmpty
-          ? 'Grove'
-          : widget.projects.first;
-      presets.addAll([
-        _SmartPreset(
-          title: 'Daily standup',
-          project: defaultProject,
-          category: 'Meetings',
-          duration: const Duration(minutes: 15),
-        ),
-        _SmartPreset(
-          title: 'Code review',
-          project: defaultProject,
-          category: 'Build',
-          duration: const Duration(minutes: 30),
-        ),
-        _SmartPreset(
-          title: 'Deep work sprint',
-          project: defaultProject,
-          category: 'Build',
-          duration: const Duration(hours: 1, minutes: 30),
-        ),
-      ]);
-    }
-
+    final ranked = counts.keys.toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
     _presetSource = widget.entries;
-    _presetProjects = widget.projects;
-    _cachedPresets = presets;
-    return presets;
+    _presetDay = today;
+    return _cachedPresets = ranked.take(3).toList();
   }
 
-  void _logPreset(_SmartPreset preset) {
-    if (_isDisplayingFuture) return;
-    HapticFeedback.selectionClick();
-    final newEntry = WorkEntry(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      title: preset.title,
-      project: preset.project,
-      duration: preset.duration,
-      date: _activeDisplayDay,
-      category: preset.category,
+  WorkEntry _presetEntry(_SmartPreset preset, DateTime day, {String id = ''}) =>
+      WorkEntry(
+        id: id,
+        title: preset.title,
+        project: preset.project,
+        duration: preset.duration,
+        date: day,
+        category: preset.category,
+      );
+
+  // The phone may have sat idle over midnight without rebuilding. Today
+  // follows the clock; an explicitly selected past day stays fixed.
+  DateTime _presetTarget(DateTime renderedToday) {
+    final today = calendarDate(_effectiveNow);
+    if (today != renderedToday) setState(() {});
+    return _selectedDay ?? today;
+  }
+
+  Future<void> _logPreset(_SmartPreset preset, DateTime day) async {
+    if (_savingPreset || day.isAfter(calendarDate(_effectiveNow))) return;
+    final workspace = widget.workspace;
+    final entry = _presetEntry(
+      preset,
+      day,
+      id: 'quick-log:${DateTime.now().microsecondsSinceEpoch}',
     );
-    widget.onAddEntry(newEntry);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Logged "${preset.title}"'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => widget.onDeleteEntry(newEntry),
-          ),
+    setState(() => _savingPreset = true);
+    final saved = await workspace.addQuickLog(entry, now: widget.now);
+    if (!mounted) return;
+    setState(() => _savingPreset = false);
+    if (widget.workspace != workspace) return;
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (saved == null) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Quick log could not be saved. Try again.'),
         ),
       );
+      return;
+    }
+    HapticFeedback.selectionClick();
+    messenger.showSnackBar(
+      SnackBar(
+        persist: false,
+        duration: const Duration(seconds: 6),
+        content: Text(
+          'Logged "${entry.title}" · ${_datedLabel(day, calendarDate(_effectiveNow))}',
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () async {
+            if (!mounted || widget.workspace != workspace) return;
+            final undone = await workspace.undoQuickLog(saved);
+            if (!undone && mounted && messenger.mounted) {
+              messenger.showSnackBar(
+                const SnackBar(content: Text('Quick log could not be undone.')),
+              );
+            }
+          },
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final recentEntries = _sortedEntries.take(4).toList();
+    final today = calendarDate(_effectiveNow);
+    final target = _activeDisplayDay;
+    final recentEntries = _sortedEntries
+        .where((entry) => !calendarDate(entry.date).isAfter(today))
+        .take(4)
+        .toList();
     final displayEntries = _isDisplayingToday
         ? recentEntries
         : _displayDayEntries;
-    final today = calendarDate(_effectiveNow);
     final canLogForDay = !_isDisplayingFuture;
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
@@ -263,23 +268,9 @@ class HomeScreenState extends State<HomeScreen> {
         shortViewport &&
         _hasActiveTimer &&
         !leadWithActiveActions;
-    final quickLog = _SmartPresetsSection(
-      presets: _smartPresets,
-      onTapPreset: _logPreset,
-      onLongPressPreset: (preset) => _showEntrySheet(
-        context,
-        initialEntry: WorkEntry(
-          id: '',
-          title: preset.title,
-          project: preset.project,
-          category: preset.category,
-          duration: preset.duration,
-          date: _activeDisplayDay,
-        ),
-        targetDate: _activeDisplayDay,
-        isDuplicate: true,
-      ),
-    );
+    final presets = canLogForDay
+        ? _smartPresets(today)
+        : const <_SmartPreset>[];
 
     final focusTimer = _LiveFocusTimer(
       key: const ValueKey('home-focus-timer'),
@@ -289,11 +280,11 @@ class HomeScreenState extends State<HomeScreen> {
     );
     final content = <Widget>[
       _Header(
-        date: _activeDisplayDay,
-        isToday: _isDisplayingToday,
+        date: target,
+        today: today,
         onBackToToday: () => setState(() => _selectedDay = null),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 6),
       if (leadWithActiveActions) ...[focusTimer, const SizedBox(height: 16)],
       if (showLeadActions && needsEarlyActions) ...[
         Wrap(
@@ -314,14 +305,10 @@ class HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 12),
       ],
       _DaySummary(
-        dayLabel: _isDisplayingToday
-            ? 'Logged today'
-            : shortDayLabel(_activeDisplayDay),
         dayMinutes: _activeDisplayDayMinutes,
         entryCount: _displayDayEntries.length,
         weekMinutes: _thisWeekMinutes,
         goalHours: widget.weeklyGoalHours,
-        dense: compact && shortViewport,
         onOpenInsights: widget.onOpenInsights,
       ),
       if (showLeadActions && !needsEarlyActions) ...[
@@ -343,7 +330,7 @@ class HomeScreenState extends State<HomeScreen> {
         entries: widget.entries,
         onSelectDay: (day) {
           HapticFeedback.selectionClick();
-          setState(() => _selectedDay = day);
+          setState(() => _selectedDay = day == today ? null : day);
         },
       ),
       if (!compact ||
@@ -353,27 +340,29 @@ class HomeScreenState extends State<HomeScreen> {
         focusTimer,
       ],
       const SizedBox(height: 12),
-      if (!compact && !shortViewport && canLogForDay) ...[
-        quickLog,
-        const SizedBox(height: 12),
+      if (presets.isNotEmpty) ...[
+        _SmartPresetsSection(
+          presets: presets,
+          target: _datedLabel(target, today, forLogging: true),
+          saving: _savingPreset,
+          onTapPreset: (preset) => _logPreset(preset, _presetTarget(today)),
+          onEditPreset: (preset) {
+            final day = _presetTarget(today);
+            _showEntrySheet(
+              context,
+              initialEntry: _presetEntry(preset, day),
+              targetDate: day,
+              isDuplicate: true,
+            );
+          },
+        ),
+        const SizedBox(height: Space.s2),
       ],
       _SectionHeader(
         title: _isDisplayingToday
             ? 'Recent work'
-            : '${shortDayLabel(_activeDisplayDay)} work',
+            : '${shortDayLabel(target, now: today)} work',
         actionLabel: 'See timeline',
-        trailingSubtitle: _isDisplayingToday
-            ? null
-            : AnimatedCount(
-                value: _activeDisplayDayMinutes,
-                format: (value) =>
-                    formatDuration(Duration(minutes: value.round())),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).appForest,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
-              ),
         onPressed: widget.onOpenTimeline,
       ),
       const SizedBox(height: 4),
@@ -404,7 +393,7 @@ class HomeScreenState extends State<HomeScreen> {
                           Text(
                             _isDisplayingToday
                                 ? 'No work logged yet.'
-                                : 'No work recorded for ${shortDayLabel(_activeDisplayDay)}.',
+                                : 'No work recorded for ${shortDayLabel(target, now: today)}.',
                             style: AppText.body.copyWith(
                               color: theme.grove.inkMuted,
                             ),
@@ -429,7 +418,7 @@ class HomeScreenState extends State<HomeScreen> {
                       ),
                       label: _isDisplayingToday
                           ? 'Start with the work you finished today.'
-                          : 'No work recorded for ${shortDayLabel(_activeDisplayDay)}.',
+                          : 'No work recorded for ${shortDayLabel(target, now: today)}.',
                       onLog: canLogForDay
                           ? () => _showEntrySheet(
                               context,
@@ -447,7 +436,23 @@ class HomeScreenState extends State<HomeScreen> {
                 ),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final (index, entry) in displayEntries.indexed)
+                  for (final (index, entry) in displayEntries.indexed) ...[
+                    if (_isDisplayingToday &&
+                        (index == 0 ||
+                            calendarDate(entry.date) !=
+                                calendarDate(displayEntries[index - 1].date)))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: Space.s2),
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            _datedLabel(calendarDate(entry.date), today),
+                            style: AppText.caption.copyWith(
+                              color: theme.grove.inkMuted,
+                            ),
+                          ),
+                        ),
+                      ),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: AppearIn(
@@ -455,9 +460,10 @@ class HomeScreenState extends State<HomeScreen> {
                         key: ValueKey('home-entry-${entry.id}'),
                         child: WorkEntryTile(
                           entry: entry,
-                          showDate: !_isDisplayingToday,
+                          showDate: false,
                           onTap: () => showEntryDetailSheet(
                             context,
+                            dayLabelNow: today,
                             entry: entry,
                             onEdit: () =>
                                 _showEntrySheet(context, initialEntry: entry),
@@ -471,6 +477,7 @@ class HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
+                  ],
                 ],
               ),
       ),
@@ -480,10 +487,6 @@ class HomeScreenState extends State<HomeScreen> {
           !timerBeforeRecentWork) ...[
         const SizedBox(height: Space.s3),
         focusTimer,
-      ],
-      if ((compact || shortViewport) && canLogForDay) ...[
-        const SizedBox(height: Space.s4),
-        quickLog,
       ],
     ];
     final body = SafeArea(
@@ -622,131 +625,169 @@ class HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _SmartPreset {
-  const _SmartPreset({
-    required this.title,
-    required this.project,
-    required this.category,
-    required this.duration,
-  });
-
-  final String title;
-  final String project;
-  final String category;
-  final Duration duration;
+String _datedLabel(DateTime date, DateTime today, {bool forLogging = false}) {
+  final day = '${shortMonth(date.month)} ${date.day}';
+  final absolute = date.year == today.year ? day : '$day, ${date.year}';
+  final relative = shortDayLabel(date, now: today);
+  if (relative == day) return forLogging ? 'For $absolute' : absolute;
+  return forLogging
+      ? 'For ${relative.toLowerCase()} · $absolute'
+      : '$relative · $absolute';
 }
 
-class _SmartPresetsSection extends StatefulWidget {
+typedef _SmartPreset = ({
+  String title,
+  String project,
+  String category,
+  Duration duration,
+});
+
+class _SmartPresetsSection extends StatelessWidget {
   const _SmartPresetsSection({
     required this.presets,
+    required this.target,
+    required this.saving,
     required this.onTapPreset,
-    required this.onLongPressPreset,
+    required this.onEditPreset,
   });
 
   final List<_SmartPreset> presets;
+  final String target;
+  final bool saving;
   final ValueChanged<_SmartPreset> onTapPreset;
-  final ValueChanged<_SmartPreset> onLongPressPreset;
-
-  @override
-  State<_SmartPresetsSection> createState() => _SmartPresetsSectionState();
-}
-
-class _SmartPresetsSectionState extends State<_SmartPresetsSection> {
-  Timer? _confirmationTimer;
-  String? _confirmedTitle;
-
-  void _log(_SmartPreset preset) {
-    widget.onTapPreset(preset);
-    _confirmationTimer?.cancel();
-    setState(() => _confirmedTitle = preset.title);
-    _confirmationTimer = Timer(const Duration(milliseconds: 400), () {
-      if (mounted) setState(() => _confirmedTitle = null);
-    });
-  }
-
-  @override
-  void dispose() {
-    _confirmationTimer?.cancel();
-    super.dispose();
-  }
+  final ValueChanged<_SmartPreset> onEditPreset;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final g = Theme.of(context).grove;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        Wrap(
+          spacing: Space.s2,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Icon(Icons.flash_on_rounded, size: 15, color: theme.grove.brand),
-            const SizedBox(width: 5),
-            Text(
-              'Quick log',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.appMutedInk,
-                fontSize: 13,
+            Semantics(
+              header: true,
+              child: Text(
+                'Quick log',
+                style: AppText.title3.copyWith(color: g.ink),
               ),
+            ),
+            Text(
+              saving ? 'Saving…' : target,
+              style: AppText.caption.copyWith(color: g.inkMuted),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: widget.presets.map((preset) {
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: SizedBox(
-                  width: MediaQuery.sizeOf(context).width < 360 ? 120 : 132,
-                  child: GroveCard(
-                    padding: const EdgeInsets.all(10),
-                    onTap: () => _log(preset),
-                    onLongPress: () => widget.onLongPressPreset(preset),
-                    child: Stack(
+        const SizedBox(height: Space.s2),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+            final equalShare =
+                (width - Space.s2 * (presets.length - 1)) / presets.length;
+            final cardWidth = presets.length == 1 || equalShare >= 185 * scale
+                ? equalShare
+                : math.min(width - Space.s6, 210 * scale);
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (index, preset) in presets.indexed) ...[
+                      if (index > 0) const SizedBox(width: Space.s2),
+                      SizedBox(
+                        width: cardWidth,
+                        child: _presetCard(context, preset),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _presetCard(BuildContext context, _SmartPreset preset) {
+    final g = Theme.of(context).grove;
+    final duration = formatEntryDuration(preset.duration);
+    final large = MediaQuery.textScalerOf(context).scale(13) >= 20;
+    void edit() => onEditPreset(preset);
+    return Material(
+      color: g.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.sm),
+        side: BorderSide(color: g.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              label:
+                  'Log ${preset.title}, $duration, ${preset.project}, ${preset.category}. $target',
+              child: InkWell(
+                onTap: saving ? null : () => onTapPreset(preset),
+                onLongPress: edit,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 0, 10),
+                  child: ExcludeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        Text(
+                          '+ ${preset.title}',
+                          maxLines: large ? 3 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.label.copyWith(color: g.ink),
+                        ),
+                        const SizedBox(height: Space.s1),
+                        Wrap(
+                          spacing: Space.s2,
                           children: [
-                            Icon(
-                              categoryIcon(preset.category),
-                              size: 20,
-                              color: theme.grove.brand,
-                            ),
-                            const SizedBox(height: 4),
                             Text(
-                              '+ ${preset.title}',
+                              duration,
+                              style: AppText.label.copyWith(color: g.brand),
+                            ),
+                            Text(
+                              preset.category,
+                              style: AppText.caption.copyWith(
+                                color: g.inkMuted,
+                              ),
+                            ),
+                            Text(
+                              preset.project,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppText.label,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              formatDuration(preset.duration),
                               style: AppText.caption.copyWith(
-                                color: theme.grove.inkMuted,
+                                color: g.inkMuted,
                               ),
                             ),
                           ],
                         ),
-                        if (_confirmedTitle == preset.title)
-                          Positioned(
-                            top: 0,
-                            right: 0,
-                            child: Icon(
-                              Icons.check_circle_rounded,
-                              size: 24,
-                              color: theme.grove.brand,
-                            ),
-                          ),
                       ],
                     ),
                   ),
                 ),
-              );
-            }).toList(),
+              ),
+            ),
           ),
-        ),
-      ],
+          IconButton(
+            tooltip: 'Edit before logging ${preset.title}',
+            onPressed: edit,
+            icon: Icon(Icons.edit_outlined, size: 19, color: g.brand),
+            style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -804,7 +845,8 @@ class _WeekDayStrip extends StatelessWidget {
               button: true,
               selected: isSelected,
               excludeSemantics: true,
-              label: '${shortDayLabel(day)}${isFuture ? ', upcoming' : ''}',
+              label:
+                  '${shortDayLabel(day, now: today)}${isFuture ? ', upcoming' : ''}',
               value: '${formatDuration(Duration(minutes: dayMinutes))} logged',
               onTap: () => onSelectDay(day),
               child: InkWell(
@@ -1290,95 +1332,107 @@ ButtonStyle _compactSecondaryButton(BuildContext context) {
 
 class _DaySummary extends StatelessWidget {
   const _DaySummary({
-    required this.dayLabel,
     required this.dayMinutes,
     required this.entryCount,
     required this.weekMinutes,
     required this.goalHours,
-    required this.dense,
     required this.onOpenInsights,
   });
 
-  final String dayLabel;
   final int dayMinutes;
   final int entryCount;
   final int weekMinutes;
   final int goalHours;
-  final bool dense;
   final VoidCallback? onOpenInsights;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final g = theme.grove;
-    final goalMinutes = goalHours * 60;
-    final hasGoal = goalMinutes > 0;
-    final progress = hasGoal
-        ? (weekMinutes / goalMinutes).clamp(0.0, 1.0).toDouble()
-        : 0.0;
+    final hasGoal = goalHours > 0;
     final weekTotal = formatDuration(Duration(minutes: weekMinutes));
     final weeklyLabel = hasGoal ? 'Weekly Goal' : 'This week';
     final weeklyText = hasGoal ? '$weekTotal / ${goalHours}h' : weekTotal;
     final large = MediaQuery.textScalerOf(context).scale(13) >= 20;
-    final goal = GroveCard(
-      radius: Radii.sm,
-      padding: EdgeInsets.fromLTRB(14, dense ? 10 : 13, 14, dense ? 11 : 14),
+    final goal = InkWell(
+      borderRadius: BorderRadius.circular(Radii.sm),
       onTap: onOpenInsights,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: Space.s3,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.s2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(weeklyLabel, style: AppText.label.copyWith(color: g.ink)),
-              Text(weeklyText, style: AppText.label.copyWith(color: g.brand)),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Space.s2,
+                runSpacing: 2,
+                children: [
+                  Text(
+                    weeklyLabel,
+                    style: AppText.label.copyWith(color: g.inkMuted),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          weeklyText,
+                          style: AppText.label.copyWith(color: g.brand),
+                        ),
+                      ),
+                      if (onOpenInsights != null)
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: g.brand,
+                          size: 18,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+              if (hasGoal) ...[
+                const SizedBox(height: Space.s2),
+                LinearProgressIndicator(
+                  value: (weekMinutes / (goalHours * 60)).clamp(0.0, 1.0),
+                  minHeight: 4,
+                  borderRadius: BorderRadius.circular(4),
+                  color: g.brandFill,
+                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                  semanticsLabel: weeklyLabel,
+                ),
+              ],
             ],
           ),
-          if (hasGoal) ...[
-            const SizedBox(height: Space.s3),
-            LinearProgressIndicator(
-              value: progress,
-              minHeight: 4,
-              borderRadius: BorderRadius.circular(4),
-              color: g.brandFill,
-              backgroundColor: theme.colorScheme.surfaceContainerHighest,
-              semanticsLabel: weeklyLabel,
-            ),
-          ],
-        ],
+        ),
       ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          dayLabel.toUpperCase(),
-          style: AppText.eyebrow.copyWith(color: g.inkMuted),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: Space.s3,
+          children: [
+            AnimatedCount(
+              key: const ValueKey('editorial-daily-time'),
+              value: dayMinutes,
+              format: (value) =>
+                  formatDuration(Duration(minutes: value.round())),
+              style: (large ? AppText.numeralL : AppText.numeralXL).copyWith(
+                color: g.ink,
+              ),
+            ),
+            Text(
+              '$entryCount ${entryCount == 1 ? 'entry' : 'entries'} logged',
+              style: AppText.caption.copyWith(color: g.inkMuted),
+            ),
+          ],
         ),
         const SizedBox(height: Space.s1),
-        AnimatedCount(
-          key: const ValueKey('editorial-daily-time'),
-          value: dayMinutes,
-          format: (value) => formatDuration(Duration(minutes: value.round())),
-          style: AppText.numeralXL.copyWith(
-            color: g.ink,
-            fontSize: large
-                ? 43
-                : dense
-                ? 48
-                : 60,
-            height: 1.07,
-          ),
-        ),
-        const SizedBox(height: Space.s1),
-        Text(
-          '$entryCount ${entryCount == 1 ? 'entry' : 'entries'}',
-          style: AppText.caption.copyWith(color: g.inkMuted),
-        ),
-        const SizedBox(height: Space.s4),
         if (onOpenInsights == null)
           goal
         else
@@ -1391,29 +1445,24 @@ class _DaySummary extends StatelessWidget {
 class _Header extends StatelessWidget {
   const _Header({
     required this.date,
-    required this.isToday,
+    required this.today,
     required this.onBackToToday,
   });
 
   final DateTime date;
-  final bool isToday;
+  final DateTime today;
   final VoidCallback onBackToToday;
 
   @override
   Widget build(BuildContext context) {
     final g = Theme.of(context).grove;
-    final largeText = MediaQuery.textScalerOf(context).scale(13) >= 20;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Icon(Icons.task_alt_rounded, color: g.brand, size: 17),
-            const SizedBox(width: Space.s2),
-            Text('GROVE', style: AppText.eyebrow.copyWith(color: g.brand)),
-          ],
-        ),
-        const SizedBox(height: Space.s2),
+        if (MediaQuery.sizeOf(context).width >= 600) ...[
+          Text('GROVE', style: AppText.eyebrow.copyWith(color: g.brand)),
+          const SizedBox(height: Space.s2),
+        ],
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -1423,16 +1472,13 @@ class _Header extends StatelessWidget {
             Semantics(
               header: true,
               child: Text(
-                isToday ? 'Today' : shortDayLabel(date),
-                style: AppText.title1.copyWith(
-                  color: g.ink,
-                  fontSize: largeText ? 28 : 34,
-                ),
+                shortDayLabel(date, now: today),
+                style: AppText.title1.copyWith(color: g.ink),
               ),
             ),
-            if (isToday)
+            if (date == today)
               Text(
-                _formatDate(date),
+                '${shortWeekday(date.weekday)}, ${shortMonth(date.month)} ${date.day}',
                 style: AppText.caption.copyWith(color: g.inkMuted),
               )
             else
@@ -1445,74 +1491,39 @@ class _Header extends StatelessWidget {
       ],
     );
   }
-
-  String _formatDate(DateTime value) {
-    const weekdays = <String>[
-      'Monday',
-      'Tuesday',
-      'Wednesday',
-      'Thursday',
-      'Friday',
-      'Saturday',
-      'Sunday',
-    ];
-    const months = <String>[
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ];
-    return '${weekdays[value.weekday - 1].substring(0, 3)}, ${months[value.month - 1].substring(0, 3)} ${value.day}';
-  }
 }
 
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({
     required this.title,
     required this.actionLabel,
-    this.trailingSubtitle,
     required this.onPressed,
   });
 
   final String title;
   final String actionLabel;
-  final Widget? trailingSubtitle;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Space.s2,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.titleLarge),
-              ?trailingSubtitle,
-            ],
-          ),
+        Semantics(
+          header: true,
+          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
         ),
-        TextButton(
+        TextButton.icon(
           onPressed: onPressed,
           style: TextButton.styleFrom(
             foregroundColor: Theme.of(context).grove.brand,
             padding: EdgeInsets.zero,
           ),
-          child: Row(
-            children: [
-              Text(actionLabel),
-              const SizedBox(width: 3),
-              const Icon(Icons.arrow_forward_rounded, size: 16),
-            ],
-          ),
+          iconAlignment: IconAlignment.end,
+          label: Text(actionLabel),
+          icon: const Icon(Icons.arrow_forward_rounded, size: 16),
         ),
       ],
     );

@@ -225,6 +225,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('home-entry-saved-1')), findsOneWidget);
+    expect(repository.snapshot!.entries!.single.title, 'Shipped the build');
   });
 
   testWidgets('loads a saved workspace and persists entry changes', (
@@ -356,6 +357,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Projects'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Projects').hitTestable());
     await tester.pumpAndSettle();
     final addProjectTile = find.ancestor(
       of: find.text('Add project'),
@@ -581,8 +586,8 @@ void main() {
     addTearDown(tester.view.reset);
 
     final repository = _FakeGroveRepository(
-      snapshot: const WorkspaceSnapshot(
-        entries: [],
+      snapshot: WorkspaceSnapshot(
+        entries: [_entry(id: 'previous', title: 'Daily standup', daysAgo: 1)],
         projects: ['Grove'],
         isInitialized: true,
       ),
@@ -590,13 +595,13 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    final presetFinder = find.textContaining('Daily standup');
+    final presetFinder = find.text('+ Daily standup');
     expect(presetFinder, findsOneWidget);
     await tester.tap(presetFinder);
     await tester.pumpAndSettle();
 
     expect(repository.saveWorkspaceCalls, 1);
-    expect(repository.snapshot?.entries?.length, 1);
+    expect(repository.snapshot?.entries?.length, 2);
     expect(repository.snapshot?.entries?.first.title, 'Daily standup');
   });
 
@@ -719,6 +724,10 @@ void main() {
     await tester.tap(find.byIcon(Icons.tune_outlined));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Data & backup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Data & backup').hitTestable());
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Local backups'),
       300,
@@ -727,7 +736,7 @@ void main() {
 
     expect(find.text('Local backups'), findsOneWidget);
     expect(
-      find.text('Automatic daily snapshots, newest 5 kept'),
+      find.textContaining('Up to 5'),
       findsOneWidget,
     );
   });

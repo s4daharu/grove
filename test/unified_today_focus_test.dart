@@ -114,8 +114,14 @@ void main() {
       await tester.tap(focus);
       await tester.pumpAndSettle();
       expect(find.byType(FocusSessionPage), findsOneWidget);
-      expect(find.byTooltip('Pause').hitTestable(), findsOneWidget);
-      expect(find.byTooltip('Log session').hitTestable(), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, 'Pause').hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(FilledButton, 'Review & log').hitTestable(),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -187,22 +193,28 @@ void main() {
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
           Theme.of(context).grove.canvas,
         );
-        final pause = find.byTooltip('Pause');
+        final pause = find.widgetWithText(FilledButton, 'Pause');
         await tester.scrollUntilVisible(
           pause.hitTestable(),
           120,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        for (final label in ['Pause', 'Log session', 'Discard session']) {
-          final button = find.byTooltip(label);
+        for (final button in [
+          pause,
+          find.widgetWithText(FilledButton, 'Review & log'),
+          find.byTooltip('Focus actions'),
+        ]) {
           expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
         }
         expect(tester.takeException(), isNull);
         await tester.tap(pause);
         await tester.pumpAndSettle();
         expect(workspace.running, isFalse);
-        expect(find.byTooltip('Resume').hitTestable(), findsOneWidget);
+        expect(
+          find.widgetWithText(FilledButton, 'Resume').hitTestable(),
+          findsOneWidget,
+        );
         expect(find.text('2:03:01'), findsOneWidget);
       },
     );

@@ -173,6 +173,10 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.tune_outlined));
     await advance();
+    await tester.ensureVisible(find.text('Data & backup'));
+    await advance();
+    await tester.tap(find.text('Data & backup').hitTestable());
+    await advance();
     final restore = find.text('Restore workspace');
     await tester.ensureVisible(restore);
     await advance();

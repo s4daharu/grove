@@ -8,11 +8,11 @@ import '../screens/workspace_controller.dart';
 import '../theme/app_theme.dart';
 import '../theme/timer_display.dart';
 import 'ui/category_pill.dart';
-import 'ui/chip_row.dart';
 import 'ui/project_picker.dart';
 import 'ui/duration_stepper.dart';
 import 'ui/discard_review_sheet.dart';
 import 'ui/form_choice_chip.dart';
+import 'work_entry_tile.dart' show formatDuration;
 
 /// All editor entry points use this route so drag dismissal, not just system
 /// back and barrier taps, respects the editor's PopScope.
@@ -111,12 +111,17 @@ class WorkEntryEditor extends StatefulWidget {
 class _WorkEntryEditorState extends State<WorkEntryEditor> {
   final _formKey = GlobalKey<FormState>();
   final _titleField = GlobalKey<FormFieldState<String>>();
+  final _hoursFocus = FocusNode();
   final _hoursField = GlobalKey<FormFieldState<String>>();
   final _minutesField = GlobalKey<FormFieldState<String>>();
+  final _secondsField = GlobalKey<FormFieldState<String>>();
   late final TextEditingController _titleController;
   late final TextEditingController _projectController;
   late final TextEditingController _hoursController;
   late final TextEditingController _minutesController;
+  // Imported entries can carry seconds; editing the title must not round them.
+  late final TextEditingController? _secondsController;
+  late bool _editingTime;
   late final TextEditingController _noteController;
   late String _category;
   late DateTime _date;
@@ -129,6 +134,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     _projectController.text,
     _hoursController.text,
     _minutesController.text,
+    _secondsController?.text,
     _noteController.text,
     _category,
     _date.toIso8601String(),
@@ -174,6 +180,11 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     _minutesController = TextEditingController(
       text: '${entry?.duration.inMinutes.remainder(60) ?? 0}'.padLeft(2, '0'),
     );
+    final seconds = entry?.duration.inSeconds.remainder(60) ?? 0;
+    _secondsController = seconds == 0
+        ? null
+        : TextEditingController(text: '$seconds');
+    _editingTime = _totalSeconds <= 0;
     _noteController = TextEditingController(text: entry?.note ?? '');
     _category = workCategories.contains(entry?.category)
         ? entry!.category
@@ -193,6 +204,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
       _projectController,
       _hoursController,
       _minutesController,
+      ?_secondsController,
       _noteController,
     ]) {
       controller.addListener(_onFormChanged);
@@ -207,8 +219,10 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
   void dispose() {
     _titleController.dispose();
     _projectController.dispose();
+    _hoursFocus.dispose();
     _hoursController.dispose();
     _minutesController.dispose();
+    _secondsController?.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -308,30 +322,37 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     );
   }
 
+  void _revealFirstError() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _allowPop) return;
+      for (final field in [
+        _titleField,
+        _hoursField,
+        _minutesField,
+        _secondsField,
+      ]) {
+        final fieldContext = field.currentContext;
+        if (fieldContext != null && field.currentState?.hasError == true) {
+          Scrollable.ensureVisible(
+            fieldContext,
+            alignment: 0.15,
+            duration: Motion.duration(context),
+          );
+          break;
+        }
+      }
+    });
+  }
+
   void _submit() {
     if (_allowPop) return;
     if (!_formKey.currentState!.validate()) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _allowPop) return;
-        for (final field in [_titleField, _hoursField, _minutesField]) {
-          final fieldContext = field.currentContext;
-          if (fieldContext != null && field.currentState?.hasError == true) {
-            Scrollable.ensureVisible(
-              fieldContext,
-              alignment: 0.15,
-              duration: Motion.duration(context),
-            );
-            break;
-          }
-        }
-      });
+      _revealFirstError();
       return;
     }
 
     HapticFeedback.selectionClick();
-    final hours = int.tryParse(_hoursController.text) ?? 0;
-    final minutes = int.tryParse(_minutesController.text) ?? 0;
-    final calculatedDuration = Duration(hours: hours, minutes: minutes);
+    final calculatedDuration = Duration(seconds: _totalSeconds);
 
     setState(() => _allowPop = true);
     final result =
@@ -361,9 +382,6 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final currentMinutes =
-        (int.tryParse(_hoursController.text) ?? 0) * 60 +
-        (int.tryParse(_minutesController.text) ?? 0);
     final form = Form(
       key: _formKey,
       child: Column(
@@ -406,7 +424,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
           TextFormField(
             key: _titleField,
             controller: _titleController,
-            autofocus: !_isEditing,
+            autofocus: widget.entry == null,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (_) => _submit(),
@@ -421,94 +439,11 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
           const SizedBox(height: 12),
           Text('Time spent', style: theme.textTheme.labelLarge),
           const SizedBox(height: 7),
-          DurationStepper(
-            minutes: currentMinutes,
-            onChanged: (minutes) => _setDuration(minutes ~/ 60, minutes % 60),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  key: _hoursField,
-                  controller: _hoursController,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Hours',
-                    isDense: true,
-                  ),
-                  validator: _hoursValidator,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextFormField(
-                  key: _minutesField,
-                  controller: _minutesController,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Minutes',
-                    isDense: true,
-                  ),
-                  validator: _minutesValidator,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _DurationChip(
-                  label: '15m',
-                  selected: currentMinutes == 15,
-                  onTap: () => _setDuration(0, 15),
-                ),
-                _DurationChip(
-                  label: '30m',
-                  selected: currentMinutes == 30,
-                  onTap: () => _setDuration(0, 30),
-                ),
-                _DurationChip(
-                  label: '45m',
-                  selected: currentMinutes == 45,
-                  onTap: () => _setDuration(0, 45),
-                ),
-                _DurationChip(
-                  label: '1h',
-                  selected: currentMinutes == 60,
-                  onTap: () => _setDuration(1, 0),
-                ),
-                _DurationChip(
-                  label: '1h 30m',
-                  selected: currentMinutes == 90,
-                  onTap: () => _setDuration(1, 30),
-                ),
-                _DurationChip(
-                  label: '2h',
-                  selected: currentMinutes == 120,
-                  onTap: () => _setDuration(2, 0),
-                ),
-                _DurationChip(
-                  label: '3h',
-                  selected: currentMinutes == 180,
-                  onTap: () => _setDuration(3, 0),
-                ),
-                _DurationChip(
-                  label: '4h',
-                  selected: currentMinutes == 240,
-                  onTap: () => _setDuration(4, 0),
-                ),
-              ],
-            ),
-          ),
+          if (_editingTime) _customDuration() else _durationPicker(),
           const SizedBox(height: 12),
           Text('Category', style: theme.textTheme.labelLarge),
-          ChipRow(
-            selectedIndex: workCategories.indexOf(_category),
+          Wrap(
+            spacing: Space.s2,
             children: [
               for (final category in workCategories)
                 CategoryPill(
@@ -591,31 +526,139 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     );
   }
 
-  String? _hoursValidator(String? value) {
-    final hours = int.tryParse(value ?? '');
-    if (hours == null || hours < 0) return 'Use a whole number';
-    final minutes = int.tryParse(_minutesController.text) ?? 0;
-    if (hours == 0 && minutes <= 0) {
-      return 'Add some time';
+  static const _maxSeconds =
+      0x7fffffffffffffff ~/ Duration.microsecondsPerSecond;
+
+  int get _totalSeconds =>
+      (int.tryParse(_hoursController.text, radix: 10) ?? 0) *
+          Duration.secondsPerHour +
+      (int.tryParse(_minutesController.text, radix: 10) ?? 0) *
+          Duration.secondsPerMinute +
+      (int.tryParse(_secondsController?.text ?? '0', radix: 10) ?? 0);
+
+  String? _validateTime(String? value, {required bool checkTotal}) {
+    final part = int.tryParse(value ?? '', radix: 10);
+    if (part == null || part < 0) return 'Use a whole number';
+    // Check before constructing a Duration so large pasted values cannot wrap.
+    if (part > _maxSeconds || (checkTotal && _totalSeconds > _maxSeconds)) {
+      return 'Time is too long';
     }
+    if (checkTotal && _totalSeconds == 0) return 'Add some time';
     return null;
   }
 
-  void _setDuration(int hours, int minutes) {
-    setState(() {
-      _hoursController.text = '$hours';
-      _minutesController.text = '$minutes'.padLeft(2, '0');
-    });
+  void _setDuration(Duration duration) {
+    _hoursController.text = '${duration.inHours}';
+    _minutesController.text = '${duration.inMinutes.remainder(60)}'.padLeft(
+      2,
+      '0',
+    );
+    _secondsController?.text = '${duration.inSeconds.remainder(60)}';
+    setState(() => _editingTime = false);
   }
 
-  String? _minutesValidator(String? value) {
-    final minutes = int.tryParse(value ?? '');
-    if (minutes == null || minutes < 0) return '0 or more';
-    final hours = int.tryParse(_hoursController.text) ?? 0;
-    if (hours == 0 && minutes <= 0) {
-      return 'Add some time';
+  void _finishCustom() {
+    for (final field in [_hoursField, _minutesField, _secondsField]) {
+      if (field.currentState?.validate() == false) {
+        _revealFirstError();
+        return;
+      }
     }
-    return null;
+    FocusScope.of(context).unfocus();
+    _setDuration(Duration(seconds: _totalSeconds));
+  }
+
+  Widget _customDuration() {
+    final fields = [
+      (key: _hoursField, controller: _hoursController, label: 'Hours'),
+      (key: _minutesField, controller: _minutesController, label: 'Minutes'),
+      if (_secondsController != null)
+        (key: _secondsField, controller: _secondsController, label: 'Seconds'),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gaps = Space.s3 * (fields.length - 1);
+        final width = (constraints.maxWidth - gaps) / fields.length;
+        final stack = width < MediaQuery.textScalerOf(context).scale(100);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Wrap(
+              spacing: Space.s3,
+              runSpacing: Space.s3,
+              children: [
+                for (final field in fields)
+                  SizedBox(
+                    width: stack ? constraints.maxWidth : width,
+                    child: TextFormField(
+                      key: field.key,
+                      controller: field.controller,
+                      keyboardType: TextInputType.number,
+                      textInputAction: field == fields.last
+                          ? TextInputAction.done
+                          : TextInputAction.next,
+                      onFieldSubmitted: field == fields.last
+                          ? (_) => _finishCustom()
+                          : null,
+                      focusNode: field == fields.first ? _hoursFocus : null,
+                      selectAllOnFocus: true,
+                      decoration: InputDecoration(
+                        labelText: field.label,
+                        errorMaxLines: 3,
+                        isDense: true,
+                      ),
+                      validator: (value) => _validateTime(
+                        value,
+                        checkTotal: field.key == _minutesField,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            TextButton(onPressed: _finishCustom, child: const Text('Done')),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _durationPicker() {
+    final duration = Duration(seconds: _totalSeconds);
+    final seconds = duration.inSeconds.remainder(60);
+    return Column(
+      children: [
+        DurationStepper(
+          minutes: duration.inMinutes,
+          seconds: seconds,
+          onCustomize: () {
+            setState(() => _editingTime = true);
+            _hoursFocus.requestFocus();
+          },
+          onChanged: (minutes) {
+            if (minutes * Duration.secondsPerMinute + seconds <= _maxSeconds) {
+              _setDuration(Duration(minutes: minutes, seconds: seconds));
+            }
+          },
+        ),
+        const SizedBox(height: Space.s1),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: Space.s2,
+          children: [
+            for (final minutes in const [15, 30, 45, 60, 90, 120, 180, 240])
+              GroveFormChoiceChip(
+                label: formatDuration(Duration(minutes: minutes)),
+                selected: duration == Duration(minutes: minutes),
+                showCheckmark: false,
+                onSelected: () {
+                  HapticFeedback.selectionClick();
+                  _setDuration(Duration(minutes: minutes));
+                },
+              ),
+          ],
+        ),
+      ],
+    );
   }
 }
 
@@ -642,7 +685,12 @@ class _EntryEditorViewport extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: visibleHeight * .92),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            6,
+            20,
+            math.max(16, MediaQuery.paddingOf(context).bottom),
+          ),
           child: LayoutBuilder(
             builder: (context, constraints) {
               // Keep Save fixed when there is room to edit. When the keyboard
@@ -687,30 +735,4 @@ class _EntryEditorViewport extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DurationChip extends StatelessWidget {
-  const _DurationChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: Space.s2),
-    child: GroveFormChoiceChip(
-      label: label,
-      selected: selected,
-      onSelected: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      showCheckmark: false,
-    ),
-  );
 }

@@ -52,10 +52,11 @@ class InsightsScreen extends StatefulWidget {
   final DateTime? now;
 
   @override
-  State<InsightsScreen> createState() => _InsightsScreenState();
+  State<InsightsScreen> createState() => InsightsScreenState();
 }
 
-class _InsightsScreenState extends State<InsightsScreen> {
+class InsightsScreenState extends State<InsightsScreen> {
+  final _scrollController = ScrollController();
   List<WorkEntry>? _queriedEntries;
   Object? _queryError;
   int _queryVersion = 0;
@@ -139,6 +140,19 @@ class _InsightsScreenState extends State<InsightsScreen> {
       _queryError = null;
       _refreshQuery();
     }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// The explicit link from Today should never reopen a historical week.
+  /// Regular tab switches still preserve browsing position.
+  void showCurrentWeek() {
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    if (_weekOffset != 0) _shiftWeek(-_weekOffset);
   }
 
   void _shiftWeek(int delta) {
@@ -238,7 +252,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final selectedPosition = donutSegments.indexWhere(
       (segment) => segment.label == _selectedBreakdownLabel,
     );
-    final selectedIndex = selectedPosition < 0 ? null : selectedPosition;
+    final selectedIndex = donutSegments.length < 2 || selectedPosition < 0
+        ? null
+        : selectedPosition;
 
     final view = SafeArea(
       bottom: false,
@@ -248,6 +264,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             maxWidth: MediaQuery.sizeOf(context).width >= 840 ? 1200 : 640,
           ),
           child: CustomScrollView(
+            controller: _scrollController,
             slivers: [
               GroveSliverHeader(
                 title: 'Insights',
@@ -292,6 +309,22 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       if (_queryError != null) ...[
                         const SizedBox(height: 12),
                         _InsightsQueryError(onRetry: _refreshQuery),
+                      ],
+                      if (summary.busiestDay case (
+                        final day,
+                        final minutes,
+                      )) ...[
+                        const SizedBox(height: Space.s2),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Space.s1,
+                          ),
+                          child: Text(
+                            'Busiest day: ${shortWeekday(day.weekday)} · '
+                            '${formatDuration(Duration(minutes: minutes))}',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
                       ],
                       const SizedBox(height: Space.s4),
                       _InsightSection(
@@ -368,7 +401,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           GroveCard(
                             child: Column(
                               children: [
-                                if (totalMinutes > 0) ...[
+                                if (totalMinutes > 0 &&
+                                    donutSegments.length > 1) ...[
                                   Semantics(
                                     label:
                                         'Time breakdown: ${donutSegments.map((segment) => '${segment.label}: ${formatDuration(Duration(minutes: segment.value))}').join(', ')}',
@@ -532,34 +566,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 18),
-                      Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).appForestLight,
-                          borderRadius: BorderRadius.circular(Radii.lg),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.lightbulb_outline_rounded,
-                              color: Theme.of(context).appForest,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                _insightText(categories, projects),
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      color: Theme.of(context).appForest,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -572,19 +578,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
     _viewSignature = signature;
     _cachedView = view;
     return view;
-  }
-
-  String _insightText(
-    List<MapEntry<String, int>> categories,
-    List<MapEntry<String, int>> projects,
-  ) {
-    if (categories.isEmpty) {
-      return 'Your first entry will give the week a starting point.';
-    }
-    if (_breakdownMode == _BreakdownMode.project && projects.isNotEmpty) {
-      return 'Most of your work went towards "${projects.first.key}". Keep up the momentum!';
-    }
-    return 'Most of your recorded time went to ${categories.first.key.toLowerCase()}. Keep the rhythm going.';
   }
 }
 
@@ -671,14 +664,18 @@ class _WeekSummary {
     var previousMinutes = 0;
     final categoryTotals = <String, int>{};
     final projectTotals = <String, int>{};
-    final days = <DateTime>{};
+    final minutesByDay = <DateTime, int>{};
     for (final entry in source) {
       final day = calendarDate(entry.date);
       if (!day.isBefore(start) && day.isBefore(visibleEnd)) {
         entries.add(entry);
         totalMinutes += entry.minutes;
         if (day.isBefore(comparisonEnd)) comparableMinutes += entry.minutes;
-        days.add(day);
+        minutesByDay.update(
+          day,
+          (value) => value + entry.minutes,
+          ifAbsent: () => entry.minutes,
+        );
         categoryTotals.update(
           entry.category,
           (value) => value + entry.minutes,
@@ -694,17 +691,24 @@ class _WeekSummary {
         previousMinutes += entry.minutes;
       }
     }
-    if (comparisonEnd.isAfter(start)) {
-      final prefix = inProgress
-          ? 'Through ${shortWeekday(_shiftDay(comparisonEnd, -1).weekday)}: '
-          : '';
-      comparison = _describeComparison(
-        comparableMinutes,
-        previousMinutes,
-        prefix,
+    if (comparisonEnd.isAfter(start) &&
+        (comparableMinutes > 0 || previousMinutes > 0)) {
+      comparison = (
+        period: inProgress
+            ? 'Through ${shortWeekday(_shiftDay(comparisonEnd, -1).weekday)} '
+                  '· same days last week'
+            : 'Compared with the previous week',
+        totals: _describeComparison(comparableMinutes, previousMinutes),
       );
     }
-    activeDays = days.length;
+    activeDays = minutesByDay.length;
+    if (activeDays > 1) {
+      final rankedDays = minutesByDay.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      if (rankedDays.first.value > rankedDays[1].value) {
+        busiestDay = (rankedDays.first.key, rankedDays.first.value);
+      }
+    }
     categories = categoryTotals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     projects = projectTotals.entries.toList()
@@ -712,22 +716,21 @@ class _WeekSummary {
   }
   final entries = <WorkEntry>[];
   int totalMinutes = 0, activeDays = 0;
-  String? comparison;
+  ({String period, String totals})? comparison;
+  (DateTime, int)? busiestDay;
   late final List<MapEntry<String, int>> categories, projects;
 }
 
-String? _describeComparison(int current, int previous, String prefix) {
-  if (previous == 0) {
-    if (current == 0) return null;
-    return prefix.isEmpty
-        ? 'No prior time logged'
-        : '${prefix}no prior time logged';
-  }
+String _describeComparison(int current, int previous) {
+  final totals =
+      '${formatDuration(Duration(minutes: current))} vs '
+      '${formatDuration(Duration(minutes: previous))}';
+  if (previous == 0) return totals;
   final difference = current - previous;
   final percent = (difference.abs() / previous * 100).round();
-  if (percent == 0) return '${prefix}0% change vs previous week';
+  if (percent == 0) return '$totals · 0% change';
   final direction = difference > 0 ? 'more' : 'less';
-  return '$prefix$percent% $direction than previous week';
+  return '$totals · $percent% $direction';
 }
 
 class _WeekdayPattern extends StatelessWidget {
@@ -764,6 +767,10 @@ class _WeekdayPattern extends StatelessWidget {
     ];
     final total = totals.fold(0, (sum, value) => sum + value);
     final maxMinutes = math.max(1, averages.reduce(math.max));
+    final localizations = MaterialLocalizations.of(context);
+    final period =
+        '${localizations.formatShortMonthDay(beginning)} – '
+        '${localizations.formatShortMonthDay(_shiftDay(end, -1))}';
     return GroveCard(
       child: total == 0
           ? Text(
@@ -771,7 +778,13 @@ class _WeekdayPattern extends StatelessWidget {
               style: theme.textTheme.bodyMedium,
             )
           : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  'Average per weekday · $period',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: Space.s2),
                 for (var day = 0; day < 7; day++)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -944,10 +957,8 @@ class _MonthCalendarState extends State<_MonthCalendar> {
           DateTime(gridStart.year, gridStart.month, gridStart.day + index),
     );
 
-    final largeType = _usesDayList(context);
-
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
         color: theme.appSurface,
         borderRadius: BorderRadius.circular(Radii.lg),
@@ -955,31 +966,34 @@ class _MonthCalendarState extends State<_MonthCalendar> {
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              IconButton(
-                onPressed: () => setState(() => _monthOffset++),
-                tooltip: 'Previous month',
-                icon: const Icon(Icons.chevron_left_rounded),
-              ),
-              Expanded(
-                child: Text(
-                  '${monthName(monthStart.month)} ${monthStart.year}',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.s3),
+            child: Row(
+              children: [
+                IconButton(
+                  onPressed: () => setState(() => _monthOffset++),
+                  tooltip: 'Previous month',
+                  icon: const Icon(Icons.chevron_left_rounded),
                 ),
-              ),
-              IconButton(
-                onPressed: _monthOffset == 0
-                    ? null
-                    : () => setState(() => _monthOffset--),
-                tooltip: 'Next month',
-                icon: Icon(
-                  Icons.chevron_right_rounded,
-                  color: _monthOffset == 0 ? theme.appLine : null,
+                Expanded(
+                  child: Text(
+                    '${monthName(monthStart.month)} ${monthStart.year}',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium,
+                  ),
                 ),
-              ),
-            ],
+                IconButton(
+                  onPressed: _monthOffset == 0
+                      ? null
+                      : () => setState(() => _monthOffset--),
+                  tooltip: 'Next month',
+                  icon: Icon(
+                    Icons.chevron_right_rounded,
+                    color: _monthOffset == 0 ? theme.appLine : null,
+                  ),
+                ),
+              ],
+            ),
           ),
           Text(
             activeDays == 0
@@ -989,78 +1003,99 @@ class _MonthCalendarState extends State<_MonthCalendar> {
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: Space.s3),
-          if (largeType) ...[
-            if (activeDays > 0)
-              for (var day = 1; day <= daysInMonth; day++)
-                if (minutesByDay[DateTime(
-                      monthStart.year,
-                      monthStart.month,
-                      day,
-                    )]
-                    case final minutes?)
-                  _DayBreakdownRow(
-                    day: DateTime(monthStart.year, monthStart.month, day),
-                    today: today,
-                    minutes: minutes,
-                    onOpenDay: widget.onOpenDay,
-                  ),
-          ] else ...[
-            const SizedBox(height: 2),
-            Row(
-              children: List.generate(7, (index) {
-                final weekday = ((gridStart.weekday - 1 + index) % 7) + 1;
-                return Expanded(
-                  child: Text(
-                    shortWeekday(weekday),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (_usesDayList(context) || constraints.maxWidth < 7 * 48) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.s3),
+                  child: Column(
+                    children: [
+                      for (var day = 1; day <= daysInMonth; day++)
+                        if (minutesByDay[DateTime(
+                              monthStart.year,
+                              monthStart.month,
+                              day,
+                            )]
+                            case final minutes?)
+                          _DayBreakdownRow(
+                            day: DateTime(
+                              monthStart.year,
+                              monthStart.month,
+                              day,
+                            ),
+                            today: today,
+                            minutes: minutes,
+                            onOpenDay: widget.onOpenDay,
+                          ),
+                    ],
                   ),
                 );
-              }),
-            ),
-            const SizedBox(height: 6),
-            for (var row = 0; row < cellCount ~/ 7; row++)
-              Row(
-                children: List.generate(7, (column) {
-                  final day = cells[row * 7 + column];
-                  return Expanded(
-                    child: _MonthDayCell(
-                      key: ValueKey(
-                        'month-day-${day.year}-${day.month}-${day.day}',
-                      ),
-                      day: day,
-                      today: today,
-                      minutes: minutesByDay[day] ?? 0,
-                      onOpenDay: widget.onOpenDay,
-                    ),
-                  );
-                }),
-              ),
-            const SizedBox(height: 12),
-            Semantics(
-              label:
-                  'Activity intensity, from no entries to four or more hours',
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              }
+
+              return Column(
                 children: [
-                  Text('Less', style: theme.textTheme.bodyMedium),
-                  const SizedBox(width: 8),
-                  for (final color in theme.grove.heatRamp)
-                    Container(
-                      width: 12,
-                      height: 12,
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      decoration: BoxDecoration(
-                        color: color,
-                        borderRadius: BorderRadius.circular(4),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: List.generate(7, (index) {
+                      final weekday = ((gridStart.weekday - 1 + index) % 7) + 1;
+                      return Expanded(
+                        child: Text(
+                          shortWeekday(weekday),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 6),
+                  for (var row = 0; row < cellCount ~/ 7; row++)
+                    Row(
+                      children: List.generate(7, (column) {
+                        final day = cells[row * 7 + column];
+                        return Expanded(
+                          child: _MonthDayCell(
+                            key: ValueKey(
+                              'month-day-${day.year}-${day.month}-${day.day}',
+                            ),
+                            day: day,
+                            today: today,
+                            minutes: minutesByDay[day] ?? 0,
+                            onOpenDay: widget.onOpenDay,
+                          ),
+                        );
+                      }),
+                    ),
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.s3),
+                    child: Semantics(
+                      label:
+                          'Activity intensity, from no entries to four or more hours',
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text('Less', style: theme.textTheme.bodyMedium),
+                          const SizedBox(width: 8),
+                          for (final color in theme.grove.heatRamp)
+                            Container(
+                              width: 12,
+                              height: 12,
+                              margin: const EdgeInsets.symmetric(horizontal: 2),
+                              decoration: BoxDecoration(
+                                color: color,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          const SizedBox(width: 8),
+                          Text('More', style: theme.textTheme.bodyMedium),
+                        ],
                       ),
                     ),
-                  const SizedBox(width: 8),
-                  Text('More', style: theme.textTheme.bodyMedium),
+                  ),
                 ],
-              ),
-            ),
-          ],
+              );
+            },
+          ),
         ],
       ),
     );
@@ -1080,13 +1115,6 @@ class _MonthDayCell extends StatelessWidget {
   final DateTime today;
   final int minutes;
   final ValueChanged<DateTime>? onOpenDay;
-
-  String get _compactMinutes {
-    if (minutes < 60) return '${minutes}m';
-    final hours = minutes / 60;
-    if (hours == hours.roundToDouble()) return '${hours.round()}h';
-    return '${hours.toStringAsFixed(1)}h';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1117,35 +1145,20 @@ class _MonthDayCell extends StatelessWidget {
           onTap: tappable ? () => onOpenDay!(day) : null,
           borderRadius: BorderRadius.circular(Radii.sm),
           child: Container(
-            constraints: BoxConstraints(
-              minHeight: 48 * MediaQuery.textScalerOf(context).scale(1),
-            ),
+            constraints: BoxConstraints(minHeight: 48),
             margin: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               color: backgroundColor,
               borderRadius: BorderRadius.circular(Radii.sm),
               border: isToday ? Border.all(color: base, width: 1.4) : null,
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '${day.day}',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontSize: AppText.chartDaySize,
-                    color: contentColor,
-                    fontWeight: isToday ? FontWeight.w800 : null,
-                  ),
-                ),
-                if (hasMinutes)
-                  Text(
-                    _compactMinutes,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontSize: AppText.chartCompactValueSize,
-                      color: contentColor,
-                    ),
-                  ),
-              ],
+            alignment: Alignment.center,
+            child: Text(
+              '${day.day}',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: contentColor,
+                fontWeight: isToday ? FontWeight.w800 : null,
+              ),
             ),
           ),
         ),
@@ -1861,7 +1874,7 @@ class _InsightsSummary extends StatelessWidget {
   final int entryCount;
   final int activeDays;
   final int goalHours;
-  final String? comparison;
+  final ({String period, String totals})? comparison;
   final bool isCurrentWeek;
 
   @override
@@ -1911,9 +1924,17 @@ class _InsightsSummary extends StatelessWidget {
               semanticsLabel: 'Weekly goal progress',
             ),
           ],
-          if (comparison != null) ...[
-            const SizedBox(height: Space.s2),
-            Text(comparison!, style: theme.textTheme.bodyMedium),
+          if (comparison case final comparison?) ...[
+            const SizedBox(height: Space.s3),
+            Text(comparison.period, style: theme.textTheme.bodyMedium),
+            Text(
+              comparison.totals,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: g.ink,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ],
           const SizedBox(height: Space.s4),
           Divider(height: 1, color: g.hairline),

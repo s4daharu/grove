@@ -202,6 +202,11 @@ void main() {
     await tester.tap(find.byIcon(Icons.tune_outlined));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Data & backup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Data & backup').hitTestable());
+    await tester.pumpAndSettle();
+
     Future<void> mergeFile() async {
       final restore = find.text('Restore workspace');
       await tester.ensureVisible(restore);
@@ -224,5 +229,35 @@ void main() {
     expect((await repository.load()).entries, hasLength(2));
     expect(repository.saves, 1);
     expect(find.text('Nothing new to merge'), findsOneWidget);
+  });
+
+  testWidgets('large-text users can review and cancel a file restoration', (
+    tester,
+  ) async {
+    final repository = _CountingRepository(
+      snapshot: _snapshot([_entry('1', 'Current version')]),
+    );
+    FilePicker.platform = _BackupPicker(
+      WorkspaceBackup.bytes(_snapshot([_entry('2', 'Incoming version')])),
+    );
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(GroveApp(repository: repository));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.pumpAndSettle();
+    for (final label in ['Data & backup', 'Restore workspace', 'Cancel']) {
+      final target = find.text(label);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target.hitTestable());
+      await tester.pumpAndSettle();
+    }
+    expect(repository.saves, 0);
+    expect(_titles(await repository.load()), {'1': 'Current version'});
+    expect(tester.takeException(), isNull);
   });
 }

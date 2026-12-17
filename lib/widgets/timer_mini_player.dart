@@ -47,11 +47,12 @@ class TimerMiniPlayer extends StatelessWidget {
       workspace.timerProject,
       workspace.timerCategory,
     ].where((detail) => detail.trim().isNotEmpty);
-    final stackTime = MediaQuery.textScalerOf(context).scale(13) >= 22;
-    final showChevron =
-        onOpenFocus != null &&
-        !stackTime &&
-        MediaQuery.sizeOf(context).width >= 360;
+    // On a short landscape phone a third row can take nearly all the
+    // remaining space. Use the extra width for the clock instead.
+    final size = MediaQuery.sizeOf(context);
+    final largeText = MediaQuery.textScalerOf(context).scale(13) >= 22;
+    final stackTime = largeText && !(size.width >= 480 && size.height < 480);
+    final showChevron = onOpenFocus != null && !largeText && size.width >= 360;
     final time = Text(
       formatLiveTimer(elapsed),
       maxLines: 1,

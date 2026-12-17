@@ -20,7 +20,6 @@ Widget _phone(WorkspaceController workspace, {double scale = 1.3}) =>
         child: child!,
       ),
       home: Scaffold(
-        extendBody: true,
         bottomNavigationBar: GroveNavBar(
           selectedIndex: 0,
           onSelect: (_) {},

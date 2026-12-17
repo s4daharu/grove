@@ -13,6 +13,12 @@ Future<DriveBackup?> showGoogleDriveBackupsSheet(
   required DriveBackupStore store,
   required Future<void> Function() onUpload,
 }) {
+  // Settings keeps this action unavailable in builds without a client ID.
+  // A direct caller must not trigger sign-in or a broken Connect prompt either.
+  if (store is GoogleDriveBackupService &&
+      !GoogleDriveBackupService.isConfigured) {
+    return Future.value(null);
+  }
   return showModalBottomSheet<DriveBackup>(
     context: context,
     showDragHandle: true,
@@ -100,6 +106,7 @@ class _DriveBackupsSheetState extends State<_DriveBackupsSheet> {
     final approved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Delete cloud backup?'),
         content: const Text(
           'This removes the selected backup from Google Drive. '
@@ -189,10 +196,6 @@ class _DriveBackupsSheetState extends State<_DriveBackupsSheet> {
               leading: const Icon(Icons.cloud_done_outlined),
               title: const Text('Google Drive connected'),
               subtitle: Text(email),
-              trailing: TextButton(
-                onPressed: _busy ? null : _disconnect,
-                child: const Text('Disconnect'),
-              ),
             ),
             Wrap(
               spacing: 10,
@@ -212,6 +215,10 @@ class _DriveBackupsSheetState extends State<_DriveBackupsSheet> {
                   onPressed: _busy ? null : _connect,
                   icon: const Icon(Icons.lock_reset_outlined),
                   label: const Text('Reconnect access'),
+                ),
+                TextButton(
+                  onPressed: _busy ? null : _disconnect,
+                  child: const Text('Disconnect'),
                 ),
               ],
             ),
