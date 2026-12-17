@@ -24,16 +24,16 @@ void main() {
 
         expect(
           theme.scaffoldBackgroundColor,
-          Color(dark ? 0xFF181B1F : 0xFFF7F6F2),
+          Color(dark ? 0xFF191D21 : 0xFFFAF9F4),
         );
-        expect(scheme.surface, Color(dark ? 0xFF20252A : 0xFFFFFEFB));
+        expect(scheme.surface, Color(dark ? 0xFF191D21 : 0xFFFAF9F4));
         expect(g.surfaceRaised, Color(dark ? 0xFF282E34 : 0xFFFFFFFF));
-        expect(scheme.primary, Color(dark ? 0xFF94B1C9 : 0xFF385D7A));
-        expect(scheme.onPrimary, Color(dark ? 0xFF172633 : 0xFFFAFCFF));
-        expect(scheme.primaryContainer, Color(dark ? 0xFF2C3C4A : 0xFFE2EBF2));
+        expect(scheme.primary, Color(dark ? 0xFF9BBBD6 : 0xFF365D7B));
+        expect(scheme.onPrimary, Color(dark ? 0xFF122434 : 0xFFFFFFFF));
+        expect(scheme.primaryContainer, Color(dark ? 0xFF263440 : 0xFFE8EEF0));
         expect(
           scheme.onPrimaryContainer,
-          Color(dark ? 0xFFCAE0F0 : 0xFF2C4D68),
+          Color(dark ? 0xFF9BBBD6 : 0xFF365D7B),
         );
         expect(theme.bottomSheetTheme.backgroundColor, g.surface);
         expect(theme.dialogTheme.backgroundColor, g.surface);
@@ -50,6 +50,15 @@ void main() {
         );
       },
     );
+
+    test('$mode calendar activity ramp progresses monotonically', () {
+      final ramp = buildAppTheme(brightness: brightness).grove.heatRamp;
+      for (var index = 1; index < ramp.length; index++) {
+        final current = ramp[index].computeLuminance();
+        final previous = ramp[index - 1].computeLuminance();
+        expect(current, dark ? greaterThan(previous) : lessThan(previous));
+      }
+    });
 
     test('$mode input outlines distinguish fields from decorative rules', () {
       final theme = buildAppTheme(brightness: brightness);

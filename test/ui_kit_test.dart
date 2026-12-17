@@ -42,10 +42,10 @@ void main() {
       try {
         const tabNames = ['Today', 'Timeline', 'Insights', 'Settings'];
         const selectedIcons = [
-          Icons.grid_view_rounded,
-          Icons.view_agenda_rounded,
-          Icons.insights_rounded,
-          Icons.tune_rounded,
+          Icons.home_rounded,
+          Icons.format_list_bulleted_rounded,
+          Icons.bar_chart_rounded,
+          Icons.settings_rounded,
         ];
         const logKey = ValueKey('log-work-button');
         for (var index = 0; index < tabNames.length; index++) {
@@ -69,29 +69,18 @@ void main() {
               .first;
           final context = tester.element(dock);
           final g = Theme.of(context).grove;
-          expect(material.color, g.surfaceRaised);
-          expect(
-            (material.shape! as RoundedRectangleBorder).side.color,
-            g.hairline,
-          );
-          expect(material.elevation, dark ? 0 : 3);
+          expect(material.color, g.canvas);
+          expect((material.shape! as Border).top.color, g.hairline);
+          expect(material.elevation, 0);
           final selected = find.byIcon(selectedIcons[index]);
-          expect(tester.widget<Icon>(selected).color, g.onBrandSoft);
-          expect(
-            tester.widget<Text>(find.text(tabNames[index])).style!.color,
-            g.onBrandSoft,
-          );
-          final selectedPill = tester.widget<AnimatedContainer>(
-            find.ancestor(
-              of: selected,
-              matching: find.byType(AnimatedContainer),
-            ),
-          );
-          final fill = selectedPill.decoration! as BoxDecoration;
-          expect(fill.color, g.brandSoft);
-          expect((fill.border! as Border).top.color, g.selectionOutline);
+          expect(tester.widget<Icon>(selected).color, g.brand);
+          final label = tester.widget<Text>(find.text(tabNames[index]));
+          expect(label.style!.color, g.brand);
+          expect(label.style!.fontWeight, FontWeight.w700);
           final unselected = find.byIcon(
-            index == 0 ? Icons.view_agenda_outlined : Icons.grid_view_outlined,
+            index == 0
+                ? Icons.format_list_bulleted_outlined
+                : Icons.home_outlined,
           );
           expect(tester.widget<Icon>(unselected).color, g.inkMuted);
           final log = tester.widget<IconButton>(find.byKey(logKey));

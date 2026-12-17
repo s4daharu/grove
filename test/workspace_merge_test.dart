@@ -199,7 +199,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Data & backup'));
@@ -247,7 +247,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
     for (final label in ['Data & backup', 'Restore workspace', 'Cancel']) {
       final target = find.text(label);

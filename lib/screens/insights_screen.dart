@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
-import '../widgets/ui/grove_card.dart';
+import '../widgets/ui/ledger_duration.dart';
+import '../widgets/ui/ledger_progress.dart';
 import '../widgets/ui/grove_sliver_header.dart';
 import '../widgets/ui/segmented_pill.dart';
-import '../widgets/animated_count.dart';
 import '../widgets/ui/inline_banner.dart';
 import '../widgets/activity_heatmap.dart';
 import '../widgets/donut_chart.dart';
@@ -329,199 +329,96 @@ class InsightsScreenState extends State<InsightsScreen> {
                       const SizedBox(height: Space.s4),
                       _InsightSection(
                         children: [
-                          GroveCard(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.baseline,
-                                  textBaseline: TextBaseline.alphabetic,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        'Daily rhythm',
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.titleLarge,
-                                      ),
-                                    ),
-                                    const SizedBox(width: Space.s2),
-                                    Expanded(
-                                      child: Text(
-                                        'Hours logged',
-                                        textAlign: TextAlign.end,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodyMedium,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: Space.s2),
-                                _WeeklyChart(
-                                  entries: weekEntries,
-                                  weekStart: _weekStart,
-                                  now: _effectiveNow,
-                                  onTapDay: _openDay,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 30),
-                      _InsightSection(
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: Space.s2,
                             children: [
                               Text(
-                                'Where time went',
-                                style: Theme.of(context).textTheme.titleLarge,
+                                'Daily rhythm',
+                                style: AppText.ledgerSection.copyWith(
+                                  color: g.ink,
+                                ),
                               ),
-                              const SizedBox(height: 12),
-                              SegmentedPill<_BreakdownMode>(
-                                options: const {
-                                  _BreakdownMode.category: 'Category',
-                                  _BreakdownMode.project: 'Project',
-                                },
-                                value: _breakdownMode,
-                                onChanged: (selected) {
-                                  HapticFeedback.selectionClick();
-                                  setState(() {
-                                    _breakdownMode = selected;
-                                    _selectedBreakdownLabel = null;
-                                  });
-                                },
+                              Text(
+                                'Hours logged',
+                                style: Theme.of(context).textTheme.bodyMedium,
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
-                          GroveCard(
-                            child: Column(
-                              children: [
-                                if (totalMinutes > 0 &&
-                                    donutSegments.length > 1) ...[
-                                  Semantics(
-                                    label:
-                                        'Time breakdown: ${donutSegments.map((segment) => '${segment.label}: ${formatDuration(Duration(minutes: segment.value))}').join(', ')}',
-                                    child: DonutChart(
-                                      segments: donutSegments,
-                                      totalMinutes: totalMinutes,
-                                      selectedIndex: selectedIndex,
-                                      onSegmentSelected: (index) {
-                                        HapticFeedback.selectionClick();
-                                        setState(
-                                          () => _selectedBreakdownLabel =
-                                              index == null
-                                              ? null
-                                              : donutSegments[index].label,
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                  const SizedBox(height: 18),
-                                  const Divider(height: 1),
-                                  const SizedBox(height: 16),
-                                ],
-                                _breakdownMode == _BreakdownMode.category
-                                    ? (categories.isEmpty
-                                          ? Text(
-                                              'Log a few entries to see your category breakdown.',
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.bodyMedium,
-                                            )
-                                          : Column(
-                                              children: categories
-                                                  .asMap()
-                                                  .entries
-                                                  .map(
-                                                    (entry) => Padding(
-                                                      padding:
-                                                          const EdgeInsets.only(
-                                                            bottom: 15,
-                                                          ),
-                                                      child: _CategoryRow(
-                                                        category:
-                                                            entry.value.key,
-                                                        minutes:
-                                                            entry.value.value,
-                                                        totalMinutes:
-                                                            totalMinutes,
-                                                        isSelected:
-                                                            selectedIndex ==
-                                                            entry.key,
-                                                        onTap: _openBreakdown(
-                                                          category:
-                                                              entry.value.key,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  )
-                                                  .toList(),
-                                            ))
-                                    : (projects.isEmpty
-                                          ? Text(
-                                              'Log a few entries to see your project breakdown.',
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.bodyMedium,
-                                            )
-                                          : Column(
-                                              children: projects
-                                                  .asMap()
-                                                  .entries
-                                                  .map(
-                                                    (entry) => Padding(
-                                                      padding:
-                                                          const EdgeInsets.only(
-                                                            bottom: 15,
-                                                          ),
-                                                      child: _ProjectRow(
-                                                        project:
-                                                            entry.value.key,
-                                                        minutes:
-                                                            entry.value.value,
-                                                        totalMinutes:
-                                                            totalMinutes,
-                                                        color:
-                                                            projectColors[entry
-                                                                    .key %
-                                                                projectColors
-                                                                    .length],
-                                                        isSelected:
-                                                            selectedIndex ==
-                                                            entry.key,
-                                                        onTap: _openBreakdown(
-                                                          project:
-                                                              entry.value.key,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  )
-                                                  .toList(),
-                                            )),
-                              ],
-                            ),
+                          const SizedBox(height: Space.s2),
+                          _WeeklyChart(
+                            entries: weekEntries,
+                            weekStart: _weekStart,
+                            now: _effectiveNow,
+                            onTapDay: _openDay,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 30),
+                      const SizedBox(height: Space.s4),
+                      _InsightSection(
+                        children: [
+                          _BreakdownHeader(
+                            mode: _breakdownMode,
+                            onChanged: (selected) {
+                              setState(() {
+                                _breakdownMode = selected;
+                                _selectedBreakdownLabel = null;
+                              });
+                            },
+                          ),
+                          const SizedBox(height: Space.s2),
+                          if (donutSegments.isEmpty)
+                            Text(
+                              'Log a few entries to see your ${_breakdownMode.name} breakdown.',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          for (final (index, segment) in donutSegments.indexed)
+                            _LedgerBreakdownRow(
+                              segment: segment,
+                              totalMinutes: totalMinutes,
+                              isSelected: selectedIndex == index,
+                              isCategory:
+                                  _breakdownMode == _BreakdownMode.category,
+                              onTap: _breakdownMode == _BreakdownMode.category
+                                  ? _openBreakdown(category: segment.label)
+                                  : _openBreakdown(project: segment.label),
+                            ),
+                          if (totalMinutes > 0 && donutSegments.length > 1) ...[
+                            const SizedBox(height: Space.s4),
+                            Semantics(
+                              label:
+                                  'Time breakdown: ${donutSegments.map((segment) => '${segment.label}: ${formatDuration(Duration(minutes: segment.value))}').join(', ')}',
+                              child: DonutChart(
+                                segments: donutSegments,
+                                totalMinutes: totalMinutes,
+                                selectedIndex: selectedIndex,
+                                onSegmentSelected: (index) {
+                                  HapticFeedback.selectionClick();
+                                  setState(
+                                    () =>
+                                        _selectedBreakdownLabel = index == null
+                                        ? null
+                                        : donutSegments[index].label,
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: Space.s5),
                       _InsightSection(
                         children: [
                           Text(
                             'Trend · last 4 weeks',
-                            style: Theme.of(context).textTheme.titleLarge,
+                            style: AppText.ledgerSection.copyWith(color: g.ink),
                           ),
                           const SizedBox(height: 12),
-                          GroveCard(
-                            child: _TrendChart(
-                              entries: _queriedEntries ?? widget.entries,
-                              anchorWeekStart: _weekStart,
-                              today: calendarDate(_effectiveNow),
-                            ),
+                          _TrendChart(
+                            entries: _queriedEntries ?? widget.entries,
+                            anchorWeekStart: _weekStart,
+                            today: calendarDate(_effectiveNow),
                           ),
                         ],
                       ),
@@ -530,7 +427,7 @@ class InsightsScreenState extends State<InsightsScreen> {
                         children: [
                           Text(
                             'Month view',
-                            style: Theme.of(context).textTheme.titleLarge,
+                            style: AppText.ledgerSection.copyWith(color: g.ink),
                           ),
                           const SizedBox(height: 12),
                           _MonthCalendar(
@@ -556,7 +453,7 @@ class InsightsScreenState extends State<InsightsScreen> {
                         children: [
                           Text(
                             'Weekday pattern',
-                            style: Theme.of(context).textTheme.titleLarge,
+                            style: AppText.ledgerSection.copyWith(color: g.ink),
                           ),
                           const SizedBox(height: 12),
                           _WeekdayPattern(
@@ -587,7 +484,11 @@ class _InsightSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: children,
+    children: [
+      Divider(height: 1, color: Theme.of(context).grove.hairline),
+      const SizedBox(height: Space.s4),
+      ...children,
+    ],
   );
 }
 
@@ -771,58 +672,53 @@ class _WeekdayPattern extends StatelessWidget {
     final period =
         '${localizations.formatShortMonthDay(beginning)} – '
         '${localizations.formatShortMonthDay(_shiftDay(end, -1))}';
-    return GroveCard(
-      child: total == 0
-          ? Text(
-              'Log a few entries to see your busiest days.',
-              style: theme.textTheme.bodyMedium,
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Average per weekday · $period',
-                  style: theme.textTheme.bodyMedium,
-                ),
-                const SizedBox(height: Space.s2),
-                for (var day = 0; day < 7; day++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Semantics(
-                      label:
-                          '${shortWeekday(day + 1)} average '
-                          '${averages[day]} minutes',
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 40,
-                            child: Text(shortWeekday(day + 1)),
+    return total == 0
+        ? Text(
+            'Log a few entries to see your busiest days.',
+            style: theme.textTheme.bodyMedium,
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Average per weekday · $period',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: Space.s2),
+              for (var day = 0; day < 7; day++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Semantics(
+                    label:
+                        '${shortWeekday(day + 1)} average '
+                        '${averages[day]} minutes',
+                    child: Row(
+                      children: [
+                        SizedBox(width: 40, child: Text(shortWeekday(day + 1))),
+                        Expanded(
+                          child: LinearProgressIndicator(
+                            value: averages[day] / maxMinutes,
+                            minHeight: 6,
+                            borderRadius: BorderRadius.circular(Radii.xs),
+                            backgroundColor: theme.grove.brandSoft,
+                            color: theme.grove.brand,
                           ),
-                          Expanded(
-                            child: LinearProgressIndicator(
-                              value: averages[day] / maxMinutes,
-                              minHeight: 6,
-                              borderRadius: BorderRadius.circular(Radii.xs),
-                              backgroundColor: theme.grove.brandSoft,
-                              color: theme.grove.brand,
-                            ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 68,
+                          child: Text(
+                            formatDuration(Duration(minutes: averages[day])),
+                            textAlign: TextAlign.end,
+                            style: AppText.caption,
                           ),
-                          const SizedBox(width: 12),
-                          SizedBox(
-                            width: 68,
-                            child: Text(
-                              formatDuration(Duration(minutes: averages[day])),
-                              textAlign: TextAlign.end,
-                              style: AppText.caption,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-              ],
-            ),
-    );
+                ),
+            ],
+          );
   }
 }
 
@@ -1340,7 +1236,7 @@ class _WeeklyChart extends StatelessWidget {
     final columnMin = measure.width + Space.s1;
     measure.dispose();
     final valueRoom = tickHeight * 2 + Space.s1;
-    const plotHeight = 104.0;
+    const plotHeight = 92.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1423,9 +1319,7 @@ class _ChartDay extends StatelessWidget {
     final action = minutes > 0 && onOpenDay != null
         ? () => onOpenDay!(day)
         : null;
-    final barHeight = minutes > 0
-        ? math.max(3.0, plotHeight * minutes / ceiling)
-        : 2.0;
+    final barHeight = plotHeight * minutes / ceiling;
     return _DayAnnouncement(
       day: day,
       today: today,
@@ -1464,8 +1358,11 @@ class _ChartDay extends StatelessWidget {
                       width: 20,
                       height: barHeight,
                       decoration: BoxDecoration(
-                        color: minutes > 0 ? g.brand : g.hairline,
-                        borderRadius: BorderRadius.circular(Radii.xs / 2),
+                        color: day == today ? g.brand : g.brandSoft,
+                        border: minutes == 0 || day == today
+                            ? null
+                            : Border.all(color: g.brand),
+                        borderRadius: BorderRadius.circular(3),
                       ),
                     ),
                   ),
@@ -1514,7 +1411,8 @@ class _TrendChart extends StatelessWidget {
       }
       totals.add(total);
     }
-    final maxMinutes = math.max(60, totals.reduce(math.max));
+    const plotHeight = 80.0;
+    final maxMinutes = math.max(1, totals.reduce(math.max));
     final completed = totals.length - (inProgress ? 1 : 0);
     final average =
         totals.take(completed).fold(0, (sum, value) => sum + value) ~/
@@ -1549,7 +1447,7 @@ class _TrendChart extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 80,
+            height: plotHeight,
             child: CustomPaint(
               foregroundPainter: _AverageGuide(
                 average / maxMinutes,
@@ -1564,7 +1462,7 @@ class _TrendChart extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         child: AnimatedContainer(
                           duration: Motion.duration(context, Motion.chart),
-                          height: 6 + 66 * totals[index] / maxMinutes,
+                          height: plotHeight * totals[index] / maxMinutes,
                           decoration: BoxDecoration(
                             color: totals[index] > 0
                                 ? Theme.of(context).grove.brand
@@ -1618,7 +1516,7 @@ class _AverageGuide extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (fraction <= 0) return;
-    final y = size.height - (6 + 66 * fraction);
+    final y = size.height * (1 - fraction);
     final paint = Paint()
       ..color = color
       ..strokeWidth = 1;
@@ -1636,209 +1534,141 @@ class _AverageGuide extends CustomPainter {
       fraction != oldDelegate.fraction || color != oldDelegate.color;
 }
 
-class _InsightMetric extends StatelessWidget {
-  const _InsightMetric({required this.value, required this.label});
+class _BreakdownHeader extends StatelessWidget {
+  const _BreakdownHeader({required this.mode, required this.onChanged});
 
-  final String value;
-  final String label;
+  final _BreakdownMode mode;
+  final ValueChanged<_BreakdownMode> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        Text(
-          value,
-          textAlign: TextAlign.center,
-          style: AppText.numeralM.copyWith(color: theme.grove.ink),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: AppText.caption.copyWith(color: theme.grove.inkMuted),
-        ),
-      ],
+    final title = Text(
+      'Where time went',
+      style: AppText.ledgerSection.copyWith(color: Theme.of(context).grove.ink),
     );
-  }
-}
-
-class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({
-    required this.category,
-    required this.minutes,
-    required this.totalMinutes,
-    this.isSelected = false,
-    this.onTap,
-  });
-
-  final String category;
-  final int minutes;
-  final int totalMinutes;
-  final bool isSelected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final percentage = totalMinutes == 0 ? 0.0 : minutes / totalMinutes;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.sm),
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? Theme.of(context).appForestLight.withValues(alpha: 0.4)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(Radii.sm),
-        ),
-        child: Column(
+    final selector = SegmentedPill<_BreakdownMode>(
+      options: const {
+        _BreakdownMode.category: 'Category',
+        _BreakdownMode.project: 'Project',
+      },
+      value: mode,
+      onChanged: onChanged,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth <
+            MediaQuery.textScalerOf(context).scale(450)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              title,
+              const SizedBox(height: Space.s2),
+              selector,
+            ],
+          );
+        }
+        return Row(
           children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: categoryColor(
-                      category,
-                      dark: Theme.of(context).brightness == Brightness.dark,
-                    ),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Text(category, style: Theme.of(context).textTheme.titleMedium),
-                Text(
-                  '${(percentage * 100).round()}%  ·  ${formatDuration(Duration(minutes: minutes))}',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                if (onTap != null) ...[
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 16,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(5),
-              child: LinearProgressIndicator(
-                value: percentage,
-                minHeight: 7,
-                backgroundColor: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerHighest,
-                valueColor: AlwaysStoppedAnimation(
-                  categoryColor(
-                    category,
-                    dark: Theme.of(context).brightness == Brightness.dark,
-                  ),
-                ),
-              ),
+            Expanded(child: title),
+            const SizedBox(width: Space.s2),
+            SizedBox(
+              width: MediaQuery.textScalerOf(context).scale(224),
+              child: selector,
             ),
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-class _ProjectRow extends StatelessWidget {
-  const _ProjectRow({
-    required this.project,
-    required this.minutes,
+/// The ranked list comes before the optional donut so the exact totals
+/// and their Timeline drill-down are never gated on reading a chart.
+class _LedgerBreakdownRow extends StatelessWidget {
+  const _LedgerBreakdownRow({
+    required this.segment,
     required this.totalMinutes,
-    required this.color,
-    this.isSelected = false,
+    required this.isSelected,
+    required this.isCategory,
     this.onTap,
   });
 
-  final String project;
-  final int minutes;
+  final DonutSegment segment;
   final int totalMinutes;
-  final Color color;
   final bool isSelected;
+  final bool isCategory;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final g = theme.grove;
-    final percentage = totalMinutes == 0 ? 0.0 : minutes / totalMinutes;
-    final title = Row(
-      children: [
-        Icon(Icons.folder_outlined, size: 16, color: color),
-        const SizedBox(width: Space.s2),
-        Expanded(child: Text(project, style: theme.textTheme.bodyLarge)),
-      ],
-    );
+    final percentage = totalMinutes == 0
+        ? 0
+        : (100 * segment.value / totalMinutes).round();
+    final duration = formatDuration(Duration(minutes: segment.value));
     final value = Text(
-      '${(percentage * 100).round()}% · '
-      '${formatDuration(Duration(minutes: minutes))}',
-      style: theme.textTheme.bodyMedium,
+      isCategory ? '$percentage%  ·  $duration' : '$percentage% · $duration',
+      style: theme.textTheme.bodyMedium?.copyWith(
+        fontFeatures: const [FontFeature.tabularFigures()],
+        color: g.ink,
+      ),
       textAlign: TextAlign.end,
     );
-    final bar = LinearProgressIndicator(
-      value: percentage,
-      color: g.brand,
-      backgroundColor: g.surfaceSunken,
-      minHeight: 5,
-      borderRadius: BorderRadius.circular(Radii.xs),
-    );
-    final arrow = Icon(Icons.chevron_right_rounded, size: 18, color: g.brand);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.sm),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        padding: const EdgeInsets.symmetric(vertical: Space.s2),
-        decoration: BoxDecoration(
-          color: isSelected ? g.brandSoft : null,
-          borderRadius: BorderRadius.circular(Radii.sm),
+    final title = Row(
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: segment.color,
+            shape: BoxShape.circle,
+          ),
+          child: const SizedBox.square(dimension: 9),
         ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth <
-                MediaQuery.textScalerOf(context).scale(280)) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        const SizedBox(width: Space.s2),
+        Expanded(
+          child: Text(segment.label, style: theme.textTheme.titleMedium),
+        ),
+      ],
+    );
+    return Semantics(
+      selected: isSelected,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: AlignmentDirectional.centerStart,
+          padding: const EdgeInsets.symmetric(vertical: Space.s2),
+          decoration: BoxDecoration(
+            color: isSelected ? g.brandSoft : null,
+            border: Border(bottom: BorderSide(color: g.hairline)),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth <
+                  MediaQuery.textScalerOf(context).scale(280)) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    title,
+                    const SizedBox(height: Space.s1),
+                    value,
+                  ],
+                );
+              }
+              return Row(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(child: title),
-                      if (onTap != null) arrow,
-                    ],
+                  Expanded(child: title),
+                  const SizedBox(width: Space.s2),
+                  Flexible(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: value,
+                    ),
                   ),
-                  const SizedBox(height: Space.s1),
-                  value,
-                  const SizedBox(height: Space.s2),
-                  bar,
                 ],
               );
-            }
-            return Row(
-              children: [
-                Expanded(flex: 5, child: title),
-                const SizedBox(width: Space.s3),
-                Expanded(flex: 4, child: bar),
-                const SizedBox(width: Space.s3),
-                Flexible(
-                  flex: 4,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: value,
-                  ),
-                ),
-                if (onTap != null) arrow,
-              ],
-            );
-          },
+            },
+          ),
         ),
       ),
     );
@@ -1881,91 +1711,90 @@ class _InsightsSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final g = theme.grove;
-    final numeral = AnimatedCount(
-      value: totalMinutes,
-      format: (value) => formatDuration(Duration(minutes: value.round())),
-      style: AppText.numeralXL.copyWith(color: g.ink),
-    );
     final ratio = goalHours > 0 ? totalMinutes / (goalHours * 60) : null;
-    final goal = ratio == null
-        ? null
-        : Text(
-            '${(ratio * 100).round()}% of '
-            '${isCurrentWeek ? '' : 'current '}${goalHours}h goal',
-            style: theme.textTheme.bodyMedium,
-          );
-    return GroveCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            isCurrentWeek ? 'THIS WEEK' : 'WEEK TOTAL',
-            style: AppText.eyebrow.copyWith(color: g.brand),
-          ),
-          const SizedBox(height: Space.s1),
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: Space.s3,
-              runSpacing: Space.s1,
-              children: [numeral, ?goal],
-            ),
-          ),
-          if (ratio != null) ...[
-            const SizedBox(height: Space.s2),
-            LinearProgressIndicator(
-              value: ratio.clamp(0, 1),
-              color: g.brand,
-              backgroundColor: g.surfaceSunken,
-              borderRadius: BorderRadius.circular(Radii.xs),
-              minHeight: 5,
-              semanticsLabel: 'Weekly goal progress',
+    final average = activeDays == 0 ? 0 : totalMinutes ~/ activeDays;
+    final scaled = MediaQuery.textScalerOf(context).scale(16) > 20;
+    final label = theme.textTheme.bodyMedium?.copyWith(color: g.inkMuted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          isCurrentWeek ? 'THIS WEEK' : 'WEEK TOTAL',
+          style: AppText.eyebrow.copyWith(color: g.inkMuted),
+        ),
+        const SizedBox(height: Space.s1),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: Space.s3,
+          runSpacing: Space.s2,
+          children: [
+            LedgerDuration(minutes: totalMinutes, fontSize: scaled ? 42 : 60),
+            Column(
+              crossAxisAlignment: scaled
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '$entryCount ${entryCount == 1 ? 'entry' : 'entries'}',
+                  style: label,
+                ),
+                Text(
+                  '$activeDays active ${activeDays == 1 ? 'day' : 'days'}',
+                  style: label,
+                ),
+              ],
             ),
           ],
-          if (comparison case final comparison?) ...[
-            const SizedBox(height: Space.s3),
-            Text(comparison.period, style: theme.textTheme.bodyMedium),
-            Text(
-              comparison.totals,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: g.ink,
-                fontWeight: FontWeight.w600,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
+        ),
+        const SizedBox(height: Space.s2),
+        Wrap(
+          spacing: Space.s1,
+          children: [
+            Text(formatDuration(Duration(minutes: average)), style: label),
+            Text('avg / active day', style: label),
           ],
-          const SizedBox(height: Space.s4),
-          Divider(height: 1, color: g.hairline),
+        ),
+        if (ratio != null) ...[
           const SizedBox(height: Space.s3),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: Space.s2,
             children: [
-              Expanded(
-                child: _InsightMetric(value: '$entryCount', label: 'entries'),
-              ),
-              Expanded(
-                flex: 2,
-                child: _InsightMetric(
-                  value: formatDuration(
-                    Duration(
-                      minutes: activeDays == 0 ? 0 : totalMinutes ~/ activeDays,
-                    ),
-                  ),
-                  label: 'avg / active day',
+              Text('Weekly goal', style: label),
+              Text(
+                '${(ratio * 100).round()}% of '
+                '${isCurrentWeek ? '' : 'current '}${goalHours}h goal',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: g.ink,
                 ),
               ),
-              Expanded(
-                child: _InsightMetric(
-                  value: '$activeDays',
-                  label: 'active days',
+            ],
+          ),
+          const SizedBox(height: Space.s2),
+          LedgerProgress(value: ratio),
+        ],
+        if (comparison case final comparison?) ...[
+          const SizedBox(height: Space.s3),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            runSpacing: Space.s1,
+            spacing: Space.s2,
+            children: [
+              Text(comparison.period, style: label),
+              Text(
+                comparison.totals,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: g.ink,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
           ),
         ],
-      ),
+      ],
     );
   }
 }

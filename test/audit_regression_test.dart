@@ -78,7 +78,7 @@ void main() {
       tester.getTopLeft(find.byKey(const ValueKey('home-entry-wide'))).dx,
       greaterThan(400),
     );
-    await tester.tap(find.byIcon(Icons.insights_outlined));
+    await tester.tap(find.byIcon(Icons.bar_chart_outlined));
     await tester.pumpAndSettle();
     expect(
       tester.getTopLeft(find.text('Where time went')).dx,

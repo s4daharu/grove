@@ -3,6 +3,31 @@ import 'package:flutter/material.dart';
 abstract final class AppText {
   static const fontFamily = 'Inter';
 
+  // The display family stays local: opening a journal never needs a network.
+  static const ledgerFamily = 'Fraunces';
+  static const ledgerHeading = TextStyle(
+    fontFamily: ledgerFamily,
+    fontSize: 32,
+    height: 1.18,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -1,
+  );
+  static const ledgerSection = TextStyle(
+    fontFamily: ledgerFamily,
+    fontSize: 24,
+    height: 1.22,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -.65,
+  );
+  static const ledgerDisplay = TextStyle(
+    fontFamily: ledgerFamily,
+    fontSize: 64,
+    height: 1.1,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -2,
+    fontFeatures: _figures,
+  );
+
   // Shared compact chart styles preserve the existing visual density.
   static const chartDaySize = 12.0;
   static const chartCompactValueSize = 10.0;

@@ -157,6 +157,9 @@ class TimelineScreenState extends State<TimelineScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final entries = _filteredEntries;
+    final showLabels =
+        MediaQuery.sizeOf(context).width >= 350 &&
+        MediaQuery.textScalerOf(context).scale(16) <= 17.6;
     final activeFilterCount =
         (_filter == 'All' ? 0 : 1) +
         (_dateRange == null ? 0 : 1) +
@@ -174,7 +177,16 @@ class TimelineScreenState extends State<TimelineScreen> {
               GroveSliverHeader(
                 title: 'Timeline',
                 actions: [
-                  if (entries.isNotEmpty)
+                  if (entries.isNotEmpty && showLabels)
+                    Tooltip(
+                      message: 'Export CSV',
+                      child: TextButton.icon(
+                        onPressed: () => _showExportOptions(context, entries),
+                        icon: const Icon(Icons.download_outlined, size: 20),
+                        label: const Text('Export'),
+                      ),
+                    )
+                  else if (entries.isNotEmpty)
                     IconButton.outlined(
                       style: _actionStyle(theme),
                       tooltip: 'Export CSV',
@@ -194,7 +206,7 @@ class TimelineScreenState extends State<TimelineScreen> {
                       Space.gutter(context),
                       8,
                     ),
-                    child: _searchBar(activeFilterCount),
+                    child: _searchBar(activeFilterCount, showLabels),
                   ),
                 ),
               ),
@@ -283,15 +295,18 @@ class TimelineScreenState extends State<TimelineScreen> {
                           if (entries.isNotEmpty) ...[
                             const SizedBox(width: 8),
                             Flexible(
-                              child: AnimatedCount(
-                                value: totalMinutes,
-                                format: (value) =>
-                                    '${formatDuration(Duration(minutes: value.round()))} total',
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: theme.grove.brand,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                              child: Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: AnimatedCount(
+                                  value: totalMinutes,
+                                  format: (value) =>
+                                      '${formatDuration(Duration(minutes: value.round()))} total',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: theme.grove.brand,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -344,13 +359,13 @@ class TimelineScreenState extends State<TimelineScreen> {
   ButtonStyle _actionStyle(ThemeData theme) => IconButton.styleFrom(
     backgroundColor: theme.grove.surface,
     foregroundColor: theme.grove.ink,
-    side: BorderSide(color: theme.grove.hairline),
+    side: BorderSide(color: theme.grove.outline),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(Radii.md),
     ),
   );
 
-  Widget _searchBar(int activeFilterCount) => Row(
+  Widget _searchBar(int activeFilterCount, bool showLabels) => Row(
     children: [
       Expanded(
         child: TextField(
@@ -374,14 +389,31 @@ class TimelineScreenState extends State<TimelineScreen> {
         ),
       ),
       const SizedBox(width: 8),
-      IconButton.outlined(
-        style: _actionStyle(Theme.of(context)),
-        tooltip: 'Filters',
-        onPressed: _showFilters,
-        icon: Badge(
+      Tooltip(
+        message: 'Filters',
+        child: Badge(
           isLabelVisible: activeFilterCount > 0,
           label: Text('$activeFilterCount'),
-          child: const Icon(Icons.filter_list_rounded),
+          child: showLabels
+              ? FilledButton.tonalIcon(
+                  onPressed: _showFilters,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    backgroundColor: Theme.of(context).grove.brandSoft,
+                    foregroundColor: Theme.of(context).grove.onBrandSoft,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Radii.sm),
+                    ),
+                  ),
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: const Text('Filters'),
+                )
+              : IconButton.outlined(
+                  style: _actionStyle(Theme.of(context)),
+                  onPressed: _showFilters,
+                  icon: const Icon(Icons.tune_rounded),
+                ),
         ),
       ),
     ],
@@ -411,21 +443,10 @@ class TimelineScreenState extends State<TimelineScreen> {
       widgets.add(
         SliverMainAxisGroup(
           slivers: [
-            GroveAdaptiveHeader(
-              delegate: GrovePinnedHeader(
-                height: 48 * MediaQuery.textScalerOf(context).scale(1),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: Space.gutter(context),
-                  ),
-                  child: _DayHeader(
-                    day: day,
-                    now: widget.dayLabelNow,
-                    totalMinutes: totalMinutes,
-                    showTotal: true,
-                  ),
-                ),
-              ),
+            _DayHeader(
+              day: day,
+              now: widget.dayLabelNow,
+              totalMinutes: totalMinutes,
             ),
             SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: Space.gutter(context)),
@@ -435,22 +456,22 @@ class TimelineScreenState extends State<TimelineScreen> {
                   final entry = dayEntries[i];
                   return AppearIn(
                     key: ValueKey('timeline-entry-${entry.id}'),
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: WorkEntryTile(
+                    child: WorkEntryTile(
+                      entry: entry,
+                      showDate: false,
+                      showTimelineNode: true,
+                      isFirstInGroup: i == 0,
+                      isLastInGroup: i == dayEntries.length - 1,
+                      onTap: () => showEntryDetailSheet(
+                        context,
                         entry: entry,
-                        showDate: false,
-                        onTap: () => showEntryDetailSheet(
-                          context,
-                          entry: entry,
-                          onEdit: () => _editEntry(context, entry),
-                          onDuplicate: () => _duplicateEntry(context, entry),
-                          onDelete: () => _deleteEntry(entry),
-                        ),
                         onEdit: () => _editEntry(context, entry),
                         onDuplicate: () => _duplicateEntry(context, entry),
                         onDelete: () => _deleteEntry(entry),
                       ),
+                      onEdit: () => _editEntry(context, entry),
+                      onDuplicate: () => _duplicateEntry(context, entry),
+                      onDelete: () => _deleteEntry(entry),
                     ),
                   );
                 },
@@ -976,7 +997,7 @@ class _DateFilterChip extends StatelessWidget {
       showCheckmark: false,
       backgroundColor: theme.appSurface,
       selectedColor: theme.grove.brandSoft,
-      side: BorderSide(color: active ? foreground : theme.grove.hairline),
+      side: BorderSide(color: active ? foreground : theme.grove.outline),
       labelStyle: TextStyle(
         color: active ? foreground : theme.grove.ink,
         fontWeight: FontWeight.w600,
@@ -1006,82 +1027,83 @@ class _FilterRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (bounds) => const LinearGradient(
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-        colors: [Colors.black, Colors.black, Colors.transparent],
-        stops: [0, 0.88, 1],
-      ).createShader(bounds),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
+    final g = Theme.of(context).grove;
+    final current = selectedCategory == 'All'
+        ? 'All categories'
+        : selectedCategory;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked =
+            constraints.maxWidth < MediaQuery.textScalerOf(context).scale(285);
+        final width = stacked
+            ? constraints.maxWidth
+            : (constraints.maxWidth - Space.s2) / 2;
+        return Wrap(
+          spacing: Space.s2,
+          runSpacing: Space.s2,
           children: [
-            for (final filter in categories)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: _CategoryChip(
-                  label: filter,
-                  selected: selectedCategory == filter,
-                  onSelected: onCategorySelected,
+            SizedBox(
+              width: width,
+              child: PopupMenuButton<String>(
+                tooltip: 'Filter by category',
+                initialValue: selectedCategory,
+                onSelected: (value) {
+                  HapticFeedback.selectionClick();
+                  onCategorySelected(value);
+                },
+                itemBuilder: (context) => [
+                  for (final category in categories)
+                    PopupMenuItem(
+                      value: category,
+                      child: Text(
+                        category == 'All' ? 'All categories' : category,
+                      ),
+                    ),
+                ],
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: g.brandSoft,
+                    borderRadius: BorderRadius.circular(Radii.sm),
+                    border: Border.all(color: g.selectionOutline),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          current,
+                          style: AppText.label.copyWith(
+                            color: g.onBrandSoft,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.expand_more_rounded,
+                        size: 18,
+                        color: g.onBrandSoft,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            if (projects.length > 1) ...[
-              Container(
-                width: 1,
-                height: 20,
-                margin: const EdgeInsets.fromLTRB(4, 0, 12, 0),
-                color: theme.appLine,
+            ),
+            if (projects.isNotEmpty)
+              SizedBox(
+                width: width.clamp(0.0, 248.0),
+                child: _ProjectFilterChip(
+                  projects: projects,
+                  selected: selectedProject,
+                  onSelected: onProjectSelected,
+                ),
               ),
-              _ProjectFilterChip(
-                projects: projects,
-                selected: selectedProject,
-                onSelected: onProjectSelected,
-              ),
-            ],
-            const SizedBox(width: 32),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final String label;
-  final bool selected;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) {
-        HapticFeedback.selectionClick();
-        onSelected(label);
+        );
       },
-      selectedColor: theme.grove.brandSoft,
-      backgroundColor: theme.grove.surface,
-      side: BorderSide(
-        color: selected ? theme.grove.brand : theme.grove.hairline,
-      ),
-      labelStyle: TextStyle(
-        color: selected ? theme.grove.brand : theme.grove.ink,
-        fontWeight: FontWeight.w600,
-        fontSize: 13,
-      ),
-      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-      showCheckmark: false,
     );
   }
 }
@@ -1114,18 +1136,22 @@ class _ProjectFilterChip extends StatelessWidget {
     );
     Text label(String name, TextStyle style) =>
         Text(name, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
+    Widget selectedLabel(String name) => Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: label(name, selectedStyle),
+    );
     return Container(
       constraints: const BoxConstraints(maxWidth: 226, minHeight: 48),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: active ? theme.grove.brandSoft : theme.grove.surface,
         borderRadius: BorderRadius.circular(Radii.md),
-        border: Border.all(color: active ? foreground : theme.grove.hairline),
+        border: Border.all(color: active ? foreground : theme.grove.outline),
       ),
       child: DropdownButton<String?>(
         value: active ? selected : null,
         isExpanded: true,
-        hint: label('All projects', selectedStyle),
+        hint: selectedLabel('All projects'),
         items: [
           DropdownMenuItem<String?>(
             value: null,
@@ -1139,8 +1165,8 @@ class _ProjectFilterChip extends StatelessWidget {
           ),
         ],
         selectedItemBuilder: (context) => [
-          label('All projects', selectedStyle),
-          ...projects.map((project) => label(project, selectedStyle)),
+          selectedLabel('All projects'),
+          ...projects.map(selectedLabel),
         ],
         onChanged: (value) {
           HapticFeedback.selectionClick();
@@ -1155,53 +1181,91 @@ class _ProjectFilterChip extends StatelessWidget {
   }
 }
 
+/// Measure date dividers in flow: a day or its total can wrap at large
+/// text sizes. Pin compact dividers only when room remains below search.
 class _DayHeader extends StatelessWidget {
   const _DayHeader({
     required this.day,
     required this.now,
     required this.totalMinutes,
-    required this.showTotal,
   });
 
   final DateTime day;
   final DateTime? now;
-  final int? totalMinutes;
-  final bool showTotal;
+  final int totalMinutes;
 
   @override
   Widget build(BuildContext context) {
-    final total = totalMinutes ?? 0;
     final theme = Theme.of(context);
-    final relative = shortDayLabel(day, now: now);
-    final label = relative == 'Today' || relative == 'Yesterday'
-        ? relative
-        : '${shortWeekday(day.weekday)}, $relative';
-    return Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              label.toUpperCase(),
-              semanticsLabel: label,
-              style: AppText.eyebrow.copyWith(color: theme.grove.inkMuted),
-            ),
-          ),
+    final today = now ?? DateTime.now();
+    final relative = shortDayLabel(day, now: today);
+    final label =
+        '${shortWeekday(day.weekday)}, ${shortMonth(day.month)} ${day.day}'
+        '${today.year == day.year ? '' : ', ${day.year}'}';
+    final title = Semantics(
+      header: true,
+      child: Text(
+        label,
+        semanticsLabel: relative == 'Today' || relative == 'Yesterday'
+            ? '$relative, $label'
+            : label,
+        style: AppText.ledgerSection.copyWith(
+          fontSize: 22,
+          color: theme.grove.ink,
         ),
-        if (showTotal && total > 0) ...[
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              formatDuration(Duration(minutes: total)),
-              textAlign: TextAlign.end,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.grove.inkMuted,
-                fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    final duration = Text(
+      formatDuration(Duration(minutes: totalMinutes)),
+      textAlign: TextAlign.end,
+      style: theme.textTheme.labelLarge?.copyWith(
+        color: theme.grove.ink,
+        fontWeight: FontWeight.bold,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final gutter = Space.gutter(context);
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final stacked = constraints.crossAxisExtent - gutter * 2 < 275 * scale;
+        final header = ColoredBox(
+          color: theme.grove.canvas,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: gutter),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(vertical: Space.s2),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: theme.grove.hairline)),
               ),
+              child: stacked
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [title, if (totalMinutes > 0) duration],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(flex: 2, child: title),
+                        if (totalMinutes > 0) ...[
+                          const SizedBox(width: Space.s2),
+                          Flexible(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: duration,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
             ),
           ),
-        ],
-      ],
+        );
+        if (stacked || constraints.viewportMainAxisExtent < 240 * scale) {
+          return SliverToBoxAdapter(child: header);
+        }
+        return PinnedHeaderSliver(child: header);
+      },
     );
   }
 }

@@ -12,6 +12,10 @@ void main() {
     await (FontLoader(
       'Inter',
     )..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'))).load();
+    await (FontLoader('Fraunces')
+          ..addFont(rootBundle.load('assets/fonts/Fraunces-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Fraunces-Italic.ttf')))
+        .load();
   });
 
   for (final scale in [1.0, 2.0]) {
@@ -62,16 +66,13 @@ void main() {
         final paragraph = tester.renderObject<RenderParagraph>(
           find.descendant(of: duration, matching: find.byType(RichText)),
         );
-        final lines = paragraph
-            .getBoxesForSelection(
-              const TextSelection(
-                baseOffset: 0,
-                extentOffset: durationText.length,
-              ),
-            )
-            .map((box) => box.top)
-            .toSet();
-        expect(lines, hasLength(1));
+        final painter = TextPainter(
+          text: paragraph.text,
+          textDirection: paragraph.textDirection,
+          textScaler: paragraph.textScaler,
+        )..layout(maxWidth: paragraph.size.width);
+        addTearDown(painter.dispose);
+        expect(painter.computeLineMetrics(), hasLength(1));
       }
       expect(find.text('6% of 40h goal'), findsOneWidget);
       expect(tester.takeException(), isNull);

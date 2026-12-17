@@ -69,6 +69,10 @@ void main() {
     await (FontLoader(
       'Inter',
     )..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'))).load();
+    await (FontLoader('Fraunces')
+          ..addFont(rootBundle.load('assets/fonts/Fraunces-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/Fraunces-Italic.ttf')))
+        .load();
     await (FontLoader(
       'MaterialIcons',
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();

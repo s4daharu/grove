@@ -11,8 +11,12 @@ class DurationStepper extends StatefulWidget {
     required this.onChanged,
     this.onCustomize,
     this.seconds = 0,
+    this.inlineCustom = true,
     super.key,
   });
+
+  /// Compact forms provide a dedicated Custom button beside the presets.
+  final bool inlineCustom;
   final int minutes;
   final int seconds;
   final VoidCallback? onCustomize;
@@ -51,13 +55,12 @@ class _DurationStepperState extends State<DurationStepper> {
     },
     onLongPressEnd: (_) => _stop(),
     onLongPressCancel: _stop,
-    child: IconButton.outlined(
+    child: IconButton(
       tooltip: direction < 0 ? 'Decrease duration' : 'Increase duration',
       style: IconButton.styleFrom(
         minimumSize: const Size(48, 48),
-        backgroundColor: Theme.of(context).grove.surface,
-        foregroundColor: Theme.of(context).grove.ink,
-        side: BorderSide(color: Theme.of(context).colorScheme.outline),
+        backgroundColor: Theme.of(context).grove.brandSoft,
+        foregroundColor: Theme.of(context).grove.onBrandSoft,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.sm),
         ),
@@ -70,18 +73,46 @@ class _DurationStepperState extends State<DurationStepper> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final value = Duration(minutes: widget.minutes, seconds: widget.seconds);
+    final style = AppText.ledgerDisplay.copyWith(
+      color: theme.grove.ink,
+      fontSize: 48,
+      height: 1.1,
+      letterSpacing: -1,
+    );
     final readout = FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text(
-        formatEntryDuration(
-          Duration(minutes: widget.minutes, seconds: widget.seconds),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            for (final part in RegExp(
+              r'([0-9]+)([hms])',
+            ).allMatches(formatEntryDuration(value))) ...[
+              if (part.start > 0) const TextSpan(text: ' '),
+              TextSpan(text: part[1]),
+              TextSpan(
+                text:
+                    !widget.inlineCustom &&
+                        value.inHours == 0 &&
+                        widget.seconds == 0
+                    ? ' min'
+                    : part[2],
+                style: style.copyWith(
+                  fontSize: 24,
+                  color: theme.grove.brand,
+                  fontStyle: FontStyle.italic,
+                  letterSpacing: 0,
+                ),
+              ),
+            ],
+          ],
         ),
-        style: AppText.numeralL.copyWith(color: theme.grove.ink),
+        style: style,
       ),
     );
     // Hold both targets still as a new digit or unit changes the readout.
     return SizedBox(
-      width: 296,
+      width: double.infinity,
       child: Row(
         children: [
           _button(-1),
@@ -101,16 +132,17 @@ class _DurationStepperState extends State<DurationStepper> {
                           height:
                               MediaQuery.textScalerOf(
                                 context,
-                              ).scale(AppText.numeralL.fontSize!) *
-                              AppText.numeralL.height!,
+                              ).scale(style.fontSize!) *
+                              style.height!,
                           child: readout,
                         ),
-                        Text(
-                          'Custom',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: theme.grove.brand,
+                        if (widget.inlineCustom)
+                          Text(
+                            'Custom',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: theme.grove.brand,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

@@ -17,6 +17,7 @@ import '../widgets/google_drive_backups_sheet.dart';
 import '../widgets/timer_mini_player.dart';
 import '../widgets/work_entry_editor.dart';
 import '../widgets/ui/grove_nav_bar.dart';
+import '../widgets/ui/grove_sliver_header.dart';
 import '../widgets/ui/empty_state.dart';
 import '../widgets/ui/grove_sheet.dart';
 import '../widgets/ui/action_tile.dart';
@@ -895,23 +896,23 @@ class _SideNavigation extends StatelessWidget {
             ),
             destinations: const [
               NavigationRailDestination(
-                icon: Icon(Icons.grid_view_outlined),
-                selectedIcon: Icon(Icons.grid_view_rounded),
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home_rounded),
                 label: Text('Today'),
               ),
               NavigationRailDestination(
-                icon: Icon(Icons.view_agenda_outlined),
-                selectedIcon: Icon(Icons.view_agenda_rounded),
+                icon: Icon(Icons.format_list_bulleted_outlined),
+                selectedIcon: Icon(Icons.format_list_bulleted_rounded),
                 label: Text('Timeline'),
               ),
               NavigationRailDestination(
-                icon: Icon(Icons.insights_outlined),
-                selectedIcon: Icon(Icons.insights_rounded),
+                icon: Icon(Icons.bar_chart_outlined),
+                selectedIcon: Icon(Icons.bar_chart_rounded),
                 label: Text('Insights'),
               ),
               NavigationRailDestination(
-                icon: Icon(Icons.tune_outlined),
-                selectedIcon: Icon(Icons.tune_rounded),
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings_rounded),
                 label: Text('Settings'),
               ),
             ],
@@ -928,33 +929,6 @@ class _RailBrand extends StatelessWidget {
   final bool extended;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final mark = Container(
-      width: 42,
-      height: 42,
-      decoration: BoxDecoration(
-        color: theme.appAccentFill,
-        borderRadius: BorderRadius.circular(Radii.sm),
-      ),
-      child: Icon(Icons.insights_rounded, color: theme.grove.onBrandFill),
-    );
-
-    if (!extended) return mark;
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        mark,
-        const SizedBox(width: 11),
-        Text(
-          'GROVE',
-          style: theme.textTheme.labelLarge?.copyWith(
-            letterSpacing: 1.1,
-            fontSize: 11,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      LedgerWordmark(fontSize: 22, markOnly: !extended);
 }

@@ -16,6 +16,9 @@ void main() {
     yield LicenseEntryWithLineBreaks(const [
       'Inter',
     ], await rootBundle.loadString('assets/fonts/OFL.txt'));
+    yield LicenseEntryWithLineBreaks(const [
+      'Fraunces',
+    ], await rootBundle.loadString('assets/fonts/Fraunces-OFL.txt'));
   });
   runApp(GroveApp(repository: DriftGroveRepository()));
 }

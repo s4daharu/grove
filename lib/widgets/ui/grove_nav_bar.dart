@@ -22,10 +22,10 @@ class GroveNavigationChrome extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = Theme.of(context).grove;
     return Material(
-      color: g.surfaceRaised,
+      color: g.canvas,
       surfaceTintColor: Colors.transparent,
-      elevation: g.dark ? 0 : 3,
-      shadowColor: Colors.black.withValues(alpha: .12),
+      elevation: 0,
+      shadowColor: Colors.transparent,
       shape:
           shape ??
           RoundedRectangleBorder(
@@ -51,10 +51,14 @@ class GroveNavBar extends StatelessWidget {
   final VoidCallback onLog, onLogLongPress;
 
   static const _items = [
-    (Icons.grid_view_outlined, Icons.grid_view_rounded, 'Today'),
-    (Icons.view_agenda_outlined, Icons.view_agenda_rounded, 'Timeline'),
-    (Icons.insights_outlined, Icons.insights_rounded, 'Insights'),
-    (Icons.tune_outlined, Icons.tune_rounded, 'Settings'),
+    (Icons.home_outlined, Icons.home_rounded, 'Today'),
+    (
+      Icons.format_list_bulleted_outlined,
+      Icons.format_list_bulleted_rounded,
+      'Timeline',
+    ),
+    (Icons.bar_chart_outlined, Icons.bar_chart_rounded, 'Insights'),
+    (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
 
   @override
@@ -74,10 +78,14 @@ class GroveNavBar extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.labelSmall?.copyWith(
-        fontSize: 10,
+        fontSize: switch (MediaQuery.sizeOf(context).width) {
+          < 360 => 10,
+          < 390 => 11,
+          _ => 12,
+        },
         letterSpacing: 0,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-        color: selected ? g.onBrandSoft : g.inkMuted,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+        color: selected ? g.brand : g.inkMuted,
       ),
     );
 
@@ -99,56 +107,26 @@ class GroveNavBar extends StatelessWidget {
               onTap: () => onSelect(index),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: height),
-                child: Stack(
-                  alignment: Alignment.center,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    // A Scaffold can give its bottom bar a finite maximum
-                    // height. Size to the tab contents, not that whole slot.
-                    Center(
-                      heightFactor: 1,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AnimatedContainer(
-                            duration: Motion.duration(context),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? g.brandSoft
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(Radii.sm),
-                              border: Border.all(
-                                color: selected
-                                    ? g.selectionOutline
-                                    : Colors.transparent,
-                              ),
-                            ),
-                            child: Icon(
-                              selected ? item.$2 : item.$1,
-                              size: 20,
-                              color: selected ? g.onBrandSoft : g.inkMuted,
-                            ),
-                          ),
-                          if (showLabels) ...[
-                            const SizedBox(height: 4),
-                            label(item.$3, selected: selected),
-                          ],
-                        ],
-                      ),
+                    Icon(
+                      selected ? item.$2 : item.$1,
+                      size: 23,
+                      color: selected ? g.brand : g.inkMuted,
                     ),
-                    if (selected)
-                      Positioned(
-                        top: 0,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: g.onBrandSoft,
-                            borderRadius: BorderRadius.circular(Radii.full),
-                          ),
-                          child: const SizedBox(width: 14, height: 2),
+                    const SizedBox(height: 6),
+                    if (showLabels)
+                      label(item.$3, selected: selected)
+                    else
+                      // Retain a non-color selection cue in compact mode.
+                      Container(
+                        height: 3,
+                        width: 16,
+                        decoration: BoxDecoration(
+                          color: selected ? g.brand : Colors.transparent,
+                          borderRadius: BorderRadius.circular(Radii.full),
                         ),
                       ),
                   ],
@@ -165,12 +143,13 @@ class GroveNavBar extends StatelessWidget {
       // Android's gesture zone can extend above its visible navigation bar.
       // SafeArea takes the larger inset, never their sum.
       minimum: EdgeInsets.fromLTRB(
-        12,
-        4,
-        12,
+        0,
+        0,
+        0,
         math.max(8, MediaQuery.systemGestureInsetsOf(context).bottom),
       ),
       child: GroveNavigationChrome(
+        shape: Border(top: BorderSide(color: g.hairline)),
         child: Row(
           children: [
             tab(0),
@@ -203,13 +182,16 @@ class GroveNavBar extends StatelessWidget {
                             key: const ValueKey('log-work-button'),
                             style: IconButton.styleFrom(
                               minimumSize: const Size(48, 48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(Radii.sm),
+                              ),
                               backgroundColor: g.brandFill,
                               foregroundColor: g.onBrandFill,
                             ),
                             onPressed: onLog,
                             icon: const Icon(Icons.add_rounded),
                           ),
-                          if (showLabels) label('Log'),
+                          if (showLabels) label('Log', selected: true),
                         ],
                       ),
                     ),

@@ -59,10 +59,10 @@ void main() {
     }
 
     await expectLogDate(yesterday);
-    await tester.tap(find.byIcon(Icons.view_agenda_outlined));
+    await tester.tap(find.byIcon(Icons.format_list_bulleted_outlined));
     await tester.pumpAndSettle();
     await expectLogDate(today);
-    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
     await expectLogDate(today);
     await tester.longPress(find.byKey(_logButton));
@@ -73,7 +73,7 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.tap(find.byIcon(Icons.home_outlined));
     await tester.pumpAndSettle();
     expect(tester.state<HomeScreenState>(_home).activeDisplayDay, yesterday);
     expect(tester.takeException(), isNull);
@@ -172,7 +172,7 @@ void main() {
     await _selectDay(tester, 'Jun 18, upcoming');
     expect(tester.state<HomeScreenState>(_home).activeDisplayDay, upcoming);
     expect(find.text(futureEntry.title), findsOneWidget);
-    expect(find.text('Quick log'), findsNothing);
+    expect(find.text('Quick repeat'), findsNothing);
     expect(added, isEmpty);
 
     await _selectDay(tester, 'Jun 19, upcoming');
@@ -181,7 +181,7 @@ void main() {
       upcomingEmpty,
     );
     expect(find.text('Log entry'), findsNothing);
-    expect(find.text('Quick log'), findsNothing);
+    expect(find.text('Quick repeat'), findsNothing);
     expect(added, isEmpty);
 
     expect(workspace.entries.map((e) => e.id), ['future', 'history']);

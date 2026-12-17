@@ -63,9 +63,9 @@ void main() {
       ),
     );
     for (final (icon, index) in [
-      (Icons.view_agenda_outlined, 1),
-      (Icons.insights_outlined, 2),
-      (Icons.tune_outlined, 3),
+      (Icons.format_list_bulleted_outlined, 1),
+      (Icons.bar_chart_outlined, 2),
+      (Icons.settings_outlined, 3),
     ]) {
       await tester.tap(find.byIcon(icon));
       expect(selected, index);
@@ -401,11 +401,11 @@ void main() {
     );
     await tester.tap(find.text('Open Focus'));
     await tester.pumpAndSettle();
-    expect(find.text('RUNNING'), findsOneWidget);
+    expect(find.text('Running'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Pause'));
     await tester.pump();
     expect(workspace.isTimerRunning, isFalse);
-    expect(find.text('PAUSED'), findsOneWidget);
+    expect(find.text('Paused'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Resume'));
     await tester.pump();
     expect(workspace.isTimerRunning, isTrue);

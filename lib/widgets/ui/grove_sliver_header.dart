@@ -1,6 +1,73 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
+/// Shared, offline wordmark for the journal, section headers and tablet rail.
+class LedgerWordmark extends StatelessWidget {
+  const LedgerWordmark({super.key, this.fontSize = 26, this.markOnly = false});
+
+  final double fontSize;
+  final bool markOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Theme.of(context).grove;
+    final sprig = CustomPaint(
+      size: Size.square(fontSize * 1.12),
+      painter: _SprigPainter(g.brand),
+    );
+    if (markOnly) return sprig;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        sprig,
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            'Grove',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.ledgerHeading.copyWith(
+              fontSize: fontSize,
+              letterSpacing: -1.1,
+              color: g.ink,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SprigPainter extends CustomPainter {
+  const _SprigPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sprig = Path()
+      ..moveTo(10.9, 20.5)
+      ..cubicTo(5, 20, 1.6, 16.8, 1.5, 10.3)
+      ..cubicTo(7.5, 10.3, 10.6, 13.7, 10.9, 20.5)
+      ..close()
+      ..moveTo(13.1, 20.5)
+      ..cubicTo(13.5, 13.6, 17.6, 10.3, 22.5, 10.3)
+      ..cubicTo(22.5, 16.2, 18.9, 20.3, 13.1, 20.5)
+      ..close()
+      ..moveTo(12, 13.6)
+      ..cubicTo(8.2, 10, 8.6, 5.5, 12, 1.3)
+      ..cubicTo(15.4, 5.5, 15.8, 10, 12, 13.6)
+      ..close();
+    canvas.save();
+    canvas.scale(size.width / 24, size.height / 24);
+    canvas.drawPath(sprig, Paint()..color = color);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SprigPainter oldDelegate) => oldDelegate.color != color;
+}
+
 /// Keep headers sticky only while they leave room to read and tap the
 /// list. Use the actual viewport after the dock, timer and safe insets.
 class GroveAdaptiveHeader extends StatelessWidget {
@@ -54,11 +121,14 @@ class _LargeTitleHeader extends SliverPersistentHeaderDelegate {
   final PreferredSizeWidget? bottom;
   final double textScale;
   double get _bottomHeight => bottom?.preferredSize.height ?? 0;
+  double get _headingHeight => 56 * textScale;
+  double get _wordmarkHeight => 52 * textScale;
+  double get _subtitleHeight => subtitle == null ? 0 : 44 * textScale;
   @override
-  double get minExtent => 56 * textScale + _bottomHeight;
+  double get minExtent => _headingHeight + _bottomHeight;
   @override
-  double get maxExtent =>
-      (subtitle == null ? 88 : 132) * textScale + _bottomHeight;
+  double get maxExtent => minExtent + _wordmarkHeight + _subtitleHeight;
+
   @override
   Widget build(
     BuildContext context,
@@ -67,61 +137,85 @@ class _LargeTitleHeader extends SliverPersistentHeaderDelegate {
   ) {
     final fraction = (shrinkOffset / (maxExtent - minExtent)).clamp(0.0, 1.0);
     final g = Theme.of(context).grove;
+    final gutter = Space.gutter(context);
+    final brandHeight = _wordmarkHeight * (1 - fraction);
+    // Leave space for the full page name next to the export action even
+    // at 200% text on a narrow phone. The user’s text scale still applies.
+    final compactTitle =
+        actions.isNotEmpty &&
+        MediaQuery.sizeOf(context).width < 350 &&
+        textScale > 1.6;
+    final titleStyle = TextStyle.lerp(
+      compactTitle
+          ? AppText.ledgerHeading.copyWith(fontSize: 28)
+          : AppText.ledgerHeading,
+      AppText.ledgerHeading.copyWith(fontSize: 21, letterSpacing: -.5),
+      fraction,
+    )!.copyWith(color: g.ink);
     return ColoredBox(
       color: g.canvas,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (fraction < .33)
+          if (fraction < .5)
             Positioned(
-              left: Space.gutter(context),
-              top: 8,
+              left: gutter,
+              right: gutter,
+              top: brandHeight - _wordmarkHeight,
+              height: _wordmarkHeight,
               child: ExcludeSemantics(
                 child: Opacity(
-                  opacity: (1 - fraction * 3).clamp(0.0, 1.0),
-                  child: Text(
-                    'GROVE',
-                    style: AppText.eyebrow.copyWith(color: g.brand),
+                  opacity: 1 - fraction * 2,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: g.hairline)),
+                    ),
+                    child: const Align(
+                      alignment: Alignment.centerLeft,
+                      child: LedgerWordmark(),
+                    ),
                   ),
                 ),
               ),
             ),
           Positioned(
-            left: Space.gutter(context),
-            right: 16 + actions.length * 48,
-            top: 12 + (14 * textScale) * (1 - fraction),
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle.lerp(
-                  AppText.title1,
-                  AppText.title1Collapsed,
-                  fraction,
-                )!.copyWith(color: g.ink),
-              ),
+            left: gutter,
+            right: actions.isEmpty ? gutter : 12,
+            top: brandHeight,
+            height: _headingHeight,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: titleStyle,
+                    ),
+                  ),
+                ),
+                ...actions,
+              ],
             ),
           ),
           if (subtitle != null && fraction < .5)
             Positioned(
-              left: Space.gutter(context),
-              right: 20,
-              top: 62 * textScale,
+              left: gutter,
+              right: gutter,
+              top: brandHeight + _headingHeight,
+              height: _subtitleHeight * (1 - fraction),
               child: Opacity(
                 opacity: 1 - fraction * 2,
                 child: Text(
                   subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
             ),
-          Positioned(
-            top: 8,
-            right: 12,
-            child: Row(mainAxisSize: MainAxisSize.min, children: actions),
-          ),
           if (bottom != null)
             Positioned(
               left: 0,

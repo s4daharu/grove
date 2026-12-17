@@ -10,6 +10,7 @@ import 'package:grove/screens/insights_screen.dart';
 import 'package:grove/screens/timeline_screen.dart';
 import 'package:grove/services/live_timer_store.dart';
 import 'package:grove/services/notification_service.dart';
+import 'package:grove/widgets/ui/grove_sliver_header.dart';
 
 class _FakeGroveRepository implements GroveRepository {
   _FakeGroveRepository({this.snapshot});
@@ -139,7 +140,13 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('GROVE'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(LedgerWordmark),
+        matching: find.text('Grove'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Shipped the build'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('log-work-button')),
@@ -182,7 +189,7 @@ void main() {
     await tester.pumpWidget(const GroveApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.view_agenda_outlined));
+    await tester.tap(find.byIcon(Icons.format_list_bulleted_outlined));
     await tester.pumpAndSettle();
 
     expect(find.byType(TimelineScreen), findsOneWidget);
@@ -325,7 +332,7 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.view_agenda_outlined));
+    await tester.tap(find.byIcon(Icons.format_list_bulleted_outlined));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('timeline-search')),
@@ -356,7 +363,7 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Projects'));
     await tester.pumpAndSettle();
@@ -482,7 +489,7 @@ void main() {
 
     expect(find.text('Weekly Goal'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.insights_outlined));
+    await tester.tap(find.byIcon(Icons.bar_chart_outlined));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
@@ -519,7 +526,7 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.insights_outlined));
+    await tester.tap(find.byIcon(Icons.bar_chart_outlined));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
@@ -671,7 +678,7 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.insights_outlined));
+    await tester.tap(find.byIcon(Icons.bar_chart_outlined));
     await tester.pumpAndSettle();
 
     expect(find.text('Month view'), findsOneWidget);
@@ -721,7 +728,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Data & backup'));
@@ -735,10 +742,7 @@ void main() {
     );
 
     expect(find.text('Local backups'), findsOneWidget);
-    expect(
-      find.textContaining('Up to 5'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Up to 5'), findsOneWidget);
   });
 
   testWidgets('handles actions from the timer notification', (tester) async {

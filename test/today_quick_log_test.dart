@@ -123,14 +123,14 @@ void main() {
     'empty workspace offers real actions rather than synthetic presets',
     (tester) async {
       await _open(tester, _Store([]));
-      expect(find.text('Quick log'), findsNothing);
+      expect(find.text('Quick repeat'), findsNothing);
       expect(find.text('Log entry').hitTestable(), findsOneWidget);
       expect(find.text('Start timer').hitTestable(), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsNothing);
     },
   );
 
-  testWidgets('Quick log leads dated recent work, excluding future imports', (
+  testWidgets('Quick repeat follows dated work, excluding future imports', (
     tester,
   ) async {
     await _open(
@@ -155,15 +155,16 @@ void main() {
       ]),
     );
     expect(
-      tester.getTopLeft(find.text('Quick log')).dy,
-      lessThan(tester.getTopLeft(find.text('Recent work')).dy),
+      tester.getTopLeft(find.text('Quick repeat')).dy,
+      greaterThan(tester.getTopLeft(find.text('Work log')).dy),
     );
-    expect(_first.hitTestable(), findsOneWidget);
     expect(find.text('Future import'), findsNothing);
     expect(find.text('Today · Jun 17'), findsOneWidget);
     expect(find.text('Yesterday · Jun 16'), findsOneWidget);
     expect(find.text('Jun 17, 2025'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
+    await _reveal(tester, _first);
+    expect(_first.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -172,7 +173,7 @@ void main() {
   ) async {
     final next = _entry.copyWith(date: DateTime(2026, 6, 18));
     await _open(tester, _Store([next]));
-    expect(find.text('Quick log'), findsNothing);
+    expect(find.text('Quick repeat'), findsNothing);
     expect(_first, findsNothing);
     expect(find.byKey(const ValueKey('home-entry-original')), findsNothing);
   });
@@ -253,7 +254,8 @@ void main() {
       short.copyWith(id: 'longer', duration: const Duration(seconds: 45)),
     ]);
     await _open(tester, store, scale: 2);
-    await _reveal(tester, _first.first);
+    await _reveal(tester, find.text('Quick repeat'));
+    expect(_first, findsNWidgets(3));
     final cards = find.byWidgetPredicate(
       (w) =>
           w is Semantics &&

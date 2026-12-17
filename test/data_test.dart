@@ -14,6 +14,7 @@ import 'package:grove/data/grove_repository.dart';
 import 'package:grove/data/workspace_backup.dart';
 import 'package:grove/main.dart';
 import 'package:grove/models/work_entry.dart';
+import 'package:grove/widgets/ui/grove_sliver_header.dart';
 
 class _SetupRepository implements GroveRepository {
   _SetupRepository(this.snapshot);
@@ -55,7 +56,10 @@ void main() {
 
   test('round trips a complete JSON backup', () {
     final snapshot = WorkspaceSnapshot(
-      entries: [_entry(), _entry(id: 'sample-1')],
+      entries: [
+        _entry(),
+        _entry(id: 'sample-1'),
+      ],
       projects: ['Real project'],
       weekStartsMonday: false,
       remindersEnabled: true,
@@ -128,7 +132,10 @@ void main() {
       addTearDown(database.close);
       final repository = DriftGroveRepository(database: database);
       final snapshot = WorkspaceSnapshot(
-        entries: [_entry(), _entry(id: 'sample-1')],
+        entries: [
+          _entry(),
+          _entry(id: 'sample-1'),
+        ],
         projects: ['Real project'],
         weeklyGoalHours: 40,
         isInitialized: true,
@@ -147,79 +154,76 @@ void main() {
     },
   );
 
-  test(
-    'migrates a schema v2 database by dropping removed columns',
-    () async {
-      final database = GroveDatabase(
-        NativeDatabase.memory(
-          setup: (raw) async {
-            raw.execute(
-              'CREATE TABLE work_entries ('
-              'id TEXT NOT NULL PRIMARY KEY, '
-              'title TEXT NOT NULL, '
-              'project TEXT NOT NULL, '
-              'duration_seconds INTEGER NOT NULL, '
-              'date INTEGER NOT NULL, '
-              'category TEXT NOT NULL, '
-              'note TEXT NOT NULL, '
-              'is_demo INTEGER NOT NULL DEFAULT 0)',
-            );
-            raw.execute(
-              'CREATE TABLE projects ('
-              'name TEXT NOT NULL PRIMARY KEY, '
-              'sort_order INTEGER NOT NULL)',
-            );
-            raw.execute(
-              'CREATE TABLE workspace_settings ('
-              '`key` INTEGER NOT NULL PRIMARY KEY DEFAULT 1, '
-              'weekly_goal_hours INTEGER NOT NULL, '
-              'week_starts_monday INTEGER NOT NULL, '
-              'reminders_enabled INTEGER NOT NULL, '
-              'include_demo_data INTEGER NOT NULL, '
-              'initialized INTEGER NOT NULL)',
-            );
-            raw.execute(
-              'CREATE TABLE active_sessions ('
-              '`key` INTEGER NOT NULL PRIMARY KEY DEFAULT 1, '
-              'session_id TEXT NOT NULL, '
-              'title TEXT NOT NULL, '
-              'project TEXT NOT NULL, '
-              'category TEXT NOT NULL, '
-              'started_at INTEGER NOT NULL, '
-              'elapsed_seconds INTEGER NOT NULL, '
-              'resumed_at INTEGER)',
-            );
-            raw.execute(
-              "INSERT INTO work_entries VALUES ('legacy-row', 'Legacy title', "
-              "'Real project', 1500, "
-              "strftime('%s','2026-08-12 00:00:00'), 'Build', 'note', 1)",
-            );
-            raw.execute(
-              'INSERT INTO workspace_settings VALUES (1, 40, 1, 0, 1, 1)',
-            );
-            raw.execute("INSERT INTO projects VALUES ('Real project', 0)");
-            raw.execute(
-              "INSERT INTO active_sessions VALUES (1, 's1', 't', 'Real project', "
-              "'Build', strftime('%s','2026-08-12 00:00:00'), 60, NULL)",
-            );
-            raw.execute('PRAGMA user_version = 2');
-          },
-        ),
-      );
-      addTearDown(database.close);
+  test('migrates a schema v2 database by dropping removed columns', () async {
+    final database = GroveDatabase(
+      NativeDatabase.memory(
+        setup: (raw) async {
+          raw.execute(
+            'CREATE TABLE work_entries ('
+            'id TEXT NOT NULL PRIMARY KEY, '
+            'title TEXT NOT NULL, '
+            'project TEXT NOT NULL, '
+            'duration_seconds INTEGER NOT NULL, '
+            'date INTEGER NOT NULL, '
+            'category TEXT NOT NULL, '
+            'note TEXT NOT NULL, '
+            'is_demo INTEGER NOT NULL DEFAULT 0)',
+          );
+          raw.execute(
+            'CREATE TABLE projects ('
+            'name TEXT NOT NULL PRIMARY KEY, '
+            'sort_order INTEGER NOT NULL)',
+          );
+          raw.execute(
+            'CREATE TABLE workspace_settings ('
+            '`key` INTEGER NOT NULL PRIMARY KEY DEFAULT 1, '
+            'weekly_goal_hours INTEGER NOT NULL, '
+            'week_starts_monday INTEGER NOT NULL, '
+            'reminders_enabled INTEGER NOT NULL, '
+            'include_demo_data INTEGER NOT NULL, '
+            'initialized INTEGER NOT NULL)',
+          );
+          raw.execute(
+            'CREATE TABLE active_sessions ('
+            '`key` INTEGER NOT NULL PRIMARY KEY DEFAULT 1, '
+            'session_id TEXT NOT NULL, '
+            'title TEXT NOT NULL, '
+            'project TEXT NOT NULL, '
+            'category TEXT NOT NULL, '
+            'started_at INTEGER NOT NULL, '
+            'elapsed_seconds INTEGER NOT NULL, '
+            'resumed_at INTEGER)',
+          );
+          raw.execute(
+            "INSERT INTO work_entries VALUES ('legacy-row', 'Legacy title', "
+            "'Real project', 1500, "
+            "strftime('%s','2026-08-12 00:00:00'), 'Build', 'note', 1)",
+          );
+          raw.execute(
+            'INSERT INTO workspace_settings VALUES (1, 40, 1, 0, 1, 1)',
+          );
+          raw.execute("INSERT INTO projects VALUES ('Real project', 0)");
+          raw.execute(
+            "INSERT INTO active_sessions VALUES (1, 's1', 't', 'Real project', "
+            "'Build', strftime('%s','2026-08-12 00:00:00'), 60, NULL)",
+          );
+          raw.execute('PRAGMA user_version = 2');
+        },
+      ),
+    );
+    addTearDown(database.close);
 
-      final repository = DriftGroveRepository(database: database);
-      final restored = await repository.load();
+    final repository = DriftGroveRepository(database: database);
+    final restored = await repository.load();
 
-      expect(restored.entries, hasLength(1));
-      expect(restored.entries!.single.title, 'Legacy title');
-      expect(restored.projects, ['Real project']);
-      final columns = await database.customSelect(
-        'PRAGMA table_info(work_entries)',
-      ).get();
-      expect(columns, isNot(contains('is_demo')));
-    },
-  );
+    expect(restored.entries, hasLength(1));
+    expect(restored.entries!.single.title, 'Legacy title');
+    expect(restored.projects, ['Real project']);
+    final columns = await database
+        .customSelect('PRAGMA table_info(work_entries)')
+        .get();
+    expect(columns, isNot(contains('is_demo')));
+  });
 
   test(
     'prefers a complete legacy store over partial data in another store',
@@ -370,7 +374,13 @@ void main() {
     await tester.tap(find.text('Start your workspace'));
     await tester.pumpAndSettle();
 
-    expect(find.text('GROVE'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(LedgerWordmark),
+        matching: find.text('Grove'),
+      ),
+      findsOneWidget,
+    );
     expect(repository.snapshot.isInitialized, isTrue);
     expect(repository.snapshot.entries, isEmpty);
   });

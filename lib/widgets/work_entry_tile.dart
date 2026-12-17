@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
-import 'ui/grove_card.dart';
 import 'ui/category_pill.dart';
 
 Color categoryColor(String category, {bool dark = false}) {
@@ -83,14 +82,13 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
   Widget _buildTile(BuildContext context, double maxWidth) {
     final theme = Theme.of(context);
     final g = theme.grove;
-    final color = categoryColor(
-      entry.category,
-      dark: theme.brightness == Brightness.dark,
-    );
+    final hasActions =
+        onEdit != null || onDelete != null || onDuplicate != null;
+    final menuWidth = hasActions ? 48.0 : 0.0;
     final durationText = formatEntryDuration(entry.duration);
     final durationStyle = theme.textTheme.titleMedium?.copyWith(
       fontFeatures: AppText.numeralM.fontFeatures,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w500,
     );
     final scaler = MediaQuery.textScalerOf(context);
     final durationMeasurement = TextPainter(
@@ -103,23 +101,16 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
     durationMeasurement.dispose();
     // A normal tile scans in two rows. Give the title the full text column
     // before the duration when a large text scale or duration crowds it.
+    const leadingWidth = 40.0;
     final availableTitleWidth =
-        maxWidth -
-        (showTimelineNode ? 30 : 0) -
-        20 -
-        44 -
-        Space.s3 -
-        Space.s2 -
-        trailingWidth;
-    final stackDuration = availableTitleWidth < scaler.scale(86);
-    final hasActions =
-        onEdit != null || onDelete != null || onDuplicate != null;
+        maxWidth - leadingWidth - Space.s2 - menuWidth - trailingWidth;
+    final stackDuration = availableTitleWidth < scaler.scale(98);
 
     final title = Text(
       entry.title,
       maxLines: stackDuration ? 3 : 2,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.titleMedium,
+      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
     );
     final duration = Text(
       durationText,
@@ -148,79 +139,96 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
         ],
       ],
     );
-    final menu = hasActions ? _entryMenu() : null;
-    final tileContent = GroveCard(
-      onTap: onTap,
-      onLongPress: hasActions
-          ? () => menuKey.currentState?.showButtonMenu()
-          : null,
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 3),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: g.brandSoft,
-                borderRadius: BorderRadius.circular(Radii.sm),
+    // Paint the connecting rule around the category icon instead of
+    // asking every lazy row (and its popup) for a second intrinsic layout.
+    final tileContent = Material(
+      color: g.canvas,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: hasActions
+            ? () => menuKey.currentState?.showButtonMenu()
+            : null,
+        child: Stack(
+          children: [
+            if (showTimelineNode && !isFirstInGroup)
+              PositionedDirectional(
+                start: 13.5,
+                top: 0,
+                height: 10,
+                width: 1,
+                child: ColoredBox(color: g.hairline),
               ),
-              child: Icon(
-                categoryIcon(entry.category),
-                color: g.brand,
-                size: 22,
+            if (showTimelineNode && !isLastInGroup) ...[
+              PositionedDirectional(
+                start: 13.5,
+                top: 36,
+                bottom: 0,
+                width: 1,
+                child: ColoredBox(color: g.hairline),
               ),
-            ),
-          ),
-          const SizedBox(width: Space.s3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (stackDuration)
-                  title
-                else
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: title),
-                      const SizedBox(width: Space.s2),
-                      duration,
-                    ],
+              PositionedDirectional(
+                start: leadingWidth,
+                end: 0,
+                bottom: 0,
+                height: 1,
+                child: ColoredBox(color: g.hairline),
+              ),
+            ],
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 28,
+                    height: 26,
+                    child: Icon(
+                      categoryIcon(entry.category),
+                      color: g.category(entry.category).ink,
+                      size: 22,
+                    ),
                   ),
-                if (stackDuration) ...[
-                  const SizedBox(height: Space.s1),
-                  metadata,
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: menu == null
-                              ? AlignmentDirectional.centerEnd
-                              : AlignmentDirectional.centerStart,
-                          child: duration,
-                        ),
-                      ),
-                      ?menu,
-                    ],
+                  const SizedBox(width: Space.s3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (stackDuration)
+                          title
+                        else
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: title),
+                              const SizedBox(width: Space.s2),
+                              duration,
+                            ],
+                          ),
+                        const SizedBox(height: Space.s1),
+                        metadata,
+                        if (stackDuration)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Align(
+                                  alignment: hasActions
+                                      ? AlignmentDirectional.centerStart
+                                      : AlignmentDirectional.centerEnd,
+                                  child: duration,
+                                ),
+                              ),
+                              if (hasActions) _entryMenu(),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
-                ] else if (menu != null)
-                  Row(
-                    children: [
-                      Expanded(child: metadata),
-                      menu,
-                    ],
-                  )
-                else ...[
-                  const SizedBox(height: Space.s1),
-                  metadata,
+                  if (!stackDuration && hasActions) _entryMenu(),
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
 
@@ -281,60 +289,7 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
       child: tileContent,
     );
 
-    final finalTile = onEdit == null && onDelete == null
-        ? tileContent
-        : dismissibleTile;
-
-    if (!showTimelineNode) {
-      return finalTile;
-    }
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 24,
-            child: Column(
-              children: [
-                Expanded(
-                  flex: 1,
-                  child: Container(
-                    width: 2,
-                    color: isFirstInGroup
-                        ? Colors.transparent
-                        : Theme.of(context).appLine,
-                  ),
-                ),
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Theme.of(context).appSurface,
-                      width: 2,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Container(
-                    width: 2,
-                    color: isLastInGroup
-                        ? Colors.transparent
-                        : Theme.of(context).appLine,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(child: finalTile),
-        ],
-      ),
-    );
+    return onEdit == null && onDelete == null ? tileContent : dismissibleTile;
   }
 
   Widget _entryMenu() => PopupMenuButton<String>(

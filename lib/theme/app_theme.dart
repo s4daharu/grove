@@ -100,8 +100,8 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
     colorScheme: colorScheme,
     scaffoldBackgroundColor: g.canvas,
     textTheme: TextTheme(
-      displaySmall: AppText.title1.copyWith(color: g.ink),
-      headlineSmall: AppText.title2.copyWith(color: g.ink),
+      displaySmall: AppText.ledgerHeading.copyWith(color: g.ink),
+      headlineSmall: AppText.ledgerSection.copyWith(color: g.ink),
       titleLarge: AppText.title2.copyWith(color: g.ink),
       titleMedium: AppText.title3.copyWith(color: g.ink),
       bodyLarge: AppText.body.copyWith(color: g.ink),
@@ -110,8 +110,9 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
       labelLarge: AppText.label.copyWith(color: g.ink),
       labelMedium: AppText.label.copyWith(color: g.ink),
       labelSmall: AppText.eyebrow.copyWith(color: g.inkSubtle),
-    ).apply(fontFamily: AppText.fontFamily),
+    ),
     appBarTheme: AppBarTheme(
+      titleTextStyle: AppText.ledgerSection.copyWith(color: g.ink),
       backgroundColor: colorScheme.surface,
       foregroundColor: colorScheme.onSurface,
       elevation: 0,
@@ -149,7 +150,7 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
         minimumSize: const Size(0, 50),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
+          borderRadius: BorderRadius.circular(Radii.sm),
         ),
       ),
     ),
@@ -160,7 +161,7 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         side: BorderSide(color: colorScheme.outline),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
+          borderRadius: BorderRadius.circular(Radii.sm),
         ),
       ),
     ),
@@ -224,7 +225,7 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
       ),
       actionTextColor: colorScheme.inversePrimary,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.md),
+        borderRadius: BorderRadius.circular(Radii.sm),
       ),
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     ),

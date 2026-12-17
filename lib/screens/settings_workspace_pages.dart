@@ -39,13 +39,16 @@ class _WorkspacePage extends StatelessWidget {
                           header: true,
                           child: Text(
                             title,
-                            style: Theme.of(context).textTheme.titleLarge,
+                            style: AppText.ledgerSection.copyWith(
+                              color: Theme.of(context).grove.ink,
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
+                const Divider(height: 1),
                 Expanded(child: child),
               ],
             ),
@@ -119,20 +122,11 @@ class _ProjectsPageState extends State<ProjectsPage> {
         itemCount: projects.isEmpty ? 2 : projects.length + 1,
         itemBuilder: (_, index) {
           if (index == 0) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Material(
-                color: Theme.of(context).grove.surface,
-                clipBehavior: Clip.antiAlias,
-                borderRadius: BorderRadius.circular(Radii.md),
-                child: SettingsTile(
-                  icon: Icons.create_new_folder_outlined,
-                  title: 'Add project',
-                  subtitle: 'Create a project for new work',
-                  onTap: () => _showAddProject(context),
-                  isLast: true,
-                ),
-              ),
+            return SettingsTile(
+              icon: Icons.create_new_folder_outlined,
+              title: 'Add project',
+              subtitle: 'Create a project for new work',
+              onTap: () => _showAddProject(context),
             );
           }
           if (projects.isEmpty) return const _SettingsEmptyRow();

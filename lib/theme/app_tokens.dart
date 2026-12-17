@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 IconData groveCategoryIcon(String category) => switch (category) {
-  'Build' => Icons.code_rounded,
+  'Build' => Icons.inventory_2_outlined,
   'Meetings' => Icons.forum_outlined,
-  'Planning' => Icons.route_rounded,
+  'Planning' => Icons.event_available_outlined,
   'Learning' => Icons.auto_stories_outlined,
   _ => Icons.work_outline_rounded,
 };
@@ -24,7 +24,11 @@ abstract final class Space {
       s7 = 32.0,
       s8 = 40.0;
   static double gutter(BuildContext context) =>
-      MediaQuery.sizeOf(context).width < 360 ? s4 : s5;
+      switch (MediaQuery.sizeOf(context).width) {
+        < 360 => s4,
+        < 390 => s5,
+        _ => s6,
+      };
 }
 
 abstract final class Radii {
@@ -53,26 +57,26 @@ class GroveTokens extends ThemeExtension<GroveTokens> {
   final bool dark;
   static const light = GroveTokens();
   static const night = GroveTokens(dark: true);
-  Color get canvas => Color(dark ? 0xFF181B1F : 0xFFF7F6F2);
-  Color get surface => Color(dark ? 0xFF20252A : 0xFFFFFEFB);
+  Color get canvas => Color(dark ? 0xFF191D21 : 0xFFFAF9F4);
+  Color get surface => canvas;
   Color get surfaceRaised => Color(dark ? 0xFF282E34 : 0xFFFFFFFF);
   Color get surfaceSunken => Color(dark ? 0xFF171A1E : 0xFFEEEFED);
 
   /// A decorative divider is not a sufficient boundary for a form control.
-  Color get hairline => Color(dark ? 0xFF3A444D : 0xFFD8DDDD);
+  Color get hairline => Color(dark ? 0xFF383E43 : 0xFFD9DAD4);
   Color get outline => Color(dark ? 0xFF7C8996 : 0xFF737F88);
   Color get focusRing => Color(dark ? 0xFFAAC7DE : 0xFF2E5678);
   Color get selectionOutline => onBrandSoft;
-  Color get track => Color(dark ? 0xFF394550 : 0xFFDFE5E8);
+  Color get track => Color(dark ? 0xFF3D464F : 0xFFD6DADF);
 
-  Color get ink => Color(dark ? 0xFFEEF1F3 : 0xFF22282D);
-  Color get inkMuted => Color(dark ? 0xFFB6BFC8 : 0xFF4E5B65);
+  Color get ink => Color(dark ? 0xFFF5F2EA : 0xFF212528);
+  Color get inkMuted => Color(dark ? 0xFFAAB4BC : 0xFF5C6670);
   Color get inkSubtle => Color(dark ? 0xFFA3AFB9 : 0xFF626D77);
-  Color get brand => Color(dark ? 0xFF94B1C9 : 0xFF385D7A);
+  Color get brand => Color(dark ? 0xFF9BBBD6 : 0xFF365D7B);
   Color get brandFill => brand;
-  Color get onBrandFill => Color(dark ? 0xFF172633 : 0xFFFAFCFF);
-  Color get brandSoft => Color(dark ? 0xFF2C3C4A : 0xFFE2EBF2);
-  Color get onBrandSoft => Color(dark ? 0xFFCAE0F0 : 0xFF2C4D68);
+  Color get onBrandFill => Color(dark ? 0xFF122434 : 0xFFFFFFFF);
+  Color get brandSoft => Color(dark ? 0xFF263440 : 0xFFE8EEF0);
+  Color get onBrandSoft => brand;
   Color get accent => brand;
   Color get onAccent => onBrandFill;
   Color get danger => Color(dark ? 0xFFF3ABB0 : 0xFF963F46);
@@ -87,9 +91,9 @@ class GroveTokens extends ThemeExtension<GroveTokens> {
   Map<String, CategoryStyle> get categories => dark
       ? const {
           'Build': CategoryStyle(
-            Color(0xFF3A2620),
-            Color(0xFFF2B19B),
-            Color(0xFFE8A98F),
+            Color(0xFF263440),
+            Color(0xFF9BBBD6),
+            Color(0xFF9BBBD6),
           ),
           'Meetings': CategoryStyle(
             Color(0xFF1E2D35),
@@ -97,9 +101,9 @@ class GroveTokens extends ThemeExtension<GroveTokens> {
             Color(0xFF7FB3CC),
           ),
           'Planning': CategoryStyle(
-            Color(0xFF342D18),
-            Color(0xFFE9C867),
-            Color(0xFFD9B94A),
+            Color(0xFF392B24),
+            Color(0xFFE1AB85),
+            Color(0xFFE1AB85),
           ),
           'Learning': CategoryStyle(
             Color(0xFF2A2640),
@@ -114,9 +118,9 @@ class GroveTokens extends ThemeExtension<GroveTokens> {
         }
       : const {
           'Build': CategoryStyle(
-            Color(0xFFFBE3DA),
-            Color(0xFF8A3B22),
-            Color(0xFFE58F72),
+            Color(0xFFE8EEF0),
+            Color(0xFF365D7B),
+            Color(0xFF365D7B),
           ),
           'Meetings': CategoryStyle(
             Color(0xFFDCEBF3),
@@ -124,9 +128,9 @@ class GroveTokens extends ThemeExtension<GroveTokens> {
             Color(0xFF6FA8C4),
           ),
           'Planning': CategoryStyle(
-            Color(0xFFFAEFC9),
-            Color(0xFF6E5410),
-            Color(0xFFD9A92B),
+            Color(0xFFF6E9DF),
+            Color(0xFF824622),
+            Color(0xFFAF6C44),
           ),
           'Learning': CategoryStyle(
             Color(0xFFE6E1F7),
@@ -169,14 +173,14 @@ class GroveTokens extends ThemeExtension<GroveTokens> {
           Color(0xFF365064),
           Color(0xFF456987),
           Color(0xFF4C708E),
-          Color(0xFF94B1C9),
+          Color(0xFF9BBBD6),
         ]
       : const [
           Color(0xFFDFE5E8),
           Color(0xFFCFDDE7),
           Color(0xFFAEC3D4),
           Color(0xFF87A4B9),
-          Color(0xFF385D7A),
+          Color(0xFF365D7B),
         ];
   int heatStep(int minutes) => minutes <= 0
       ? 0

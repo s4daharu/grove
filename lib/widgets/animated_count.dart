@@ -10,6 +10,7 @@ class AnimatedCount extends StatelessWidget {
     required this.value,
     required this.format,
     this.style,
+    this.builder,
     this.duration = const Duration(milliseconds: 420),
     super.key,
   });
@@ -19,6 +20,9 @@ class AnimatedCount extends StatelessWidget {
   final TextStyle? style;
   final Duration duration;
 
+  /// Optionally render styled units without losing the animation or motion preference.
+  final Widget Function(String formattedValue)? builder;
+
   @override
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
@@ -27,8 +31,10 @@ class AnimatedCount extends StatelessWidget {
           ? Duration.zero
           : duration,
       curve: Curves.easeOutCubic,
-      builder: (context, animatedValue, _) =>
-          Text(format(animatedValue), style: style),
+      builder: (context, animatedValue, _) {
+        final text = format(animatedValue);
+        return builder?.call(text) ?? Text(text, style: style);
+      },
     );
   }
 }

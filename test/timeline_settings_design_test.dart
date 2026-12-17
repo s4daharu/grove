@@ -283,12 +283,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.byTooltip('Filters'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(GroveSheet),
-        matching: find.widgetWithText(ChoiceChip, 'Meetings'),
-      ),
+    final meetings = find.descendant(
+      of: find.byType(GroveSheet),
+      matching: find.widgetWithText(ChoiceChip, 'Meetings'),
     );
+    await tester.ensureVisible(meetings);
+    await tester.pumpAndSettle();
+    expect(meetings.hitTestable(), findsOneWidget);
+    await tester.tap(meetings);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show 1 entry'));
     await tester.pumpAndSettle();

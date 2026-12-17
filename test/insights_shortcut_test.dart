@@ -45,9 +45,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('WEEK TOTAL').hitTestable(), findsNothing);
 
-    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.tap(find.byIcon(Icons.home_outlined));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.insights_outlined));
+    await tester.tap(find.byIcon(Icons.bar_chart_outlined));
     await tester.pumpAndSettle();
     // The normal tab switch keeps the historical browsing session.
     expect(
@@ -61,7 +61,7 @@ void main() {
       isNotNull,
     );
     expect(find.text('WEEK TOTAL').hitTestable(), findsNothing);
-    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.tap(find.byIcon(Icons.home_outlined));
     await tester.pumpAndSettle();
     await tester.tap(weekLink);
     await tester.pumpAndSettle();

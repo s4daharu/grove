@@ -1,7 +1,7 @@
 name: grove
 description: A calm, focused workspace for logging work and seeing progress.
 publish_to: 'none'
-version: 0.4.17+1
+version: 0.4.18+1
 
 environment:
   sdk: ^3.11.0
@@ -33,7 +33,15 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/OFL.txt
+    - assets/fonts/Fraunces-OFL.txt
   fonts:
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Fraunces-Italic.ttf
+          weight: 400
+          style: italic
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Variable.ttf

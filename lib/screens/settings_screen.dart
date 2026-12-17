@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app_info.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui/grove_sheet.dart';
 import '../widgets/ui/grove_sliver_header.dart';
-import '../widgets/ui/segmented_pill.dart';
 import '../widgets/ui/settings_group.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -67,82 +67,17 @@ class SettingsScreen extends StatelessWidget {
                     children: [
                       SettingsGroup(
                         title: 'Appearance',
+                        showRule: false,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Theme',
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.titleMedium,
-                                ),
-                                const SizedBox(height: 8),
-                                SegmentedPill<String>(
-                                  options: const {
-                                    'system': 'System',
-                                    'light': 'Light',
-                                    'dark': 'Dark',
-                                  },
-                                  value: themeMode,
-                                  onChanged: onThemeModeChanged,
-                                ),
-                              ],
-                            ),
+                          _AppearanceSelector(
+                            mode: themeMode,
+                            onChanged: onThemeModeChanged,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: Space.s7),
                       SettingsGroup(
-                        title: 'Work week',
-                        children: [
-                          _SettingsValueTile(
-                            title: 'Week starts on',
-                            value: weekStartsMonday ? 'Monday' : 'Sunday',
-                            onTap: () => _showWeekStartChoices(context),
-                          ),
-                          _SettingsValueTile(
-                            title: 'Weekly goal',
-                            value: _goalLabel(weeklyGoalHours),
-                            onTap: onWeeklyGoalHoursChanged == null
-                                ? null
-                                : () => _showGoalChoices(context),
-                            isLast: true,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      SettingsGroup(
-                        title: 'Reminders',
-                        children: [
-                          SwitchListTile.adaptive(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 3,
-                            ),
-                            title: Text(
-                              'Daily reminder',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            value: remindersEnabled,
-                            onChanged: onRemindersChanged,
-                          ),
-                          if (remindersEnabled) ...[
-                            const Divider(height: 1, indent: 16, endIndent: 16),
-                            _SettingsValueTile(
-                              title: 'Reminder time',
-                              value: _formatReminderTime(),
-                              onTap: () => _showReminderTimePicker(context),
-                              isLast: true,
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      SettingsGroup(
-                        title: 'Workspace',
+                        title: 'Work journal',
                         children: [
                           SettingsTile(
                             icon: Icons.folder_open_outlined,
@@ -153,7 +88,57 @@ class SettingsScreen extends StatelessWidget {
                             onTap: onOpenProjects,
                           ),
                           SettingsTile(
-                            icon: Icons.inventory_2_outlined,
+                            icon: Icons.date_range_outlined,
+                            title: 'Weekly goal',
+                            subtitle: 'Optional hours per week',
+                            value: _goalLabel(weeklyGoalHours),
+                            onTap: onWeeklyGoalHoursChanged == null
+                                ? null
+                                : () => _showGoalChoices(context),
+                          ),
+                          SettingsTile(
+                            icon: Icons.calendar_today_outlined,
+                            title: 'Week starts on',
+                            value: weekStartsMonday ? 'Monday' : 'Sunday',
+                            onTap: () => _showWeekStartChoices(context),
+                          ),
+                          SwitchListTile.adaptive(
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 4,
+                            ),
+                            title: Text(
+                              'Daily reminder',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            secondary:
+                                MediaQuery.textScalerOf(context).scale(14) > 20
+                                ? null
+                                : Icon(
+                                    Icons.schedule_outlined,
+                                    size: 22,
+                                    color: Theme.of(context).grove.brand,
+                                  ),
+                            value: remindersEnabled,
+                            onChanged: onRemindersChanged,
+                          ),
+                          if (remindersEnabled)
+                            SettingsTile(
+                              icon: Icons.notifications_none_rounded,
+                              title: 'Reminder time',
+                              subtitle: 'Local time',
+                              value: _formatReminderTime(),
+                              onTap: () => _showReminderTimePicker(context),
+                              isLast: true,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: Space.s6),
+                      SettingsGroup(
+                        title: 'Data',
+                        children: [
+                          SettingsTile(
+                            icon: Icons.sync_rounded,
                             title: 'Data & backup',
                             subtitle: 'Export, back up or restore your work',
                             onTap: onOpenDataBackup,
@@ -161,7 +146,7 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: Space.s6),
                       SettingsGroup(
                         title: 'About',
                         children: [
@@ -181,18 +166,8 @@ class SettingsScreen extends StatelessWidget {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Icon(
-                                        Icons.spa_rounded,
-                                        color: Theme.of(context).grove.brand,
-                                        size: 48,
-                                      ),
-                                      const SizedBox(height: 16),
-                                      Text(
-                                        'Grove',
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.displaySmall,
-                                      ),
+                                      const LedgerWordmark(),
+                                      const SizedBox(height: Space.s2),
                                       Text('Version $displayVersion'),
                                       const SizedBox(height: 16),
                                       const Text(
@@ -346,60 +321,74 @@ class GroveOptionSheet<T> extends StatelessWidget {
   }
 }
 
-class _SettingsValueTile extends StatelessWidget {
-  const _SettingsValueTile({
-    required this.title,
-    required this.value,
-    required this.onTap,
-    this.isLast = false,
-  });
+class _AppearanceSelector extends StatelessWidget {
+  const _AppearanceSelector({required this.mode, required this.onChanged});
 
-  final String title;
-  final String value;
-  final VoidCallback? onTap;
-  final bool isLast;
+  final String mode;
+  final ValueChanged<String> onChanged;
+
+  static const _options = [
+    ('light', 'Light', Icons.light_mode_outlined),
+    ('dark', 'Dark', Icons.dark_mode_outlined),
+    ('system', 'System', Icons.desktop_windows_outlined),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final g = Theme.of(context).grove;
+    Widget option(String value, String label, IconData icon) {
+      final selected = mode == value;
+      return Semantics(
+        selected: selected,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.s2,
+              vertical: Space.s2,
+            ),
+            foregroundColor: selected ? g.onBrandFill : g.onBrandSoft,
+            backgroundColor: selected ? g.brandFill : g.brandSoft,
+            textStyle: AppText.label.copyWith(
+              fontFamily: AppText.fontFamily,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          onPressed: () {
+            HapticFeedback.selectionClick();
+            onChanged(value);
+          },
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18),
+              const SizedBox(width: Space.s2),
+              Flexible(child: Text(label, textAlign: TextAlign.center)),
+            ],
+          ),
+        ),
+      );
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Keep both labels readable even when they cannot comfortably
-        // share a line at the user's text scale.
-        final stackValue =
-            constraints.maxWidth < 420 &&
-            MediaQuery.textScalerOf(context).scale(14) > 22;
-        final valueText = Text(
-          value,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.grove.inkMuted,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        );
-        return Column(
-          children: [
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 3,
-              ),
-              onTap: onTap,
-              title: Text(title, style: theme.textTheme.titleMedium),
-              subtitle: stackValue ? valueText : null,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!stackValue) valueText,
-                  if (onTap != null)
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: theme.grove.inkMuted,
-                    ),
-                ],
-              ),
-            ),
-            if (!isLast) const Divider(height: 1, indent: 16, endIndent: 16),
-          ],
+        final choices = [
+          for (final (value, label, icon) in _options)
+            option(value, label, icon),
+        ];
+        // Keep all labels and their selected states visible at larger scales.
+        if (constraints.maxWidth <
+            315 * MediaQuery.textScalerOf(context).scale(14) / 14) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Space.s2,
+            children: choices,
+          );
+        }
+        return Row(
+          spacing: Space.s2,
+          children: [for (final choice in choices) Expanded(child: choice)],
         );
       },
     );

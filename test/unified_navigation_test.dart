@@ -12,10 +12,10 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 const _selectedIcons = [
-  Icons.grid_view_rounded,
-  Icons.view_agenda_rounded,
-  Icons.insights_rounded,
-  Icons.tune_rounded,
+  Icons.home_rounded,
+  Icons.format_list_bulleted_rounded,
+  Icons.bar_chart_rounded,
+  Icons.settings_rounded,
 ];
 
 class _NegativeTimer extends WorkspaceController {
@@ -50,7 +50,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      (Color?, Color?, double, ShapeBorder?, Color?, Color?)? reference;
+      (Color?, Color?, double, ShapeBorder?, Color?, Color?, FontWeight?)?
+      reference;
       for (var tab = 0; tab < _selectedIcons.length; tab++) {
         await tester.pumpWidget(
           MaterialApp(
@@ -72,23 +73,16 @@ void main() {
         );
         final selected = find.byIcon(_selectedIcons[tab]);
         final icon = tester.widget<Icon>(selected);
-        final fill =
-            tester
-                    .widget<AnimatedContainer>(
-                      find.ancestor(
-                        of: selected,
-                        matching: find.byType(AnimatedContainer),
-                      ),
-                    )
-                    .decoration!
-                as BoxDecoration;
+        final tabLabel = ['Today', 'Timeline', 'Insights', 'Settings'][tab];
+        final label = tester.widget<Text>(find.text(tabLabel));
         final current = (
           material.color,
           material.shadowColor,
           material.elevation,
           material.shape,
           icon.color,
-          fill.color,
+          label.style?.color,
+          label.style?.fontWeight,
         );
         reference ??= current;
         expect(current, reference);

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     required this.title,
@@ -17,7 +19,12 @@ class SectionHeader extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              title,
+              style: AppText.ledgerSection.copyWith(
+                color: Theme.of(context).grove.ink,
+              ),
+            ),
             if (subtitle != null)
               Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
           ],

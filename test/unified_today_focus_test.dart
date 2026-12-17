@@ -149,7 +149,7 @@ void main() {
         findsOneWidget,
       );
       expect(daily.hitTestable(), findsOneWidget);
-      expect(find.text('4h / 40h'), findsOneWidget);
+      expect(find.text('4h of 40h'), findsOneWidget);
       final progress = tester.widget<LinearProgressIndicator>(
         find.byType(LinearProgressIndicator),
       );
@@ -157,7 +157,7 @@ void main() {
       expect(progress.color, theme.brandFill);
       expect(
         tester.getTopLeft(daily).dy,
-        lessThan(tester.getTopLeft(find.text('Recent work')).dy),
+        lessThan(tester.getTopLeft(find.text('Work log')).dy),
       );
       final timer = find.byKey(const ValueKey('editorial-active-timer'));
       await tester.scrollUntilVisible(
@@ -165,9 +165,11 @@ void main() {
         180,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.pumpAndSettle();
+      expect(timer.hitTestable(), findsOneWidget);
       expect(
         tester.getTopLeft(timer).dy,
-        greaterThan(tester.getTopLeft(find.text('Recent work')).dy),
+        lessThan(tester.getTopLeft(find.text('Work log')).dy),
       );
       expect(find.text('2:03:01'), findsOneWidget);
       expect(tester.takeException(), isNull);

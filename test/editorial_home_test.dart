@@ -150,6 +150,7 @@ void main() {
         120,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.pumpAndSettle();
       expect(summary.hitTestable(), findsOneWidget);
       workspace.resetTimer();
       await tester.pumpWidget(const SizedBox.shrink());

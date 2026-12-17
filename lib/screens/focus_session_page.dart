@@ -3,8 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/timer_display.dart';
-import '../widgets/ui/grove_card.dart';
-import '../widgets/ui/ring_progress.dart';
 import '../widgets/ui/grove_sheet.dart';
 import '../widgets/ui/discard_review_sheet.dart';
 import '../widgets/ui/chip_row.dart';
@@ -72,6 +70,7 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
       builder: (context) => StatefulBuilder(
         builder: (context, update) => GroveSheet(
           title: 'Session details',
+          scrollHeader: true,
           actions: FilledButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Done'),
@@ -159,11 +158,6 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                   '$minutes ${minutes == 1 ? 'minute' : 'minutes'}',
                   '$withinMinute ${withinMinute == 1 ? 'second' : 'seconds'}',
                 ].join(' ');
-                final headerStyle = TextButton.styleFrom(
-                  foregroundColor: g.ink,
-                  minimumSize: const Size(48, 48),
-                );
-
                 final dial = Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -172,14 +166,11 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                       child: Text(
                         'Focus session',
                         textAlign: TextAlign.center,
-                        style: AppText.title1.copyWith(
-                          color: g.ink,
-                          fontSize: 34,
-                        ),
+                        style: AppText.ledgerHeading.copyWith(color: g.ink),
                       ),
                     ),
                     if (timerTitle.isNotEmpty) ...[
-                      const SizedBox(height: Space.s1),
+                      const SizedBox(height: Space.s2),
                       Text(
                         timerTitle,
                         maxLines: 2,
@@ -188,203 +179,193 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                         style: AppText.body.copyWith(color: g.inkMuted),
                       ),
                     ],
-                    const SizedBox(height: Space.s5),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 256),
-                      child: AspectRatio(
-                        aspectRatio: 1,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) => DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: g.surface,
-                              shape: BoxShape.circle,
-                            ),
-                            child: RingProgress(
-                              size: constraints.maxWidth,
-                              semanticLabel: 'Focus session elapsed time',
-                              color: g.brandFill,
-                              value: (seconds % 3600) / 3600,
-                              child: Padding(
-                                padding: const EdgeInsets.all(Space.s6),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Semantics(
-                                      value: spokenTime,
-                                      child: ExcludeSemantics(
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text(
-                                            digits,
-                                            style: AppText.numeralXL.copyWith(
-                                              color: g.ink,
-                                              fontSize: 56,
-                                              height: 1.12,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: Space.s3),
-                                    Semantics(
-                                      liveRegion: true,
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color: running
-                                              ? g.brandSoft
-                                              : g.surface,
-                                          border: Border.all(
-                                            color: running
-                                                ? g.brandSoft
-                                                : theme.colorScheme.outline,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            Radii.full,
-                                          ),
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: Space.s3,
-                                            vertical: Space.s2,
-                                          ),
-                                          child: Text(
-                                            running ? 'RUNNING' : 'PAUSED',
-                                            style: AppText.eyebrow.copyWith(
-                                              color: running
-                                                  ? g.brand
-                                                  : g.inkMuted,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                    const SizedBox(height: Space.s8),
+                    Semantics(
+                      liveRegion: true,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            running ? Icons.circle : Icons.pause_circle_outline,
+                            size: running ? 9 : 16,
+                            color: g.brand,
+                          ),
+                          const SizedBox(width: Space.s2),
+                          Flexible(
+                            child: Text(
+                              running ? 'Running' : 'Paused',
+                              style: AppText.title3.copyWith(color: g.brand),
                             ),
                           ),
-                        ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: Space.s4),
+                    Semantics(
+                      label: 'Focus session elapsed time',
+                      value: spokenTime,
+                      excludeSemantics: true,
+                      child: _ElapsedClock(digits),
+                    ),
+                    const SizedBox(height: Space.s1),
+                    ExcludeSemantics(
+                      child: Text(
+                        'Elapsed time',
+                        style: AppText.body.copyWith(color: g.inkMuted),
                       ),
                     ),
                   ],
                 );
-                final controls = Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: Space.s2,
-                  runSpacing: Space.s3,
-                  children: [
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(48, 52),
-                        backgroundColor: g.brandFill,
-                        foregroundColor: g.onBrandFill,
-                      ),
-                      onPressed: () {
-                        HapticFeedback.lightImpact();
-                        running
-                            ? workspace.pauseTimer()
-                            : workspace.startTimer();
-                      },
-                      icon: Icon(
-                        running
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                      ),
-                      label: Text(running ? 'Pause' : 'Resume'),
+                final pause = FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 52),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.s3,
+                      vertical: Space.s3,
                     ),
-                    FilledButton.tonalIcon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(48, 52),
-                        backgroundColor: g.brandSoft,
-                        foregroundColor: g.onBrandSoft,
-                      ),
-                      onPressed: () {
-                        Navigator.pop(context);
-                        widget.onLog();
-                      },
-                      icon: const Icon(Icons.check_rounded),
-                      label: const Text('Review & log'),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Radii.sm),
                     ),
-                  ],
+                    backgroundColor: g.brandFill,
+                    foregroundColor: g.onBrandFill,
+                  ),
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    running ? workspace.pauseTimer() : workspace.startTimer();
+                  },
+                  icon: Icon(
+                    running ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  ),
+                  label: Text(running ? 'Pause' : 'Resume'),
                 );
-                final sessionDetails = GroveCard(
-                  radius: Radii.sm,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'SESSION DETAILS',
-                          style: AppText.eyebrow.copyWith(color: g.inkMuted),
-                        ),
-                      ),
-                      const SizedBox(height: Space.s2),
-                      TextField(
-                        controller: _title,
-                        textCapitalization: TextCapitalization.sentences,
-                        onChanged: (value) =>
-                            workspace.updateTimerDetails(title: value),
-                        decoration: const InputDecoration(
-                          labelText: 'Session title',
-                          hintText: 'What are you working on?',
-                        ),
-                      ),
-                      const SizedBox(height: Space.s2),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton.icon(
-                          onPressed: _editDetails,
-                          icon: const Icon(Icons.tune_rounded, size: 18),
-                          label: Text(details),
-                        ),
-                      ),
-                    ],
+                final review = FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 52),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.s3,
+                      vertical: Space.s3,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Radii.sm),
+                    ),
+                    backgroundColor: g.brandSoft,
+                    foregroundColor: g.onBrandSoft,
+                  ),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.onLog();
+                  },
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text(
+                    'Review & log',
+                    textAlign: TextAlign.center,
                   ),
                 );
                 final focusActions = Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Center(child: controls),
-                    const SizedBox(height: Space.s6),
-                    sessionDetails,
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        if (constraints.maxWidth <
+                            MediaQuery.textScalerOf(context).scale(310)) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              pause,
+                              const SizedBox(height: Space.s2),
+                              review,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(flex: 3, child: pause),
+                            const SizedBox(width: Space.s2),
+                            Expanded(flex: 4, child: review),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: Space.s8),
+                    Divider(height: 1, color: g.hairline),
+                    const SizedBox(height: Space.s5),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Session details',
+                        style: AppText.ledgerSection.copyWith(color: g.ink),
+                      ),
+                    ),
+                    const SizedBox(height: Space.s4),
+                    Text(
+                      'Session title',
+                      style: AppText.label.copyWith(color: g.inkMuted),
+                    ),
+                    const SizedBox(height: Space.s1),
+                    TextField(
+                      controller: _title,
+                      textCapitalization: TextCapitalization.sentences,
+                      onChanged: (value) =>
+                          workspace.updateTimerDetails(title: value),
+                      decoration: InputDecoration(
+                        hintText: 'What are you working on?',
+                        isDense: true,
+                        fillColor: g.canvas,
+                      ),
+                    ),
+                    const SizedBox(height: Space.s3),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s1,
+                          vertical: Space.s2,
+                        ),
+                      ),
+                      onPressed: _editDetails,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.tune_rounded, size: 18),
+                          const SizedBox(width: Space.s2),
+                          Expanded(child: Text(details)),
+                          const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 );
                 return Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Space.s2),
+                      padding: const EdgeInsets.symmetric(horizontal: Space.s3),
                       child: Row(
                         children: [
-                          TextButton.icon(
-                            style: headerStyle,
-                            onPressed: () => Navigator.pop(context),
-                            icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                            label: const Text('Minimize'),
-                          ),
-                          Expanded(
-                            child: Tooltip(
-                              message: 'Session details: $details',
-                              excludeFromSemantics: true,
-                              child: TextButton(
-                                style: headerStyle,
-                                onPressed: _editDetails,
-                                child: Text(
-                                  details,
-                                  textAlign: TextAlign.end,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                          Flexible(
+                            fit: FlexFit.tight,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: g.brand,
+                                  minimumSize: const Size(48, 48),
                                 ),
+                                onPressed: () => Navigator.pop(context),
+                                icon: const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                ),
+                                label: const Text('Minimize'),
                               ),
                             ),
                           ),
                           PopupMenuButton<_FocusMenuAction>(
                             tooltip: 'Focus actions',
-                            icon: const Icon(Icons.more_vert_rounded),
+                            icon: const Icon(Icons.more_horiz_rounded),
                             style: IconButton.styleFrom(
                               minimumSize: const Size.square(48),
-                              foregroundColor: g.ink,
+                              foregroundColor: g.brand,
                             ),
                             popUpAnimationStyle:
                                 MediaQuery.disableAnimationsOf(context)
@@ -401,14 +382,18 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                         ],
                       ),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: Space.s6),
+                      child: Divider(height: 1, color: g.hairline),
+                    ),
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, constraints) =>
                             SingleChildScrollView(
                               padding: EdgeInsets.fromLTRB(
-                                Space.gutter(context),
-                                Space.s5,
-                                Space.gutter(context),
+                                Space.s6,
+                                Space.s7,
+                                Space.s6,
                                 Space.s6,
                               ),
                               child: constraints.maxWidth > 600
@@ -422,7 +407,7 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
                                   : Column(
                                       children: [
                                         dial,
-                                        const SizedBox(height: Space.s6),
+                                        const SizedBox(height: Space.s7),
                                         focusActions,
                                       ],
                                     ),
@@ -438,4 +423,66 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
       ),
     );
   }
+}
+
+/// Fraunces has proportional digits. Measure advances once, not every tick,
+/// and space each glyph to the widest digit without splitting the time into
+/// separate labels. Keep separators narrow and scale the whole clock only
+/// when an unusually long session or large text would exceed the viewport.
+class _ElapsedClock extends StatefulWidget {
+  const _ElapsedClock(this.digits);
+  final String digits;
+
+  @override
+  State<_ElapsedClock> createState() => _ElapsedClockState();
+}
+
+class _ElapsedClockState extends State<_ElapsedClock> {
+  late TextStyle _style;
+  late Map<String, double> _spacing;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _style = AppText.ledgerDisplay.copyWith(
+      color: Theme.of(context).grove.ink,
+      fontSize: 76,
+      height: 1.1,
+      letterSpacing: 0,
+      fontFeatures: const [FontFeature.disable('kern')],
+    );
+    final painter = TextPainter(
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    final widths = <String, double>{};
+    for (var number = 0; number <= 9; number++) {
+      painter.text = TextSpan(text: '$number', style: _style);
+      painter.layout();
+      widths['$number'] = painter.computeLineMetrics().single.width;
+    }
+    painter.dispose();
+    final widest = widths.values.reduce((a, b) => a > b ? a : b);
+    _spacing = widths.map((digit, width) => MapEntry(digit, widest - width));
+  }
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text.rich(
+      TextSpan(
+        children: [
+          for (final glyph in widget.digits.split(''))
+            TextSpan(
+              text: glyph,
+              style: TextStyle(letterSpacing: _spacing[glyph] ?? 0),
+            ),
+        ],
+      ),
+      style: _style,
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    ),
+  );
 }

@@ -2,37 +2,35 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
+/// A ledger section, kept on the page canvas instead of a separate card.
 class SettingsGroup extends StatelessWidget {
-  const SettingsGroup({required this.title, required this.children, super.key});
+  const SettingsGroup({
+    required this.title,
+    required this.children,
+    this.showRule = true,
+    super.key,
+  });
 
   final String title;
   final List<Widget> children;
+  final bool showRule;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final g = Theme.of(context).grove;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
           header: true,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              title.toUpperCase(),
-              style: AppText.eyebrow.copyWith(color: theme.grove.inkMuted),
-            ),
+          child: Text(
+            title,
+            style: AppText.ledgerSection.copyWith(color: g.ink),
           ),
         ),
-        Material(
-          color: theme.appSurface,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.md),
-            side: BorderSide(color: theme.appLine),
-          ),
-          child: Column(children: children),
-        ),
+        const SizedBox(height: Space.s3),
+        if (showRule) const Divider(height: 1),
+        ...children,
       ],
     );
   }
@@ -42,17 +40,19 @@ class SettingsTile extends StatelessWidget {
   const SettingsTile({
     required this.icon,
     required this.title,
-    required this.subtitle,
     required this.onTap,
+    this.subtitle,
+    this.value,
     this.isLast = false,
     this.accentColor,
     this.trailing,
     super.key,
-  });
+  }) : assert(value == null || trailing == null);
 
   final IconData icon;
   final String title;
-  final String subtitle;
+  final String? subtitle;
+  final String? value;
   final VoidCallback? onTap;
   final bool isLast;
   final Color? accentColor;
@@ -61,33 +61,67 @@ class SettingsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final narrowText =
-        MediaQuery.textScalerOf(context).scale(14) > 22 &&
-        MediaQuery.sizeOf(context).width < 420;
-    return Column(
-      children: [
-        ListTile(
-          onTap: onTap,
-          tileColor: accentColor == null ? null : theme.grove.dangerSoft,
-          leading: narrowText
-              ? null
-              : Icon(icon, size: 20, color: accentColor ?? theme.grove.brand),
-          title: Text(
-            title,
-            style: theme.textTheme.titleMedium?.copyWith(color: accentColor),
-          ),
-          subtitle: Text(subtitle),
-          trailing: onTap == null
-              ? null
-              : trailing ??
-                    Icon(Icons.chevron_right_rounded, color: theme.appMutedInk),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 3,
-          ),
-        ),
-        if (!isLast) const Divider(height: 1, indent: 16, endIndent: 16),
-      ],
+    final g = theme.grove;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact =
+            constraints.maxWidth <
+            275 * MediaQuery.textScalerOf(context).scale(14) / 14;
+        final current = value == null
+            ? null
+            : Text(
+                value!,
+                style: AppText.label.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: g.brand,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              );
+        final accessory =
+            trailing ??
+            (onTap != null
+                ? Icon(Icons.chevron_right_rounded, size: 20, color: g.inkMuted)
+                : null);
+        return Column(
+          children: [
+            ListTile(
+              onTap: onTap,
+              tileColor: accentColor == null ? null : g.dangerSoft,
+              leading: compact
+                  ? null
+                  : Icon(icon, size: 22, color: accentColor ?? g.brand),
+              minLeadingWidth: 28,
+              horizontalTitleGap: Space.s3,
+              contentPadding: const EdgeInsets.symmetric(vertical: 5),
+              title: Text(
+                title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: accentColor ?? g.ink,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: subtitle != null || (compact && current != null)
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (subtitle != null)
+                          Text(subtitle!, style: theme.textTheme.bodyMedium),
+                        if (compact && current != null) current,
+                      ],
+                    )
+                  : null,
+              trailing: !compact && current != null
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [current, ?accessory],
+                    )
+                  : accessory,
+            ),
+            if (!isLast) Divider(height: 1, indent: compact ? 0 : 40),
+          ],
+        );
+      },
     );
   }
 }

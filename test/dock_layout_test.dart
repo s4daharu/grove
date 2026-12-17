@@ -181,7 +181,7 @@ void main() {
         scale: 2,
         bottom: 24,
       );
-      await tester.tap(find.byIcon(Icons.view_agenda_outlined));
+      await tester.tap(find.byIcon(Icons.format_list_bulleted_outlined));
       await tester.pumpAndSettle();
       final search = find.byKey(const ValueKey('timeline-search'));
       await tester.tap(search);
@@ -216,7 +216,7 @@ void main() {
         workspace.startTimer();
         workspace.pauseTimer();
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.view_agenda_outlined));
+        await tester.tap(find.byIcon(Icons.format_list_bulleted_outlined));
         await tester.pumpAndSettle();
         await _scrollToEnd(tester);
         final last = find.text('Work 11');

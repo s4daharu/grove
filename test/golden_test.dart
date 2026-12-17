@@ -16,6 +16,10 @@ Future<void> _loadTestFonts() async {
   await (FontLoader(
     'Inter',
   )..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'))).load();
+  await (FontLoader('Fraunces')
+        ..addFont(rootBundle.load('assets/fonts/Fraunces-Regular.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/Fraunces-Italic.ttf')))
+      .load();
   final flutterRoot = Platform.environment['FLUTTER_ROOT'];
   if (flutterRoot == null) return;
   final fontsDir = Directory('$flutterRoot/bin/cache/artifacts/material_fonts');

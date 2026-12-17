@@ -46,7 +46,7 @@ Future<InMemoryGroveRepository> _settings(
   );
   await tester.pumpWidget(GroveApp(repository: repository));
   await tester.pumpAndSettle();
-  await tester.tap(find.byIcon(Icons.tune_outlined));
+  await tester.tap(find.byIcon(Icons.settings_outlined));
   await tester.pumpAndSettle();
   return repository;
 }
