@@ -17,6 +17,7 @@ import '../widgets/ui/chip_row.dart';
 import '../widgets/ui/project_picker.dart';
 import '../widgets/ui/empty_state.dart';
 import 'focus_session_page.dart';
+import '../widgets/log_work_sheet.dart';
 import '../widgets/work_entry_editor.dart';
 import '../widgets/work_entry_tile.dart';
 import 'workspace_controller.dart';
@@ -62,12 +63,6 @@ class HomeScreen extends StatefulWidget {
 class HomeScreenState extends State<HomeScreen> {
   DateTime get activeDisplayDay => _activeDisplayDay;
   DateTime? _selectedDay;
-  List<WorkEntry>? _sortedSource;
-  List<WorkEntry> _cachedSorted = const [];
-  List<WorkEntry>? _presetSource;
-  DateTime? _presetDay;
-  bool _savingPreset = false;
-  List<_SmartPreset> _cachedPresets = const [];
   late bool _hasActiveTimer;
 
   bool get _timerIsActive =>
@@ -102,15 +97,6 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   DateTime get _effectiveNow => widget.now ?? DateTime.now();
-
-  List<WorkEntry> get _sortedEntries {
-    if (identical(_sortedSource, widget.entries)) return _cachedSorted;
-    final sorted = [...widget.entries];
-    sorted.sort((a, b) => b.date.compareTo(a.date));
-    _sortedSource = widget.entries;
-    _cachedSorted = sorted;
-    return sorted;
-  }
 
   DateTime get _weekStart =>
       weekStartFor(_effectiveNow, monday: widget.weekStartsMonday);
@@ -158,94 +144,6 @@ class HomeScreenState extends State<HomeScreen> {
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  List<_SmartPreset> _smartPresets(DateTime today) {
-    if (identical(_presetSource, widget.entries) && _presetDay == today) {
-      return _cachedPresets;
-    }
-    final counts = <_SmartPreset, int>{};
-    for (final entry in widget.entries) {
-      if (calendarDate(entry.date).isAfter(today)) continue;
-      final preset = (
-        title: entry.title,
-        project: entry.project,
-        category: entry.category,
-        duration: entry.duration,
-      );
-      counts[preset] = (counts[preset] ?? 0) + 1;
-    }
-    final ranked = counts.keys.toList()
-      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
-    _presetSource = widget.entries;
-    _presetDay = today;
-    return _cachedPresets = ranked.take(3).toList();
-  }
-
-  WorkEntry _presetEntry(_SmartPreset preset, DateTime day, {String id = ''}) =>
-      WorkEntry(
-        id: id,
-        title: preset.title,
-        project: preset.project,
-        duration: preset.duration,
-        date: day,
-        category: preset.category,
-      );
-
-  // The phone may have sat idle over midnight without rebuilding. Today
-  // follows the clock; an explicitly selected past day stays fixed.
-  DateTime _presetTarget(DateTime renderedToday) {
-    final today = calendarDate(_effectiveNow);
-    if (today != renderedToday) setState(() {});
-    return _selectedDay ?? today;
-  }
-
-  Future<void> _logPreset(_SmartPreset preset, DateTime day) async {
-    if (_savingPreset || day.isAfter(calendarDate(_effectiveNow))) return;
-    final workspace = widget.workspace;
-    final entry = _presetEntry(
-      preset,
-      day,
-      id: 'quick-log:${DateTime.now().microsecondsSinceEpoch}',
-    );
-    setState(() => _savingPreset = true);
-    final saved = await workspace.addQuickLog(entry, now: widget.now);
-    if (!mounted) return;
-    setState(() => _savingPreset = false);
-    if (widget.workspace != workspace) return;
-    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    if (saved == null) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Quick log could not be saved. Try again.'),
-        ),
-      );
-      return;
-    }
-    HapticFeedback.selectionClick();
-    messenger.showSnackBar(
-      SnackBar(
-        persist: false,
-        duration: const Duration(seconds: 6),
-        content: Text(
-          'Logged "${entry.title}" · ${_datedLabel(day, calendarDate(_effectiveNow))}',
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-        ),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () async {
-            if (!mounted || widget.workspace != workspace) return;
-            final undone = await workspace.undoQuickLog(saved);
-            if (!undone && mounted && messenger.mounted) {
-              messenger.showSnackBar(
-                const SnackBar(content: Text('Quick log could not be undone.')),
-              );
-            }
-          },
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final today = calendarDate(_effectiveNow);
@@ -264,10 +162,6 @@ class HomeScreenState extends State<HomeScreen> {
         compact && _isDisplayingToday && dayEntries.isEmpty && !_hasActiveTimer;
     final leadWithActiveActions =
         compact && !hasSharedPlayer && _hasActiveTimer && needsEarlyActions;
-    final presets = canLogForDay
-        ? _smartPresets(today)
-        : const <_SmartPreset>[];
-
     final focusTimer = _LiveFocusTimer(
       key: const ValueKey('home-focus-timer'),
       workspace: widget.workspace,
@@ -289,8 +183,7 @@ class HomeScreenState extends State<HomeScreen> {
               FilledButton.icon(
                 key: const ValueKey('editorial-first-log'),
                 style: _compactPrimaryButton(theme.grove),
-                onPressed: () =>
-                    _showEntrySheet(context, targetDate: _activeDisplayDay),
+                onPressed: () => _logWork(_activeDisplayDay),
                 icon: const Icon(Icons.add_rounded),
                 label: const Text('Log entry'),
               ),
@@ -330,8 +223,7 @@ class HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: Space.s3),
         FilledButton.icon(
           key: const ValueKey('editorial-first-log'),
-          onPressed: () =>
-              _showEntrySheet(context, targetDate: _activeDisplayDay),
+          onPressed: () => _logWork(_activeDisplayDay),
           icon: const Icon(Icons.add_rounded),
           label: const Text('Log entry'),
         ),
@@ -386,13 +278,11 @@ class HomeScreenState extends State<HomeScreen> {
                           context,
                           dayLabelNow: today,
                           entry: entry,
-                          onEdit: () =>
-                              _showEntrySheet(context, initialEntry: entry),
+                          onEdit: () => _editEntry(context, entry),
                           onDuplicate: () => _duplicateEntry(context, entry),
                           onDelete: () => _confirmDeleteEntry(context, entry),
                         ),
-                        onEdit: () =>
-                            _showEntrySheet(context, initialEntry: entry),
+                        onEdit: () => _editEntry(context, entry),
                         onDuplicate: () => _duplicateEntry(context, entry),
                         onDelete: () => _confirmDeleteEntry(context, entry),
                       ),
@@ -400,25 +290,6 @@ class HomeScreenState extends State<HomeScreen> {
                 ],
               ),
       ),
-      if (presets.isNotEmpty) ...[
-        const SizedBox(height: Space.s5),
-        _SmartPresetsSection(
-          presets: presets,
-          target: _datedLabel(target, today, forLogging: true),
-          saving: _savingPreset,
-          onTapPreset: (preset) => _logPreset(preset, _presetTarget(today)),
-          onEditPreset: (preset) {
-            final day = _presetTarget(today);
-            _showEntrySheet(
-              context,
-              initialEntry: _presetEntry(preset, day),
-              targetDate: day,
-              isDuplicate: true,
-            );
-          },
-        ),
-        const SizedBox(height: Space.s2),
-      ],
     ];
     final body = SafeArea(
       bottom: false,
@@ -490,7 +361,7 @@ class HomeScreenState extends State<HomeScreen> {
     required bool showLogAction,
   }) {
     final key = ValueKey('home-empty-${target.toIso8601String()}');
-    void logEntry() => _showEntrySheet(context, targetDate: target);
+    void logEntry() => _logWork(target);
     if (!compact) {
       return _EmptyEntries(
         key: key,
@@ -532,13 +403,18 @@ class HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _duplicateEntry(BuildContext context, WorkEntry entry) {
-    _showEntrySheet(
-      context,
-      initialEntry: entry,
-      targetDate: calendarDate(_effectiveNow),
-      isDuplicate: true,
+  Future<void> _duplicateEntry(BuildContext context, WorkEntry entry) async {
+    final duplicated = await showWorkEntryEditorSheet(
+      context: context,
+      builder: (_) => WorkEntryEditor(
+        projects: widget.projects,
+        entry: entry,
+        initialDate: calendarDate(_effectiveNow),
+        isDuplicate: true,
+        now: widget.now,
+      ),
     );
+    if (context.mounted && duplicated != null) widget.onAddEntry(duplicated);
   }
 
   Future<void> _confirmDeleteEntry(
@@ -571,43 +447,29 @@ class HomeScreenState extends State<HomeScreen> {
     if (context.mounted && confirmed == true) widget.onDeleteEntry(entry);
   }
 
-  /// Opens the entry editor and reports whether the entry was saved.
-  Future<bool> _showEntrySheet(
-    BuildContext context, {
-    WorkEntry? initialEntry,
-    DateTime? targetDate,
-    bool isDuplicate = false,
-  }) async {
-    if (targetDate != null &&
-        calendarDate(targetDate).isAfter(calendarDate(_effectiveNow))) {
-      return false;
-    }
-    final isNew = initialEntry == null || isDuplicate;
-    final suggestedProject = isNew && _sortedEntries.isNotEmpty
-        ? _sortedEntries.first.project
-        : null;
-    final suggestedCategory = isNew && _sortedEntries.isNotEmpty
-        ? _sortedEntries.first.category
-        : null;
+  Future<void> _logWork(DateTime date) async {
+    if (calendarDate(date).isAfter(calendarDate(_effectiveNow))) return;
+    await showLogWorkSheet(
+      context,
+      workspace: widget.workspace,
+      entries: widget.entries,
+      projects: widget.projects,
+      date: date,
+      now: widget.now,
+      onAdd: widget.onAddEntry,
+    );
+  }
 
-    final result = await showWorkEntryEditorSheet(
+  Future<void> _editEntry(BuildContext context, WorkEntry entry) async {
+    final updated = await showWorkEntryEditorSheet(
       context: context,
       builder: (_) => WorkEntryEditor(
         projects: widget.projects,
-        entry: initialEntry,
-        initialDate: targetDate,
-        suggestedProject: suggestedProject,
-        suggestedCategory: suggestedCategory,
-        isDuplicate: isDuplicate,
+        entry: entry,
+        now: widget.now,
       ),
     );
-    if (!context.mounted || result == null) return false;
-    if (isNew) {
-      widget.onAddEntry(result);
-    } else {
-      widget.onEditEntry(result);
-    }
-    return true;
+    if (context.mounted && updated != null) widget.onEditEntry(updated);
   }
 }
 
@@ -616,171 +478,6 @@ String _dayTitle(DateTime day, DateTime today) {
   final relative = shortDayLabel(day, now: today);
   final isRelative = relative == 'Today' || relative == 'Yesterday';
   return isRelative ? relative : weekdayName(day.weekday);
-}
-
-String _datedLabel(DateTime date, DateTime today, {bool forLogging = false}) {
-  final day = '${shortMonth(date.month)} ${date.day}';
-  final absolute = date.year == today.year ? day : '$day, ${date.year}';
-  final relative = shortDayLabel(date, now: today);
-  if (relative == day) return forLogging ? 'For $absolute' : absolute;
-  return forLogging
-      ? 'For ${relative.toLowerCase()} · $absolute'
-      : '$relative · $absolute';
-}
-
-typedef _SmartPreset = ({
-  String title,
-  String project,
-  String category,
-  Duration duration,
-});
-
-class _SmartPresetsSection extends StatelessWidget {
-  const _SmartPresetsSection({
-    required this.presets,
-    required this.target,
-    required this.saving,
-    required this.onTapPreset,
-    required this.onEditPreset,
-  });
-
-  final List<_SmartPreset> presets;
-  final String target;
-  final bool saving;
-  final ValueChanged<_SmartPreset> onTapPreset;
-  final ValueChanged<_SmartPreset> onEditPreset;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = Theme.of(context).grove;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: Space.s2,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'Quick repeat',
-                style: AppText.ledgerSection.copyWith(color: g.ink),
-              ),
-            ),
-            Text(
-              saving ? 'Saving…' : target,
-              style: AppText.caption.copyWith(color: g.inkMuted),
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.s2),
-        for (final preset in presets) _presetRow(context, preset),
-      ],
-    );
-  }
-
-  Widget _presetRow(BuildContext context, _SmartPreset preset) {
-    final g = Theme.of(context).grove;
-    final duration = formatEntryDuration(preset.duration);
-    final large = MediaQuery.textScalerOf(context).scale(13) >= 17;
-    void edit() => onEditPreset(preset);
-    final details = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '+ ${preset.title}',
-          maxLines: large ? 3 : 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppText.title3.copyWith(color: g.ink),
-        ),
-        const SizedBox(height: Space.s1),
-        Wrap(
-          spacing: Space.s2,
-          runSpacing: 2,
-          children: [
-            Text(duration, style: AppText.label.copyWith(color: g.brand)),
-            Text(
-              preset.category,
-              style: AppText.caption.copyWith(color: g.inkMuted),
-            ),
-            Text(
-              preset.project,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.caption.copyWith(color: g.inkMuted),
-            ),
-          ],
-        ),
-      ],
-    );
-    final repeat = DecoratedBox(
-      decoration: BoxDecoration(
-        color: g.brandSoft,
-        borderRadius: BorderRadius.circular(Radii.sm),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.s2,
-          vertical: Space.s3,
-        ),
-        child: Text(
-          'Repeat',
-          style: AppText.label.copyWith(color: g.onBrandSoft),
-        ),
-      ),
-    );
-    return Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            button: true,
-            label:
-                'Log ${preset.title}, $duration, ${preset.project}, ${preset.category}. $target',
-            child: InkWell(
-              onTap: saving ? null : () => onTapPreset(preset),
-              onLongPress: edit,
-              borderRadius: BorderRadius.circular(Radii.sm),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: Space.s3),
-                child: ExcludeSemantics(
-                  child: large
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            details,
-                            const SizedBox(height: Space.s2),
-                            repeat,
-                          ],
-                        )
-                      : Row(
-                          children: [
-                            Icon(
-                              Icons.schedule_outlined,
-                              size: 22,
-                              color: g.inkMuted,
-                            ),
-                            const SizedBox(width: Space.s3),
-                            Expanded(child: details),
-                            const SizedBox(width: Space.s2),
-                            repeat,
-                          ],
-                        ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Edit before logging ${preset.title}',
-          onPressed: edit,
-          icon: Icon(Icons.edit_outlined, size: 19, color: g.brand),
-          style: IconButton.styleFrom(minimumSize: const Size.square(48)),
-        ),
-      ],
-    );
-  }
 }
 
 class _LiveFocusTimer extends StatefulWidget {

@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/models/work_entry.dart';
 import 'package:grove/theme/app_theme.dart';
-import 'package:grove/widgets/ui/duration_stepper.dart';
 import 'package:grove/widgets/work_entry_editor.dart';
 import 'package:grove/widgets/work_entry_tile.dart';
 
@@ -91,7 +90,14 @@ void main() {
   final hours = find.widgetWithText(TextFormField, 'Hours');
   final minutes = find.widgetWithText(TextFormField, 'Minutes');
   final save = find.widgetWithText(FilledButton, 'Save changes');
-  final custom = find.text('Custom');
+  final custom = find.byKey(const ValueKey('edit-exact-time'));
+  final slider = find.byType(Slider);
+  Finder choice(String label) => find.ancestor(
+    of: find.text(label),
+    matching: find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.selected != null,
+    ),
+  );
 
   for (final dark in [false, true]) {
     testWidgets('exact keyboard entry and sticky Save at 320dp 200% ($dark)', (
@@ -99,17 +105,17 @@ void main() {
     ) async {
       final results = <WorkEntry?>[];
       await _edit(tester, results, dark: dark);
-      expect(find.byType(DurationStepper), findsOneWidget);
+      expect(slider, findsOneWidget);
       expect(find.text('37m'), findsOneWidget);
       expect(hours, findsNothing);
       expect(minutes, findsNothing);
       expect(tester.getBottomRight(save).dy, lessThanOrEqualTo(640 - 36));
-      final readout = find.widgetWithText(TextButton, 'Custom');
-      expect(tester.getSize(readout).height, greaterThanOrEqualTo(48));
-      expect(tester.getSemantics(readout).label, contains('37m'));
-      expect(tester.getSemantics(readout).label, contains('Custom'));
+      expect(tester.getSize(custom).height, greaterThanOrEqualTo(48));
+      final semantics = tester.getSemantics(custom).getSemanticsData();
+      expect(semantics.label, contains('37m'));
+      expect(semantics.tooltip, 'Enter exact time');
       await _tap(tester, custom);
-      expect(find.byType(DurationStepper), findsNothing);
+      expect(slider, findsNothing);
       for (final field in [hours, minutes]) {
         expect(
           tester
@@ -144,38 +150,66 @@ void main() {
     });
   }
 
-  testWidgets(
-    'presets wrap without horizontal scrolling and step from the selection',
-    (tester) async {
-      final results = <WorkEntry?>[];
-      await _edit(tester, results);
-      for (final label in [
-        '15m',
-        '30m',
-        '45m',
-        '1h',
-        '1h 30m',
-        '2h',
-        '3h',
-        '4h',
-      ]) {
-        final chip = find.widgetWithText(ChoiceChip, label);
-        expect(tester.getTopLeft(chip).dx, greaterThanOrEqualTo(20));
-        expect(tester.getBottomRight(chip).dx, lessThanOrEqualTo(300));
-        expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
-      }
-      expect(
-        tester.getTopLeft(find.text('4h')).dy,
-        greaterThan(tester.getTopLeft(find.text('15m')).dy),
+  testWidgets('presets wrap and the slider moves in quarter hours', (
+    tester,
+  ) async {
+    final results = <WorkEntry?>[];
+    await _edit(tester, results);
+    for (final label in ['15m', '30m', '45m', '1h', '2h']) {
+      final preset = choice(label);
+      expect(tester.getTopLeft(preset).dx, greaterThanOrEqualTo(20));
+      expect(tester.getBottomRight(preset).dx, lessThanOrEqualTo(300));
+      expect(tester.getSize(preset).height, greaterThanOrEqualTo(48));
+    }
+    expect(
+      tester.getTopLeft(choice('2h')).dy,
+      greaterThan(tester.getTopLeft(choice('15m')).dy),
+    );
+    await _tap(tester, choice('45m'));
+    expect(tester.widget<Slider>(slider).value, 45);
+    await tester.ensureVisible(slider);
+    await tester.pumpAndSettle();
+    await tester.drag(slider, const Offset(400, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('4h'), findsOneWidget);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(results.single?.duration, const Duration(hours: 4));
+  });
+
+  testWidgets('nothing in the form paints on the sheet behind Save', (
+    tester,
+  ) async {
+    await _edit(tester, []);
+    final form = find.byType(Form);
+    // Ink paints on the nearest Material. Inside the form that must be one
+    // the scroll view clips, or it shows through beside the save button.
+    expect(find.descendant(of: form, matching: find.byType(Ink)), findsNothing);
+    for (final tooltip in ['Choose project', 'Choose day']) {
+      final material = find.ancestor(
+        of: find.byTooltip(tooltip),
+        matching: find.byType(Material),
       );
-      await _tap(tester, find.text('4h'));
-      await _tap(tester, find.byTooltip('Decrease duration'));
-      expect(find.text('3h 55m'), findsOneWidget);
-      await tester.tap(save);
-      await tester.pumpAndSettle();
-      expect(results.single?.duration, const Duration(hours: 3, minutes: 55));
-    },
-  );
+      expect(
+        find.descendant(of: form, matching: material.first),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('times off the slider stay exact until it moves', (tester) async {
+    final results = <WorkEntry?>[];
+    final long = _entry.copyWith(
+      duration: const Duration(hours: 9, minutes: 7),
+    );
+    await _edit(tester, results, entry: long);
+    expect(tester.widget<Slider>(slider).value, 240);
+    expect(find.text('9h 7m'), findsOneWidget);
+    await _tap(tester, choice('Learning'));
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(results.single?.duration, long.duration);
+  });
 
   testWidgets('category choices wrap and save the selected value at 200%', (
     tester,
@@ -183,33 +217,22 @@ void main() {
     final results = <WorkEntry?>[];
     await _edit(tester, results);
     expect(
-      tester
-          .getTopLeft(find.widgetWithText(ChoiceChip, workCategories.last))
-          .dy,
-      greaterThan(
-        tester
-            .getTopLeft(find.widgetWithText(ChoiceChip, workCategories.first))
-            .dy,
-      ),
+      tester.getTopLeft(choice(workCategories.last)).dy,
+      greaterThan(tester.getTopLeft(choice(workCategories.first)).dy),
     );
+    bool? isSelected(String label) =>
+        tester.widget<Semantics>(choice(label)).properties.selected;
     for (final label in workCategories) {
-      final chip = find.widgetWithText(ChoiceChip, label);
-      await tester.ensureVisible(chip);
+      await tester.ensureVisible(choice(label));
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(chip).dx, greaterThanOrEqualTo(20));
-      expect(tester.getBottomRight(chip).dx, lessThanOrEqualTo(300));
-      expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
-      expect(chip.hitTestable(), findsOneWidget);
-      expect(
-        tester.widget<ChoiceChip>(chip).selected,
-        label == _entry.category,
-      );
+      expect(tester.getTopLeft(choice(label)).dx, greaterThanOrEqualTo(20));
+      expect(tester.getBottomRight(choice(label)).dx, lessThanOrEqualTo(300));
+      expect(tester.getSize(choice(label)).height, greaterThanOrEqualTo(48));
+      expect(choice(label).hitTestable(), findsOneWidget);
+      expect(isSelected(label), label == _entry.category);
     }
-
-    final choice = find.widgetWithText(ChoiceChip, 'Learning');
-    await _tap(tester, choice);
-    expect(tester.widget<ChoiceChip>(choice).selected, isTrue);
-    expect(save.hitTestable(), findsOneWidget);
+    await _tap(tester, choice('Learning'));
+    expect(isSelected('Learning'), isTrue);
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(
@@ -233,7 +256,7 @@ void main() {
     await tester.enterText(minutes, '-3');
     await _tap(tester, find.text('Done'));
     expect(minutes, findsOneWidget);
-    expect(find.byType(DurationStepper), findsNothing);
+    expect(slider, findsNothing);
     await tester.enterText(minutes, '72');
     await _tap(tester, find.text('Done'));
     expect(find.text('1h 12m'), findsOneWidget);
@@ -263,7 +286,7 @@ void main() {
   );
 
   testWidgets(
-    'new log moves typing focus from title to exact time and back to the stepper',
+    'new log moves typing focus from title to exact time and back to the slider',
     (tester) async {
       final results = <WorkEntry?>[];
       await _open(
@@ -298,7 +321,7 @@ void main() {
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
       expect(find.text('1h 5m'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Save entry'));
+      await tester.tap(find.byKey(const ValueKey('save-work')));
       await tester.pumpAndSettle();
       final entry = results.single!;
       expect(entry.title, _entry.title);
@@ -308,21 +331,6 @@ void main() {
       expect(entry.duration, const Duration(minutes: 65));
     },
   );
-
-  testWidgets('step targets stay put across duration widths', (tester) async {
-    final results = <WorkEntry?>[];
-    await _edit(
-      tester,
-      results,
-      entry: _entry.copyWith(duration: const Duration(hours: 1)),
-    );
-    final increase = find.byTooltip('Increase duration');
-    final start = tester.getCenter(increase);
-    await tester.tap(increase);
-    await tester.pumpAndSettle();
-    expect(find.text('1h 5m'), findsOneWidget);
-    expect(tester.getCenter(increase), start);
-  });
 
   testWidgets('overflow or blank exact fields cannot change a precise entry', (
     tester,
@@ -344,10 +352,10 @@ void main() {
     await tester.enterText(hours, '0');
     await _tap(tester, find.text('Done'));
     expect(find.text('8m 31s'), findsOneWidget);
-    await _tap(tester, find.byTooltip('Increase duration'));
+    await tester.enterText(find.byType(TextFormField).first, 'Reviewed');
     await tester.tap(save);
     await tester.pumpAndSettle();
-    expect(results.single!.duration, const Duration(minutes: 13, seconds: 31));
+    expect(results.single!.duration, const Duration(minutes: 8, seconds: 31));
   });
 
   testWidgets(

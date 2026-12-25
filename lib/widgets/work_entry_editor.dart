@@ -7,12 +7,8 @@ import '../models/work_entry.dart';
 import '../screens/workspace_controller.dart';
 import '../theme/app_theme.dart';
 import '../theme/timer_display.dart';
-import 'ui/category_pill.dart';
-import 'ui/project_picker.dart';
-import 'ui/duration_stepper.dart';
 import 'ui/discard_review_sheet.dart';
-import 'ui/form_choice_chip.dart';
-import 'work_entry_tile.dart' show formatDuration;
+import 'work_entry_tile.dart' show formatDuration, formatEntryDuration;
 
 /// All editor entry points use this route so drag dismissal, not just system
 /// back and barrier taps, respects the editor's PopScope.
@@ -37,6 +33,17 @@ Future<WorkEntry?> showWorkEntryEditorSheet({
     ),
   ),
 );
+
+/// Where a new entry goes, as in "Log 45m to yesterday".
+String logTargetLabel(DateTime date, {DateTime? now}) {
+  final today = calendarDate(now ?? DateTime.now());
+  final relative = shortDayLabel(date, now: today);
+  final isRelative = relative == 'Today' || relative == 'Yesterday';
+  if (isRelative) return 'to ${relative.toLowerCase()}';
+  return date.year == today.year
+      ? 'to $relative'
+      : 'to $relative, ${date.year}';
+}
 
 /// Opens the same durable timer review from Today, Focus, or notifications.
 Future<void> showLiveTimerLogReview(
@@ -91,6 +98,9 @@ class WorkEntryEditor extends StatefulWidget {
     this.suggestedCategory,
     this.isDuplicate = false,
     this.focusElapsed,
+    this.recentWork = const [],
+    this.onLogAgain,
+    this.now,
     super.key,
   });
 
@@ -103,6 +113,12 @@ class WorkEntryEditor extends StatefulWidget {
 
   /// The elapsed time captured for a Focus draft, before form edits.
   final Duration? focusElapsed;
+
+  /// Work to offer for logging again. Choosing one closes the sheet without a
+  /// result and passes the entry, dated to the chosen day, to [onLogAgain].
+  final List<WorkEntry> recentWork;
+  final ValueChanged<WorkEntry>? onLogAgain;
+  final DateTime? now;
 
   @override
   State<WorkEntryEditor> createState() => _WorkEntryEditorState();
@@ -121,17 +137,23 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
   late final TextEditingController _hoursController;
   late final TextEditingController _minutesController;
   // Imported entries can carry seconds; editing the title must not round them.
-  late final TextEditingController? _secondsController;
+  TextEditingController? _secondsController;
   late bool _editingTime;
   late final TextEditingController _noteController;
   late String _category;
   late DateTime _date;
   late String _initialForm;
+  late String _initialDraft;
   bool _allowPop = false;
   bool _confirmingDiscard = false;
   bool _newProject = false;
+  late bool _showNote;
+  final _noteFocus = FocusNode();
 
-  String get _formValue => [
+  DateTime get _today => calendarDate(widget.now ?? DateTime.now());
+
+  /// Everything a new entry would lose. The day also applies to recent work.
+  String get _draftValue => [
     _titleController.text,
     _projectController.text,
     _hoursController.text,
@@ -139,28 +161,60 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     _secondsController?.text,
     _noteController.text,
     _category,
-    _date.toIso8601String(),
   ].join('\u0000');
 
-  Future<void> _close() async {
-    if (_confirmingDiscard) return;
-    if (_formValue != _initialForm) {
-      _confirmingDiscard = true;
-      final discard = await showDiscardReviewSheet(
-        context,
-        title: 'Discard changes?',
-        explanation: 'Your unsaved changes will be lost.',
-        keepLabel: 'Keep editing',
-        discardLabel: 'Discard changes',
-      );
-      _confirmingDiscard = false;
-      if (discard != true || !mounted) return;
-    }
-    if (!mounted) return;
+  String get _formValue => '$_draftValue\u0000${_date.toIso8601String()}';
+
+  Future<bool> _confirmDiscard() async {
+    if (_confirmingDiscard) return false;
+    _confirmingDiscard = true;
+    final discard = await showDiscardReviewSheet(
+      context,
+      title: 'Discard changes?',
+      explanation: 'Your unsaved changes will be lost.',
+      keepLabel: 'Keep editing',
+      discardLabel: 'Discard changes',
+    );
+    _confirmingDiscard = false;
+    return discard == true && mounted;
+  }
+
+  void _pop([WorkEntry? result]) {
     setState(() => _allowPop = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.of(context).pop(result);
     });
+  }
+
+  Future<void> _close() async {
+    if (_formValue != _initialForm && !await _confirmDiscard()) return;
+    if (mounted && !_allowPop) _pop();
+  }
+
+  Future<void> _logAgain(WorkEntry work) async {
+    if (_allowPop) return;
+    if (_draftValue != _initialDraft && !await _confirmDiscard()) return;
+    if (!mounted || _allowPop) return;
+    widget.onLogAgain?.call(work.copyWith(date: _date));
+    _pop();
+  }
+
+  /// Fills the form from recent work, to adjust it before saving.
+  void _fillFrom(WorkEntry work) {
+    HapticFeedback.selectionClick();
+    _titleController.text = work.title;
+    _projectController.text = work.project;
+    _category = workCategories.contains(work.category)
+        ? work.category
+        : _category;
+    _newProject = false;
+    final hasSeconds =
+        work.duration.inSeconds.remainder(Duration.secondsPerMinute) != 0;
+    if (hasSeconds) {
+      _secondsController ??= TextEditingController()
+        ..addListener(_onFormChanged);
+    }
+    _setDuration(work.duration);
   }
 
   bool get _isEditing => widget.entry != null && !widget.isDuplicate;
@@ -197,11 +251,11 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
         : workCategories.first;
     _date = calendarDate(
       widget.initialDate ??
-          (widget.isDuplicate
-              ? DateTime.now()
-              : (entry?.date ?? DateTime.now())),
+          (widget.isDuplicate ? _today : (entry?.date ?? _today)),
     );
+    _showNote = _noteController.text.isNotEmpty;
     _initialForm = _formValue;
+    _initialDraft = _draftValue;
     for (final controller in [
       _titleController,
       _projectController,
@@ -223,6 +277,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     _titleController.dispose();
     _projectController.dispose();
     _hoursFocus.dispose();
+    _noteFocus.dispose();
     _hoursController.dispose();
     _minutesController.dispose();
     _secondsController?.dispose();
@@ -235,7 +290,8 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
       context: context,
       initialDate: _date,
       firstDate: _date.isBefore(DateTime(2020)) ? _date : DateTime(2020),
-      lastDate: _date.isAfter(DateTime.now()) ? _date : DateTime.now(),
+      lastDate: _date.isAfter(_today) ? _date : _today,
+      currentDate: _today,
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: Theme.of(
@@ -248,50 +304,6 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     if (!mounted || selected == null) return;
     HapticFeedback.selectionClick();
     setState(() => _date = selected);
-  }
-
-  Widget _dateTile(ThemeData theme) {
-    return Material(
-      color: theme.grove.canvas,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.sm),
-        side: BorderSide(color: theme.colorScheme.outline),
-      ),
-      child: InkWell(
-        onTap: _selectDate,
-        borderRadius: BorderRadius.circular(Radii.sm),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.s3,
-            vertical: Space.s2,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.calendar_today_outlined,
-                size: 18,
-                color: theme.grove.brand,
-              ),
-              const SizedBox(width: Space.s2),
-              Expanded(
-                child: Text(
-                  '${shortWeekday(_date.weekday)}, ${shortMonth(_date.month)} '
-                  '${_date.day}, ${_date.year}',
-                  style: theme.textTheme.bodyLarge,
-                ),
-              ),
-              const SizedBox(width: Space.s2),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: theme.grove.inkMuted,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _focusBanner(ThemeData theme, Duration elapsed, Duration draft) {
@@ -358,7 +370,6 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     HapticFeedback.selectionClick();
     final calculatedDuration = Duration(seconds: _totalSeconds);
 
-    setState(() => _allowPop = true);
     final result =
         (_isEditing
                 ? widget.entry!
@@ -378,172 +389,182 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
               category: _category,
               note: _noteController.text.trim(),
             );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Navigator.of(context).pop(result);
-    });
+    _pop(result);
+  }
+
+  /// The save button states its result, so it can be checked at a glance.
+  String get _saveLabel {
+    if (_isEditing) return 'Save changes';
+    final hasValidTime = _totalSeconds > 0 && _totalSeconds <= _maxSeconds;
+    if (!hasValidTime) return 'Log work';
+    final time = formatEntryDuration(Duration(seconds: _totalSeconds));
+    return 'Log $time ${logTargetLabel(_date, now: _today)}';
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final g = theme.grove;
     final compact =
         MediaQuery.sizeOf(context).width >= 360 &&
         MediaQuery.textScalerOf(context).scale(14) <= 16;
-    final fieldLabel = AppText.label.copyWith(
-      color: theme.grove.inkMuted,
-      fontSize: 14,
-      fontWeight: FontWeight.w700,
-    );
+    final fieldLabel = AppText.title3.copyWith(color: g.ink);
     final form = Form(
       key: _formKey,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    _isEditing ? 'Edit work' : 'Log work',
-                    style:
-                        (compact
-                                ? AppText.ledgerHeading
-                                : AppText.ledgerSection)
-                            .copyWith(color: theme.grove.ink),
+          _Inset(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      _isEditing ? 'Edit work' : 'Log work',
+                      style:
+                          (compact
+                                  ? AppText.ledgerHeading
+                                  : AppText.ledgerSection)
+                              .copyWith(color: g.ink),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: Space.s2),
-              IconButton(
-                tooltip: 'Close',
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: theme.grove.ink,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(Radii.sm),
+                const SizedBox(width: Space.s2),
+                IconButton(
+                  tooltip: 'Close',
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    backgroundColor: g.surfaceRaised,
+                    foregroundColor: g.ink,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(Radii.md),
+                    ),
                   ),
+                  onPressed: _close,
+                  icon: const Icon(Icons.close_rounded),
                 ),
-                onPressed: _close,
-                icon: const Icon(Icons.close_rounded),
-              ),
-            ],
+              ],
+            ),
           ),
-          Divider(
-            height: compact ? Space.s6 : Space.s3,
-            color: theme.grove.hairline,
-          ),
+          const SizedBox(height: Space.s3),
           if (widget.focusElapsed != null && widget.entry != null) ...[
             _focusBanner(theme, widget.focusElapsed!, widget.entry!.duration),
             const SizedBox(height: Space.s3),
           ],
-          Text('Title', style: fieldLabel),
-          const SizedBox(height: Space.s1),
-          TextFormField(
-            key: _titleField,
-            controller: _titleController,
-            autofocus: widget.entry == null,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            onFieldSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              fillColor: theme.grove.canvas,
-              hintText: 'e.g. Fixed checkout edge case',
-              isDense: true,
-            ),
-            validator: (value) => value == null || value.trim().isEmpty
-                ? 'Add a short description'
-                : null,
-          ),
-          const SizedBox(height: 12),
-          Text('Time spent', style: fieldLabel),
-          const SizedBox(height: 7),
-          if (_editingTime)
-            _customDuration(compact)
-          else
-            _durationPicker(compact),
-          Divider(height: Space.s7, color: theme.grove.hairline),
-          if (compact)
-            _pairedChoices(fieldLabel)
-          else ...[
-            Text('Category', style: fieldLabel),
-            Wrap(
-              spacing: Space.s2,
-              children: [
-                for (final category in workCategories)
-                  CategoryPill(
-                    category: category,
-                    selected: category == _category,
-                    onTap: () => _selectCategory(category),
+          if (widget.recentWork.isNotEmpty) ...[
+            _Inset(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: Space.s2,
+                children: [
+                  Text('Log again', style: fieldLabel),
+                  Text(
+                    logTargetLabel(_date, now: _today),
+                    style: AppText.caption.copyWith(color: g.inkMuted),
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(height: Space.s2),
+            _recentWork(twoColumns: compact),
+            const SizedBox(height: Space.s3),
+          ],
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: g.surfaceRaised,
+              borderRadius: BorderRadius.circular(Radii.lg),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(Space.s4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _titleInput(),
+                  const SizedBox(height: Space.s5),
+                  if (_editingTime) ...[
+                    Text('Time', style: fieldLabel),
+                    const SizedBox(height: Space.s2),
+                    _customDuration(),
+                  ] else
+                    _durationPicker(compact, fieldLabel),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.s4),
+          _Inset(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Category', style: fieldLabel),
+                const SizedBox(height: Space.s2),
+                Wrap(
+                  spacing: Space.s2,
+                  runSpacing: Space.s2,
+                  children: [
+                    for (final category in workCategories)
+                      _Choice(
+                        label: category,
+                        selected: category == _category,
+                        blockColor: g.category(category).solid,
+                        color: g.surfaceRaised,
+                        onTap: () => _selectCategory(category),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.s4),
+                _projectAndDay(sideBySide: compact),
+                const SizedBox(height: Space.s2),
+                if (_showNote) ...[
+                  Text('Note', style: fieldLabel),
+                  const SizedBox(height: Space.s1),
+                  TextFormField(
+                    controller: _noteController,
+                    focusNode: _noteFocus,
+                    minLines: 1,
+                    maxLines: 3,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      fillColor: g.surfaceRaised,
+                      hintText: 'Add details about this work',
+                      isDense: true,
+                    ),
+                  ),
+                ] else
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                      onPressed: () {
+                        setState(() => _showNote = true);
+                        _noteFocus.requestFocus();
+                      },
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Add a note'),
+                    ),
+                  ),
+                const SizedBox(height: Space.s3),
               ],
             ),
-            const SizedBox(height: Space.s3),
-            Text('Project', style: fieldLabel),
-            ProjectPicker(
-              projects: widget.projects,
-              controller: _projectController,
-              onChanged: (value) {
-                // Carry custom entry mode across orientation / text scaling changes.
-                _newProject = !widget.projects.contains(value);
-              },
-            ),
-          ],
-          const SizedBox(height: Space.s3),
-          Text('Date', style: fieldLabel),
-          const SizedBox(height: Space.s1),
-          _dateTile(theme),
-          Wrap(
-            spacing: Space.s2,
-            children: [
-              TextButton(
-                onPressed: () =>
-                    setState(() => _date = calendarDate(DateTime.now())),
-                child: const Text('Today'),
-              ),
-              TextButton(
-                onPressed: () {
-                  final now = DateTime.now();
-                  setState(
-                    () => _date = DateTime(now.year, now.month, now.day - 1),
-                  );
-                },
-                child: const Text('Yesterday'),
-              ),
-            ],
           ),
-          Text('Notes (optional)', style: fieldLabel),
-          const SizedBox(height: Space.s1),
-          TextFormField(
-            controller: _noteController,
-            minLines: 1,
-            maxLines: 3,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              fillColor: theme.grove.canvas,
-              hintText: 'Add details about this work',
-              isDense: true,
-            ),
-          ),
-          const SizedBox(height: 16),
         ],
       ),
     );
     final save = FilledButton(
+      key: const ValueKey('save-work'),
       onPressed: _submit,
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.check_rounded, size: 18),
-          const SizedBox(width: Space.s2),
-          Flexible(
-            child: Text(
-              _isEditing ? 'Save changes' : 'Save entry',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(56),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
+      ),
+      child: Text(
+        _saveLabel,
+        textAlign: TextAlign.center,
+        style: AppText.title3.copyWith(color: g.onBrandFill),
       ),
     );
     return PopScope<WorkEntry>(
@@ -555,108 +576,194 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     );
   }
 
+  Widget _titleInput() {
+    final g = Theme.of(context).grove;
+    UnderlineInputBorder line(Color color, [double width = 2]) =>
+        UnderlineInputBorder(
+          borderSide: BorderSide(color: color, width: width),
+        );
+    // Recent work stays visible and tappable until the user chooses to type.
+    final startsTyping = widget.entry == null && widget.recentWork.isEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            'What did you do?',
+            style: AppText.caption.copyWith(color: g.inkMuted),
+          ),
+        ),
+        Semantics(
+          label: 'What did you do?',
+          child: TextFormField(
+            key: _titleField,
+            controller: _titleController,
+            autofocus: startsTyping,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _submit(),
+            style: AppText.ledgerSection.copyWith(color: g.ink),
+            decoration: InputDecoration(
+              filled: false,
+              contentPadding: const EdgeInsets.symmetric(vertical: Space.s3),
+              hintText: 'Fixed checkout edge case',
+              hintStyle: AppText.ledgerSection.copyWith(
+                color: g.inkSubtle,
+                fontWeight: FontWeight.w500,
+                fontVariations: const [FontVariation.weight(500)],
+              ),
+              border: line(g.outline),
+              enabledBorder: line(g.outline),
+              focusedBorder: line(g.focusRing),
+              errorBorder: line(g.danger),
+              focusedErrorBorder: line(g.danger, 3),
+            ),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Add a short description'
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _recentWork({required bool twoColumns}) {
+    // Larger text needs the full width; keep the form itself within reach.
+    final shortScreen = MediaQuery.sizeOf(context).height < 700;
+    final limit = !twoColumns
+        ? 3
+        : shortScreen
+        ? 2
+        : 4;
+    final visible = widget.recentWork.take(limit).toList();
+    final target = logTargetLabel(_date, now: _today);
+    Widget tile(WorkEntry work) => _RecentWorkTile(
+      work: work,
+      target: target,
+      onTap: () => _logAgain(work),
+      onAdjust: () => _fillFrom(work),
+    );
+    if (!twoColumns) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.s2,
+        children: [for (final work in visible) tile(work)],
+      );
+    }
+    return Column(
+      spacing: Space.s2,
+      children: [
+        for (var i = 0; i < visible.length; i += 2)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Space.s2,
+              children: [
+                Expanded(child: tile(visible[i])),
+                Expanded(
+                  child: i + 1 < visible.length
+                      ? tile(visible[i + 1])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   void _selectCategory(String category) {
     HapticFeedback.selectionClick();
     setState(() => _category = category);
   }
 
-  Widget _pairedChoices(TextStyle label) {
-    final theme = Theme.of(context);
-    Widget picker(
-      String title,
-      String value,
-      Iterable<String> choices,
-      ValueChanged<String> onSelected,
-    ) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: label),
-          const SizedBox(height: Space.s1),
-          PopupMenuButton<String>(
-            tooltip: 'Choose ${title.toLowerCase()}',
-            position: PopupMenuPosition.under,
-            onSelected: onSelected,
-            itemBuilder: (_) => [
-              for (final option in choices)
-                CheckedPopupMenuItem<String>(
-                  value: option,
-                  checked: option.isNotEmpty && option == value,
-                  child: Text(option.isEmpty ? 'Create project…' : option),
-                ),
-            ],
-            child: InputDecorator(
-              decoration: InputDecoration(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: Space.s3,
-                ),
-                fillColor: theme.grove.canvas,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        value.isEmpty ? 'New project' : value,
-                        style: theme.textTheme.bodyLarge,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 18,
-                      color: theme.grove.inkMuted,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  Widget _projectAndDay({required bool sideBySide}) {
     final project = _projectController.text;
+    const newProject = '';
+    final projectTile = _MenuTile<String>(
+      label: 'Project',
+      value: _newProject ? 'New project' : project,
+      options: {
+        for (final name in {
+          ...widget.projects.where((p) => p.trim().isNotEmpty),
+          if (!_newProject && project.trim().isNotEmpty) project,
+        })
+          name: name,
+        newProject: 'Create project…',
+      },
+      selected: _newProject ? null : project,
+      onSelected: (value) => setState(() {
+        _newProject = value == newProject;
+        _projectController.text = value;
+      }),
+    );
+    final yesterday = DateTime(_today.year, _today.month, _today.day - 1);
+    final dayTile = _MenuTile<_DayChoice>(
+      label: 'Day',
+      value: _dayLabel,
+      options: const {
+        _DayChoice.today: 'Today',
+        _DayChoice.yesterday: 'Yesterday',
+        _DayChoice.other: 'Choose a date…',
+      },
+      selected: _date == _today
+          ? _DayChoice.today
+          : _date == yesterday
+          ? _DayChoice.yesterday
+          : null,
+      onSelected: (choice) {
+        switch (choice) {
+          case _DayChoice.today:
+            setState(() => _date = _today);
+          case _DayChoice.yesterday:
+            setState(() => _date = yesterday);
+          case _DayChoice.other:
+            _selectDate();
+        }
+      },
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.s2,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            picker(
-              'Project',
-              _newProject ? '' : project,
-              {
-                ...widget.projects.where((p) => p.trim().isNotEmpty),
-                if (!_newProject && project.trim().isNotEmpty) project,
-                '',
-              },
-              (value) {
-                setState(() {
-                  _newProject = value.isEmpty;
-                  _projectController.text = value;
-                });
-              },
+        if (sideBySide)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Space.s2,
+              children: [
+                Expanded(child: projectTile),
+                Expanded(child: dayTile),
+              ],
             ),
-            const SizedBox(width: Space.s3),
-            picker('Category', _category, workCategories, _selectCategory),
-          ],
-        ),
-        if (_newProject) ...[
-          const SizedBox(height: Space.s2),
+          )
+        else ...[
+          projectTile,
+          dayTile,
+        ],
+        if (_newProject)
           TextFormField(
             key: _projectField,
             controller: _projectController,
             autofocus: true,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(hintText: 'Project name'),
+            decoration: InputDecoration(
+              fillColor: Theme.of(context).grove.surfaceRaised,
+              hintText: 'Project name',
+            ),
             validator: (value) =>
                 value == null || value.trim().isEmpty ? 'Required' : null,
           ),
-        ],
       ],
     );
+  }
+
+  String get _dayLabel {
+    final relative = shortDayLabel(_date, now: _today);
+    if (relative == 'Today' || relative == 'Yesterday') return relative;
+    return _date.year == _today.year
+        ? '${shortWeekday(_date.weekday)}, $relative'
+        : '$relative, ${_date.year}';
   }
 
   static const _maxSeconds =
@@ -701,7 +808,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     _setDuration(Duration(seconds: _totalSeconds));
   }
 
-  Widget _customDuration(bool compact) {
+  Widget _customDuration() {
     final fields = [
       (key: _hoursField, controller: _hoursController, label: 'Hours'),
       (key: _minutesField, controller: _minutesController, label: 'Minutes'),
@@ -749,14 +856,6 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
               ],
             ),
             TextButton(onPressed: _finishCustom, child: const Text('Done')),
-            if (compact)
-              Wrap(
-                spacing: Space.s2,
-                children: [
-                  for (final minutes in const [90, 120, 180, 240])
-                    _preset(minutes),
-                ],
-              ),
           ],
         );
       },
@@ -773,83 +872,349 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     _setDuration(Duration(minutes: minutes));
   }
 
-  Widget _preset(int minutes) => GroveFormChoiceChip(
-    label: formatDuration(Duration(minutes: minutes)),
-    selected: _totalSeconds == minutes * Duration.secondsPerMinute,
-    showCheckmark: false,
-    onSelected: () => _applyPreset(minutes),
-  );
+  static const _sliderStep = 15;
+  static const _sliderMaximum = 240;
 
-  Widget _compactPreset(int? minutes) {
+  Widget _durationPicker(bool compact, TextStyle labelStyle) {
     final g = Theme.of(context).grove;
-    final selected =
-        minutes != null && _totalSeconds == minutes * Duration.secondsPerMinute;
-    return Semantics(
-      selected: selected,
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.xs),
-          ),
-          backgroundColor: selected ? g.brandSoft : g.canvas,
-          foregroundColor: selected ? g.onBrandSoft : g.inkMuted,
-          side: BorderSide(color: selected ? g.brand : g.outline),
-          textStyle: AppText.label.copyWith(
-            fontFamily: AppText.fontFamily,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-          ),
-        ),
-        onPressed: minutes == null ? _editTime : () => _applyPreset(minutes),
-        child: Text(
-          minutes == null
-              ? 'Custom'
-              : formatDuration(Duration(minutes: minutes)),
-        ),
-      ),
-    );
-  }
-
-  Widget _durationPicker(bool compact) {
     final duration = Duration(seconds: _totalSeconds);
-    final seconds = duration.inSeconds.remainder(60);
+    final readout = formatEntryDuration(duration);
+    // A stored time off the slider's steps stays exact until the thumb moves.
+    final sliderValue = (_totalSeconds / Duration.secondsPerMinute).clamp(
+      _sliderStep.toDouble(),
+      _sliderMaximum.toDouble(),
+    );
+    final presets = [
+      for (final minutes in const [15, 30, 45, 60, 120])
+        _Choice(
+          label: formatDuration(Duration(minutes: minutes)),
+          selected: _totalSeconds == minutes * Duration.secondsPerMinute,
+          color: g.canvas,
+          padding: compact ? Space.s1 : Space.s4,
+          onTap: () => _applyPreset(minutes),
+        ),
+    ];
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DurationStepper(
-          minutes: duration.inMinutes,
-          seconds: seconds,
-          inlineCustom: !compact,
-          onCustomize: _editTime,
-          onChanged: (minutes) {
-            if (minutes * Duration.secondsPerMinute + seconds <= _maxSeconds) {
-              _setDuration(Duration(minutes: minutes, seconds: seconds));
-            }
-          },
+        Row(
+          children: [
+            Text('Time', style: labelStyle),
+            const SizedBox(width: Space.s3),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: MergeSemantics(
+                  child: Tooltip(
+                    message: 'Enter exact time',
+                    child: TextButton(
+                      key: const ValueKey('edit-exact-time'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.only(left: Space.s2),
+                      ),
+                      onPressed: _editTime,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.edit_outlined, size: 18, color: g.brand),
+                            const SizedBox(width: Space.s2),
+                            Text(
+                              readout,
+                              style: AppText.ledgerDisplay.copyWith(
+                                color: g.ink,
+                                fontSize: compact ? 42 : 32,
+                                height: 1.1,
+                                letterSpacing: -1,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        SliderTheme(
+          data: SliderThemeData(
+            trackHeight: 8,
+            activeTrackColor: g.category(_category).solid,
+            inactiveTrackColor: g.track,
+            thumbColor: g.brandFill,
+            overlayColor: g.brandFill.withValues(alpha: .12),
+            activeTickMarkColor: Colors.transparent,
+            inactiveTickMarkColor: Colors.transparent,
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.s3,
+              vertical: Space.s3,
+            ),
+          ),
+          child: Semantics(
+            label: 'Time',
+            child: Slider(
+              min: _sliderStep.toDouble(),
+              max: _sliderMaximum.toDouble(),
+              divisions: _sliderMaximum ~/ _sliderStep - 1,
+              value: sliderValue,
+              semanticFormatterCallback: (_) => readout,
+              onChanged: (value) {
+                final minutes = value.round();
+                final isNewStep =
+                    _totalSeconds != minutes * Duration.secondsPerMinute;
+                if (isNewStep) _applyPreset(minutes);
+              },
+            ),
+          ),
         ),
         const SizedBox(height: Space.s1),
         if (compact)
           Row(
-            children: [
-              for (final minutes in const [15, 30, 45, 60, null]) ...[
-                if (minutes != 15) const SizedBox(width: Space.s1),
-                Expanded(
-                  flex: minutes == null ? 7 : 4,
-                  child: _compactPreset(minutes),
-                ),
-              ],
-            ],
+            spacing: Space.s1,
+            children: [for (final preset in presets) Expanded(child: preset)],
           )
         else
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: Space.s2,
-            children: [
-              for (final minutes in const [15, 30, 45, 60, 90, 120, 180, 240])
-                _preset(minutes),
-            ],
-          ),
+          Wrap(spacing: Space.s2, runSpacing: Space.s2, children: presets),
       ],
+    );
+  }
+}
+
+enum _DayChoice { today, yesterday, other }
+
+/// Aligns loose content with the text inside the sheet's cards.
+class _Inset extends StatelessWidget {
+  const _Inset({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Space.s2),
+    child: child,
+  );
+}
+
+class _Choice extends StatelessWidget {
+  const _Choice({
+    required this.label,
+    required this.selected,
+    required this.color,
+    required this.onTap,
+    this.blockColor,
+    this.padding = Space.s3,
+  });
+
+  final String label;
+  final bool selected;
+  final Color color;
+  final Color? blockColor;
+  final double padding;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Theme.of(context).grove;
+    final ink = selected ? g.onBrandFill : g.ink;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? g.brandFill : color,
+        borderRadius: BorderRadius.circular(Radii.sm),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(Radii.sm),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: padding),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (blockColor != null) ...[
+                    _Block(color: selected ? ink : blockColor!),
+                    const SizedBox(width: Space.s2),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: AppText.label.copyWith(color: ink, fontSize: 14),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Block extends StatelessWidget {
+  const _Block({required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 10,
+    height: 16,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(4),
+    ),
+  );
+}
+
+class _RecentWorkTile extends StatelessWidget {
+  const _RecentWorkTile({
+    required this.work,
+    required this.target,
+    required this.onTap,
+    required this.onAdjust,
+  });
+
+  final WorkEntry work;
+  final String target;
+  final VoidCallback onTap, onAdjust;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Theme.of(context).grove;
+    final time = formatEntryDuration(work.duration);
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label:
+          'Log ${work.title}, $time, ${work.project}, ${work.category}, $target',
+      onTap: onTap,
+      onLongPressHint: 'Adjust before logging',
+      onLongPress: onAdjust,
+      child: Material(
+        color: g.brandSoft,
+        borderRadius: BorderRadius.circular(Radii.md),
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onAdjust,
+          borderRadius: BorderRadius.circular(Radii.md),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Space.s3,
+                vertical: Space.s2,
+              ),
+              child: Row(
+                children: [
+                  _Block(color: g.category(work.category).solid),
+                  const SizedBox(width: Space.s3),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          work.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.title3.copyWith(color: g.ink),
+                        ),
+                        Text(
+                          '$time · ${work.project}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.caption.copyWith(color: g.inkMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuTile<T> extends StatelessWidget {
+  const _MenuTile({
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label, value;
+  final Map<T, String> options;
+  final T? selected;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = Theme.of(context).grove;
+    // Its own Material keeps the tile inside the form's scroll clip; ink
+    // painted on the sheet would show below the save button.
+    return Material(
+      color: g.surfaceRaised,
+      borderRadius: BorderRadius.circular(Radii.md),
+      child: PopupMenuButton<T>(
+        tooltip: 'Choose ${label.toLowerCase()}',
+        position: PopupMenuPosition.under,
+        borderRadius: BorderRadius.circular(Radii.md),
+        onSelected: onSelected,
+        itemBuilder: (_) => [
+          for (final MapEntry(key: option, value: name) in options.entries)
+            CheckedPopupMenuItem<T>(
+              value: option,
+              checked: option == selected,
+              child: Text(name),
+            ),
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.s4,
+              vertical: Space.s2,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: AppText.caption.copyWith(color: g.inkMuted),
+                      ),
+                      Text(
+                        value,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.title3.copyWith(color: g.ink),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 20,
+                  color: g.inkMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -868,8 +1233,8 @@ class _EntryEditorViewport extends StatelessWidget {
       MediaQuery.sizeOf(context).height - inset,
     );
     final saveHeight = math.max(
-      54.0,
-      MediaQuery.textScalerOf(context).scale(AppText.label.fontSize!) +
+      56.0,
+      MediaQuery.textScalerOf(context).scale(AppText.title3.fontSize!) +
           Space.s6,
     );
     return Padding(
@@ -878,9 +1243,9 @@ class _EntryEditorViewport extends StatelessWidget {
         constraints: BoxConstraints(maxHeight: visibleHeight * .92),
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-            24,
-            6,
-            24,
+            Space.s3,
+            0,
+            Space.s3,
             math.max(16, MediaQuery.paddingOf(context).bottom),
           ),
           child: LayoutBuilder(

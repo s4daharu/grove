@@ -286,7 +286,7 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    final save = find.widgetWithText(FilledButton, 'Save entry');
+    final save = find.byKey(const ValueKey('save-work'));
     expect(save.hitTestable(), findsOneWidget);
     expect(tester.getBottomRight(save).dy, lessThanOrEqualTo(268));
   });

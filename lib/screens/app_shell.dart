@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/local_backups_sheet.dart';
 import '../widgets/google_drive_backups_sheet.dart';
 import '../widgets/timer_mini_player.dart';
+import '../widgets/log_work_sheet.dart';
 import '../widgets/work_entry_editor.dart';
 import '../widgets/ui/grove_nav_bar.dart';
 import '../widgets/ui/grove_sliver_header.dart';
@@ -198,12 +199,14 @@ class _AppShellState extends State<AppShell>
       );
       return;
     }
-    final entry = await showWorkEntryEditorSheet(
-      context: context,
-      builder: (_) =>
-          WorkEntryEditor(projects: _workspace.projects, initialDate: logDate),
+    await showLogWorkSheet(
+      context,
+      workspace: _workspace,
+      entries: _workspace.entries,
+      projects: _workspace.projects,
+      date: logDate,
+      onAdd: _workspace.addEntry,
     );
-    if (mounted && entry != null) _workspace.addEntry(entry);
   }
 
   final _homeKey = GlobalKey<HomeScreenState>();

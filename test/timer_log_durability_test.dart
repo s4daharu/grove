@@ -88,7 +88,7 @@ Future<void> _openReview(WidgetTester tester) async {
 }
 
 Future<void> _submit(WidgetTester tester) async {
-  await tester.tap(find.text('Save entry').hitTestable());
+  await tester.tap(find.byKey(const ValueKey('save-work')).hitTestable());
   await tester.pumpAndSettle();
 }
 

@@ -5,6 +5,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import 'package:grove/data/grove_repository.dart';
 import 'package:grove/models/work_entry.dart';
+import 'package:grove/widgets/work_entry_editor.dart';
 import 'package:grove/main.dart';
 import 'package:grove/screens/insights_screen.dart';
 import 'package:grove/screens/timeline_screen.dart';
@@ -396,8 +397,8 @@ void main() {
     await tester.tap(find.text('Log again'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Save entry'), findsOneWidget);
-    await tester.tap(find.text('Save entry'));
+    expect(find.byKey(const ValueKey('save-work')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('save-work')));
     await tester.pumpAndSettle();
 
     expect(repository.saveWorkspaceCalls, 1);
@@ -438,8 +439,8 @@ void main() {
     await tester.tap(find.text('Log'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Save entry'), findsOneWidget);
-    await tester.tap(find.text('Save entry'));
+    expect(find.byKey(const ValueKey('save-work')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('save-work')));
     await tester.pumpAndSettle();
 
     expect(repository.saveWorkspaceCalls, 1);
@@ -546,12 +547,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('log-work-button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Save entry'), findsOneWidget);
+    expect(find.byKey(const ValueKey('save-work')), findsOneWidget);
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'e.g. Fixed checkout edge case'),
+      find.widgetWithText(TextFormField, 'Fixed checkout edge case'),
       'Implemented new feature',
     );
-    await tester.tap(find.text('Save entry'));
+    await tester.tap(find.byKey(const ValueKey('save-work')));
     await tester.pumpAndSettle();
 
     expect(find.text('Implemented new feature'), findsOneWidget);
@@ -564,7 +565,7 @@ void main() {
     );
   });
 
-  testWidgets('can log work using quick preset and save entry', (tester) async {
+  testWidgets('can log recent work again in one tap', (tester) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -579,9 +580,14 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    final presetFinder = find.text('+ Daily standup');
-    expect(presetFinder, findsOneWidget);
-    await tester.tap(presetFinder);
+    await tester.tap(find.byKey(const ValueKey('log-work-button')));
+    await tester.pumpAndSettle();
+    final recent = find.descendant(
+      of: find.byType(WorkEntryEditor),
+      matching: find.text('Daily standup'),
+    );
+    expect(recent, findsOneWidget);
+    await tester.tap(recent);
     await tester.pumpAndSettle();
 
     expect(repository.saveWorkspaceCalls, 1);

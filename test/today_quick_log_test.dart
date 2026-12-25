@@ -1,15 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/data/grove_repository.dart';
+import 'package:grove/models/recent_work.dart';
 import 'package:grove/models/work_entry.dart';
 import 'package:grove/screens/app_shell.dart';
 import 'package:grove/screens/home_screen.dart';
 import 'package:grove/screens/workspace_controller.dart';
 import 'package:grove/theme/app_theme.dart';
+import 'package:grove/widgets/log_work_sheet.dart';
 import 'package:grove/widgets/work_entry_editor.dart';
 
 final _today = DateTime(2026, 6, 17);
@@ -66,6 +67,8 @@ Future<WorkspaceController> _open(
   _Store store, {
   double scale = 1,
   bool appShell = false,
+  bool home = false,
+  DateTime? date,
   DateTime Function()? clock,
 }) async {
   tester.view.physicalSize = scale > 1
@@ -89,10 +92,27 @@ Future<WorkspaceController> _open(
       ),
       home: appShell
           ? AppShell(workspace: workspace)
-          : ListenableBuilder(
+          : home
+          ? ListenableBuilder(
               listenable: workspace,
               builder: (context, _) =>
                   _ClockedHome(workspace, clock ?? () => _today),
+            )
+          : Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showLogWorkSheet(
+                    context,
+                    workspace: workspace,
+                    entries: workspace.entries,
+                    projects: workspace.projects,
+                    date: date ?? _today,
+                    now: _today,
+                    onAdd: workspace.addEntry,
+                  ),
+                  child: const Text('Open log'),
+                ),
+              ),
             ),
     ),
   );
@@ -100,14 +120,14 @@ Future<WorkspaceController> _open(
   return workspace;
 }
 
-final _first = find.text('+ Shipped the build');
+Finder _tile(String start) => find.byWidgetPredicate(
+  (w) => w is Semantics && (w.properties.label?.startsWith(start) ?? false),
+);
+final _first = _tile('Log Shipped the build,');
+final _editor = find.byType(WorkEntryEditor);
 
-Future<void> _reveal(WidgetTester tester, Finder target) async {
-  await tester.scrollUntilVisible(
-    target,
-    100,
-    scrollable: find.byType(Scrollable).first,
-  );
+Future<void> _openSheet(WidgetTester tester) async {
+  await tester.tap(find.text('Open log'));
   await tester.pumpAndSettle();
 }
 
@@ -118,175 +138,177 @@ void main() {
     )..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'))).load();
   });
 
-  testWidgets(
-    'empty workspace offers real actions rather than synthetic presets',
-    (tester) async {
-      await _open(tester, _Store([]));
-      expect(find.text('Quick repeat'), findsNothing);
-      expect(find.text('Log entry').hitTestable(), findsOneWidget);
-      expect(find.text('Start timer').hitTestable(), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-    },
-  );
+  testWidgets('an empty workspace starts typing, with no made-up history', (
+    tester,
+  ) async {
+    await _open(tester, _Store([]));
+    await _openSheet(tester);
+    expect(find.text('Log again'), findsNothing);
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(find.text('Log 1h to today'), findsOneWidget);
+  });
 
-  testWidgets('Quick repeat follows dated work, excluding future imports', (
+  test('recent work ranks by use, then recency, and skips the future', () {
+    WorkEntry work(String title, int day) => _entry.copyWith(
+      id: '$title$day',
+      title: title,
+      date: DateTime(2026, 6, day),
+    );
+    final recent = recentWork(
+      [
+        work('Old', 1),
+        work('Twice', 2),
+        work('Twice', 3),
+        work('New', 16),
+        work('Later', 18),
+        work('Third', 10),
+        work('Fourth', 5),
+      ],
+      day: DateTime(2026, 6, 16),
+      today: _today,
+    );
+    expect(recent.map((e) => e.title), ['Twice', 'New', 'Third', 'Fourth']);
+    expect(recent.every((e) => e.date == DateTime(2026, 6, 16)), isTrue);
+    expect(recent.every((e) => e.note.isEmpty && e.id.isEmpty), isTrue);
+  });
+
+  testWidgets('Today lists its own work and leaves repeats to the sheet', (
     tester,
   ) async {
     await _open(
       tester,
       _Store([
         _entry,
-        _entry.copyWith(
-          id: 'y',
-          title: 'Yesterday review',
-          date: DateTime(2026, 6, 16),
-        ),
-        _entry.copyWith(
-          id: 'old',
-          title: 'Older review',
-          date: DateTime(2025, 6, 17),
-        ),
-        _entry.copyWith(
-          id: 'next',
-          title: 'Future import',
-          date: DateTime(2026, 6, 18),
-        ),
+        _entry.copyWith(id: 'y', date: DateTime(2026, 6, 16)),
+        _entry.copyWith(id: 'next', date: DateTime(2026, 6, 18)),
       ]),
+      home: true,
     );
-    expect(
-      tester.getTopLeft(find.text('Quick repeat')).dy,
-      greaterThan(
-        tester.getTopLeft(find.byKey(const ValueKey('home-entry-original'))).dy,
-      ),
-    );
-    expect(find.text('Future import'), findsNothing);
-    // Today lists its own work; earlier days are one tap away in the week.
+    expect(find.byKey(const ValueKey('home-entry-original')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-entry-y')), findsNothing);
-    expect(find.byKey(const ValueKey('home-entry-old')), findsNothing);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
-    await _reveal(tester, _first);
-    expect(_first.hitTestable(), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('future-only imports never become one-tap history', (
-    tester,
-  ) async {
-    final next = _entry.copyWith(date: DateTime(2026, 6, 18));
-    await _open(tester, _Store([next]));
+    expect(find.byKey(const ValueKey('home-entry-next')), findsNothing);
     expect(find.text('Quick repeat'), findsNothing);
-    expect(_first, findsNothing);
-    expect(find.byKey(const ValueKey('home-entry-original')), findsNothing);
   });
 
-  testWidgets(
-    'idle Today uses the tap date, even when saving crosses midnight',
-    (tester) async {
-      var now = _today;
-      final store = _Store([_entry])..hold = Completer<void>();
-      await _open(tester, store, clock: () => now);
-      expect(find.text('For today · Jun 17'), findsOneWidget);
-      now = DateTime(2026, 6, 18, 23, 59);
-      await tester.tap(_first);
-      await tester.pump();
-      now = DateTime(2026, 6, 19);
-      store.hold!.complete();
-      await tester.pumpAndSettle();
-      expect((await store.load()).entries!.first.date, DateTime(2026, 6, 18));
-      expect(
-        find.textContaining('Logged "Shipped the build" · Yesterday · Jun 18'),
-        findsOneWidget,
-      );
-      expect(find.text('For today · Jun 19'), findsOneWidget);
-    },
-  );
-
-  testWidgets('idle Today refreshes both preset edit actions when activated', (
+  testWidgets('one tap logs recent work to the day the sheet is for', (
     tester,
   ) async {
-    var now = _today;
     final store = _Store([_entry]);
-    await _open(tester, store, clock: () => now);
-    for (final longPress in [false, true]) {
-      now = DateTime(2026, 6, now.day + 1);
-      if (longPress) {
-        await tester.longPress(_first);
-      } else {
-        await tester.tap(
-          find.byTooltip('Edit before logging Shipped the build'),
-        );
-      }
-      await tester.pumpAndSettle();
-      final form = find.byType(WorkEntryEditor);
-      final editor = tester.widget<WorkEntryEditor>(form);
-      expect(editor.initialDate, now);
-      expect(editor.entry!.date, now);
-      Navigator.of(tester.element(form)).pop();
-      await tester.pumpAndSettle();
-      expect(find.text('For today · Jun ${now.day}'), findsOneWidget);
-    }
-    expect((await store.load()).entries, hasLength(1));
-  });
-
-  testWidgets('a chosen past date stays fixed across midnight', (tester) async {
-    var now = _today;
-    final store = _Store([_entry]);
-    await _open(tester, store, clock: () => now);
-    await tester.tap(
-      find.byWidgetPredicate(
-        (w) => w is Semantics && w.properties.label == 'Yesterday',
-      ),
-    );
-    await tester.pumpAndSettle();
-    now = DateTime(2026, 6, 18);
+    await _open(tester, store, date: DateTime(2026, 6, 16));
+    await _openSheet(tester);
+    expect(find.text('Log 1h to yesterday'), findsOneWidget);
     await tester.tap(_first);
     await tester.pumpAndSettle();
-    expect((await store.load()).entries!.first.date, DateTime(2026, 6, 16));
-    expect(find.text('For Jun 16'), findsOneWidget);
+    expect(_editor, findsNothing);
+    expect(
+      find.text('Logged "Shipped the build" to yesterday'),
+      findsOneWidget,
+    );
+    final added = (await store.load()).entries!.first;
+    expect(added.date, DateTime(2026, 6, 16));
+    expect(added.duration, _entry.duration);
+    expect(added.note, isEmpty);
   });
 
-  testWidgets('similar presets show exact time and category at 200%', (
+  testWidgets('changing the day moves both the button and recent work', (
+    tester,
+  ) async {
+    final store = _Store([_entry]);
+    await _open(tester, store);
+    await _openSheet(tester);
+    final day = find.byTooltip('Choose day');
+    await tester.ensureVisible(day);
+    await tester.pumpAndSettle();
+    await tester.tap(day);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Yesterday').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Log 1h to yesterday'), findsOneWidget);
+    await tester.ensureVisible(_first);
+    await tester.pumpAndSettle();
+    await tester.tap(_first);
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsNothing);
+    expect((await store.load()).entries!.first.date, DateTime(2026, 6, 16));
+  });
+
+  testWidgets('logging recent work never drops a typed draft unasked', (
+    tester,
+  ) async {
+    final store = _Store([_entry]);
+    await _open(tester, store);
+    await _openSheet(tester);
+    await tester.enterText(find.byType(TextFormField).first, 'New idea');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_first);
+    await tester.pumpAndSettle();
+    await tester.tap(_first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('New idea'), findsOneWidget);
+    expect((await store.load()).entries, hasLength(1));
+    await tester.tap(_first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Discard changes'));
+    await tester.pumpAndSettle();
+    expect(_editor, findsNothing);
+    expect((await store.load()).entries!.map((e) => e.title), [
+      'Shipped the build',
+      'Shipped the build',
+    ]);
+  });
+
+  testWidgets('holding recent work fills the form, seconds included', (
+    tester,
+  ) async {
+    final store = _Store([
+      _entry.copyWith(
+        category: 'Planning',
+        duration: const Duration(minutes: 8, seconds: 31),
+      ),
+    ]);
+    await _open(tester, store);
+    await _openSheet(tester);
+    await tester.longPress(_first);
+    await tester.pumpAndSettle();
+    expect((await store.load()).entries, hasLength(1));
+    expect(find.text('Log 8m 31s to today'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('save-work')));
+    await tester.pumpAndSettle();
+    final added = (await store.load()).entries!.first;
+    expect(added.title, _entry.title);
+    expect(added.category, 'Planning');
+    expect(added.duration, const Duration(minutes: 8, seconds: 31));
+    expect(added.note, isEmpty);
+  });
+
+  testWidgets('similar recent work stays distinguishable at 200%', (
     tester,
   ) async {
     final short = _entry.copyWith(duration: const Duration(seconds: 30));
-    final store = _Store([
-      short,
-      short.copyWith(id: 'other', category: 'Meetings'),
-      short.copyWith(id: 'longer', duration: const Duration(seconds: 45)),
-    ]);
-    await _open(tester, store, scale: 2);
-    await _reveal(tester, find.text('Quick repeat'));
-    expect(_first, findsNWidgets(3));
-    final cards = find.byWidgetPredicate(
-      (w) =>
-          w is Semantics &&
-          (w.properties.label?.startsWith('Log Shipped the build,') ?? false),
+    await _open(
+      tester,
+      _Store([
+        short,
+        short.copyWith(id: 'other', category: 'Meetings'),
+        short.copyWith(id: 'longer', duration: const Duration(seconds: 45)),
+      ]),
+      scale: 2,
     );
-    expect(cards, findsNWidgets(3));
+    await _openSheet(tester);
     for (final (time, category) in [
       ('30s', 'Build'),
       ('30s', 'Meetings'),
       ('45s', 'Build'),
     ]) {
-      final card = find.byWidgetPredicate(
-        (w) =>
-            w is Semantics &&
-            (w.properties.label?.startsWith(
-                  'Log Shipped the build, $time, Grove, $category.',
-                ) ??
-                false),
+      final tile = _tile(
+        'Log Shipped the build, $time, Grove, $category, to today',
       );
-      expect(card, findsOneWidget);
-      await tester.ensureVisible(card);
+      expect(tile, findsOneWidget);
+      await tester.ensureVisible(tile);
       await tester.pumpAndSettle();
-      for (final label in [time, category]) {
-        final text = find.descendant(of: card, matching: find.text(label));
-        expect(text.hitTestable(), findsOneWidget);
-        expect(
-          tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
-          isFalse,
-        );
-      }
+      expect(tile.hitTestable(), findsOneWidget);
     }
     expect(tester.takeException(), isNull);
   });
@@ -297,9 +319,9 @@ void main() {
     await _open(
       tester,
       _Store([_entry.copyWith(duration: const Duration(seconds: 30))]),
+      home: true,
     );
     final recent = find.byKey(const ValueKey('home-entry-original'));
-    await _reveal(tester, recent);
     expect(
       find.descendant(of: recent, matching: find.text('30s')),
       findsOneWidget,
@@ -311,6 +333,7 @@ void main() {
     (tester) async {
       final store = _Store([_entry])..hold = Completer<void>();
       final workspace = await _open(tester, store);
+      await _openSheet(tester);
       await tester.tap(_first);
       await tester.pump();
       expect(workspace.renameProject('Grove', 'Work'), isTrue);
@@ -331,6 +354,7 @@ void main() {
   ) async {
     final store = _Store([_entry]);
     final workspace = await _open(tester, store);
+    await _openSheet(tester);
     await tester.tap(_first);
     await tester.pumpAndSettle();
     final inserted = workspace.entries.first;
@@ -349,13 +373,15 @@ void main() {
     (tester) async {
       final store = _Store([_entry])..hold = Completer<void>();
       final workspace = await _open(tester, store, appShell: true);
-      await _reveal(tester, _first);
+      await tester.tap(find.byKey(const ValueKey('log-work-button')));
+      await tester.pumpAndSettle();
       await tester.tap(_first);
       await tester.pump();
       expect(find.text('Undo'), findsNothing);
       expect(find.textContaining('Logged "'), findsNothing);
       expect(workspace.entries.single.id, 'original');
-      await tester.tap(_first);
+      // A second tap while the sheet closes must not log twice.
+      await tester.tap(_first, warnIfMissed: false);
       await tester.pump();
       workspace.addEntry(
         _entry.copyWith(id: 'concurrent', title: 'Other change'),
@@ -390,16 +416,17 @@ void main() {
   ) async {
     final store = _Store([_entry])..fail = true;
     final workspace = await _open(tester, store);
-    await _reveal(tester, _first);
+    await _openSheet(tester);
     await tester.tap(_first);
     await tester.pumpAndSettle();
     expect(workspace.entries.single.id, 'original');
     expect(find.text('Undo'), findsNothing);
-    expect(find.textContaining('could not be saved'), findsOneWidget);
+    expect(find.textContaining('could not be logged'), findsOneWidget);
     store.fail = false;
     workspace.changeWeeklyGoalHours(10);
     await tester.pumpAndSettle();
     expect((await store.load()).entries!.single.id, 'original');
+    await _openSheet(tester);
     await tester.tap(_first);
     await tester.pumpAndSettle();
     expect(find.text('Undo').hitTestable(), findsOneWidget);
@@ -412,44 +439,4 @@ void main() {
     expect(find.textContaining('could not be undone'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-
-  testWidgets(
-    'both visible and long-press edit actions prefill yesterday without saving',
-    (tester) async {
-      final store = _Store([_entry]);
-      await _open(tester, store, scale: 2);
-      await tester.tap(
-        find.byWidgetPredicate(
-          (w) => w is Semantics && w.properties.label == 'Yesterday',
-        ),
-      );
-      await tester.pumpAndSettle();
-      await _reveal(tester, _first);
-      expect(find.text('For yesterday · Jun 16'), findsOneWidget);
-      final title = tester.renderObject<RenderParagraph>(_first);
-      expect(title.didExceedMaxLines, isFalse);
-      final edit = find.byTooltip('Edit before logging Shipped the build');
-      expect(edit.hitTestable(), findsOneWidget);
-      expect(tester.getSize(edit).shortestSide, greaterThanOrEqualTo(48));
-      for (final longPress in [false, true]) {
-        if (longPress) {
-          await tester.longPress(_first);
-        } else {
-          await tester.tap(edit);
-        }
-        await tester.pumpAndSettle();
-        final form = find.byType(WorkEntryEditor);
-        final editor = tester.widget<WorkEntryEditor>(form);
-        expect(editor.initialDate, DateTime(2026, 6, 16));
-        expect(editor.isDuplicate, isTrue);
-        expect(editor.entry!.title, _entry.title);
-        expect(editor.entry!.duration, _entry.duration);
-        expect(editor.entry!.note, isEmpty);
-        Navigator.of(tester.element(form)).pop();
-        await tester.pumpAndSettle();
-      }
-      expect((await store.load()).entries!.single.id, 'original');
-      expect(tester.takeException(), isNull);
-    },
-  );
 }

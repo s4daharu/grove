@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/data/grove_repository.dart';
+import 'package:grove/models/recent_work.dart';
 import 'package:grove/models/work_entry.dart';
 import 'package:grove/screens/home_screen.dart';
 import 'package:grove/screens/insights_screen.dart';
@@ -88,6 +89,9 @@ void main() {
     'timeline_mobile',
     'timeline_mobile_dark',
     'timeline_scaled',
+    'log_mobile',
+    'log_mobile_dark',
+    'log_scaled',
     'editor_mobile',
     'editor_mobile_dark',
     'editor_scaled',
@@ -168,6 +172,16 @@ void main() {
       } else if (name.startsWith('settings')) {
         index = 3;
         screen = _settings(dark: dark);
+      } else if (name.startsWith('log')) {
+        final day = calendarDate(_relativeDateNow);
+        screen = WorkEntryEditor(
+          projects: const ['Grove', 'Client work'],
+          suggestedProject: _entries.first.project,
+          suggestedCategory: _entries.first.category,
+          initialDate: day,
+          now: day,
+          recentWork: recentWork(_entries, day: day, today: day),
+        );
       } else if (name.startsWith('editor')) {
         screen = WorkEntryEditor(
           projects: const ['Grove', 'Client work'],
@@ -207,6 +221,7 @@ void main() {
             body: screen,
             bottomNavigationBar:
                 name.contains('editor') ||
+                    name.startsWith('log_') ||
                     name.contains('detail') ||
                     name.contains('focus')
                 ? null

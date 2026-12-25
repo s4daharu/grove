@@ -11,7 +11,6 @@ import 'package:grove/screens/workspace_controller.dart';
 import 'package:grove/theme/app_theme.dart';
 import 'package:grove/widgets/work_entry_editor.dart';
 import 'package:grove/widgets/ui/grove_nav_bar.dart';
-import 'package:grove/widgets/ui/duration_stepper.dart';
 import 'package:grove/widgets/work_entry_tile.dart';
 import 'package:grove/widgets/timer_mini_player.dart';
 import 'package:grove/widgets/ui/grove_sheet.dart';
@@ -181,24 +180,6 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
-
-  testWidgets('duration stepper clamps and increments', (tester) async {
-    var minutes = 1;
-    await tester.pumpWidget(
-      _wrap(
-        StatefulBuilder(
-          builder: (context, update) => DurationStepper(
-            minutes: minutes,
-            onChanged: (value) => update(() => minutes = value),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.byTooltip('Decrease duration'));
-    expect(minutes, 1);
-    await tester.tap(find.byTooltip('Increase duration'));
-    expect(minutes, 6);
-  });
 
   testWidgets('expanded timer fits a small phone at 1.3 scale', (tester) async {
     tester.view.physicalSize = const Size(320, 720);

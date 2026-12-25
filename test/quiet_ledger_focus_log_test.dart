@@ -121,14 +121,14 @@ void main() {
         find.widgetWithText(CheckedPopupMenuItem<String>, 'Create project…'),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Save entry'));
+      await tester.tap(find.byKey(const ValueKey('save-work')));
       await tester.pumpAndSettle();
       expect(saved, isNull);
       expect(find.text('Required'), findsOneWidget);
       final field = find.widgetWithText(TextFormField, 'Project name');
       await tester.enterText(field, 'Field guide');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Save entry'));
+      await tester.tap(find.byKey(const ValueKey('save-work')));
       await tester.pumpAndSettle();
       expect(saved?.project, 'Field guide');
       expect(saved?.duration, const Duration(hours: 1));
@@ -160,40 +160,38 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Write notes');
-      final newButton = find.widgetWithText(ActionChip, 'New');
-      await tester.ensureVisible(newButton);
-      await tester.pumpAndSettle();
-      await tester.tap(newButton);
-      await tester.pumpAndSettle();
+      final project = find.byTooltip('Choose project');
+      Future<void> choose(String name) async {
+        await tester.ensureVisible(project);
+        await tester.pumpAndSettle();
+        await tester.tap(project);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(CheckedPopupMenuItem<String>, name),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await choose('Create project…');
       final field = find.widgetWithText(TextFormField, 'Project name');
       await tester.enterText(field, '');
       await tester.pumpAndSettle();
       tester.view.physicalSize = const Size(390, 1080);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Save entry'));
+      await tester.tap(find.byKey(const ValueKey('save-work')));
       await tester.pumpAndSettle();
       expect(saved, isNull);
       expect(find.text('Required'), findsOneWidget);
       await tester.enterText(field, 'Unfinished');
       tester.view.physicalSize = const Size(320, 1080);
       await tester.pumpAndSettle();
-      final existing = find.widgetWithText(ChoiceChip, 'Grove');
-      await tester.ensureVisible(existing);
-      await tester.pumpAndSettle();
-      await tester.tap(existing);
-      await tester.pumpAndSettle();
+      await choose('Grove');
       tester.view.physicalSize = const Size(390, 1080);
       await tester.pumpAndSettle();
       expect(field, findsNothing);
-      await tester.tap(find.text('Grove'));
-      await tester.pumpAndSettle();
-      expect(find.text('Create project…'), findsOneWidget);
-      await tester.tap(
-        find.widgetWithText(CheckedPopupMenuItem<String>, 'New project'),
-      );
-      await tester.pumpAndSettle();
+      await choose('New project');
       expect(field, findsNothing);
-      await tester.tap(find.text('Save entry'));
+      await tester.tap(find.byKey(const ValueKey('save-work')));
       await tester.pumpAndSettle();
       expect(saved?.project, 'New project');
       expect(tester.takeException(), isNull);
@@ -266,23 +264,16 @@ void main() {
         );
         expect(
           tester.getTopLeft(find.text('Project')).dy,
-          tester.getTopLeft(find.text('Category')).dy,
+          tester.getTopLeft(find.text('Day')).dy,
         );
-        expect(
-          tester.getTopLeft(find.text('Custom')).dy,
-          closeTo(tester.getTopLeft(find.text('15m')).dy, 3),
-        );
+        expect(find.text('45m 29s'), findsOneWidget);
         await tester.tap(find.text('Studio'));
         await tester.pumpAndSettle();
         await tester.tap(
           find.widgetWithText(CheckedPopupMenuItem<String>, 'Client'),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Planning'));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.widgetWithText(CheckedPopupMenuItem<String>, 'Meetings'),
-        );
+        await tester.tap(find.text('Meetings'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Save changes'));
         await tester.pumpAndSettle();

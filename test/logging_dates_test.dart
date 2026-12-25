@@ -173,7 +173,6 @@ void main() {
     await _selectDay(tester, 'Jun 18, upcoming');
     expect(tester.state<HomeScreenState>(_home).activeDisplayDay, upcoming);
     expect(find.text(futureEntry.title), findsOneWidget);
-    expect(find.text('Quick repeat'), findsNothing);
     expect(added, isEmpty);
 
     await _selectDay(tester, 'Jun 19, upcoming');
@@ -182,18 +181,23 @@ void main() {
       upcomingEmpty,
     );
     expect(find.text('Log entry'), findsNothing);
-    expect(find.text('Quick repeat'), findsNothing);
     expect(added, isEmpty);
 
     expect(workspace.entries.map((e) => e.id), ['future', 'history']);
     await _selectDay(tester, 'Yesterday');
-    final preset = find.text('+ Previous entry');
-    await tester.scrollUntilVisible(
-      preset,
-      120,
-      scrollable: find.byType(Scrollable).first,
+    final logEntry = find.text('Log entry');
+    await tester.ensureVisible(logEntry);
+    await tester.pumpAndSettle();
+    await tester.tap(logEntry);
+    await tester.pumpAndSettle();
+    // Future imports are never offered as work to repeat.
+    expect(
+      find.descendant(of: _editor, matching: find.text(futureEntry.title)),
+      findsNothing,
     );
-    await tester.tap(preset);
+    await tester.tap(
+      find.descendant(of: _editor, matching: find.text('Previous entry')),
+    );
     await tester.pumpAndSettle();
     expect(workspace.entries.length, 3);
     expect(workspace.entries.first.date, yesterday);

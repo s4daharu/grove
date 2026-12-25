@@ -107,10 +107,6 @@ void main() {
       final weekTop = tester.getTopLeft(find.byType(WeekBlocks)).dy;
       final headingTop = tester.getTopLeft(heading).dy;
       expect(weekTop, lessThan(headingTop));
-      expect(
-        headingTop,
-        lessThan(tester.getTopLeft(find.text('Quick repeat')).dy),
-      );
       expect(tester.takeException(), isNull);
     });
 

@@ -26,7 +26,9 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 - The Android toolchain matches the Flutter 3.47.5 template: Gradle 9.3.1, AGP 9.1.0, Kotlin 2.4.0. `android.newDsl=false` and `android.builtInKotlin=false` are pinned in `android/gradle.properties` because AGP 9's defaults for both don't match the Flutter Gradle plugin's Kotlin integration (it uses KGP); the JVM target is set through `kotlin { compilerOptions { } }`.
 - `WorkspaceSnapshot` is the interchange format for save/load and version-7 JSON backups (`WorkspaceBackup`).
 - Entry forms share one `WorkEntryEditor` widget; week math and active-day counting live in `models/work_entry.dart`.
-- Open entry forms through `showWorkEntryEditorSheet`, not a raw modal bottom sheet: the guarded route also protects drag dismissal. Keyboard insets sit outside the editor's height constraint so its save action stays visible.
+- Open new work through `showLogWorkSheet`, which adds recent work and its Undo. It logs recent work through `addQuickLog`, so nothing is confirmed before it is stored.
+- Color tiles inside a scrolling form with `Material`, not `Ink`: ink paints on the sheet and escapes the scroll clip.
+- Open other entry forms through `showWorkEntryEditorSheet`, not a raw modal bottom sheet: the guarded route also protects drag dismissal. Keyboard insets sit outside the editor's height constraint so its save action stays visible.
 - `ReminderScheduler` schedules the daily local notification and degrades silently when unavailable.
 - Regenerate drift code after changing table definitions with `dart run build_runner build`.
 

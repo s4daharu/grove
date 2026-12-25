@@ -4,7 +4,6 @@ import 'package:grove/theme/app_theme.dart';
 import 'package:grove/widgets/ui/action_tile.dart';
 import 'package:grove/widgets/ui/category_pill.dart';
 import 'package:grove/widgets/ui/chip_row.dart';
-import 'package:grove/widgets/ui/duration_stepper.dart';
 import 'package:grove/widgets/ui/empty_state.dart';
 import 'package:grove/widgets/ui/grove_card.dart';
 import 'package:grove/widgets/ui/grove_nav_bar.dart';
@@ -169,7 +168,6 @@ void main() {
                   delta: 12,
                 ),
                 const DeltaChip(percent: -15),
-                DurationStepper(minutes: 90, onChanged: (_) {}),
                 ProjectPicker(projects: const ['Grove'], controller: project),
                 ActionTile(
                   icon: Icons.history_rounded,

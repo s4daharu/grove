@@ -162,7 +162,18 @@ second write on 0.4.9. No APK workflow was started.
 - Entry rows on Today have no overflow menu. Edit, Log again and Delete are in
   the detail sheet, and Edit and Delete remain as swipes. Timeline is unchanged.
 - Phones open Settings from Today, which leaves room for a wider Log button.
-- Layouts for the other tabs, Focus and the editor are not redesigned yet.
+
+## Log sheet (0.4.20)
+
+- Recent work moved here from Today's Quick repeat. A tap logs it to the
+  chosen day with Undo; a hold (or the matching accessibility action) fills the
+  form. A typed draft is never dropped without asking.
+- The keyboard opens at once only when there is no recent work to show.
+- The slider covers 15 minutes to 4 hours in quarter hours. Any other time is
+  entered exactly by tapping the total, and stays exact until the slider moves.
+- The save button states the time and day. Editing keeps "Save changes".
+- The same form serves edits, Log again and the Focus review.
+- Timeline, Insights, Settings and Focus layouts are not redesigned yet.
 
 ## Remaining release acceptance
 

@@ -89,15 +89,15 @@ void main() {
           find.text('From Focus · 0:12:48 rounded to 13 min').hitTestable(),
           findsOneWidget,
         );
-        expect(find.text('Title'), findsOneWidget);
+        expect(find.text('What did you do?'), findsOneWidget);
         expect(tester.testTextInput.isVisible, isFalse);
         expect(
-          find.widgetWithText(FilledButton, 'Save entry').hitTestable(),
+          find.byKey(const ValueKey('save-work')).hitTestable(),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Save entry'));
+        await tester.tap(find.byKey(const ValueKey('save-work')));
         await tester.pumpAndSettle();
         expect(workspace.reviewed?.title, 'Polishing checkout');
         expect(workspace.reviewed?.duration, const Duration(minutes: 13));

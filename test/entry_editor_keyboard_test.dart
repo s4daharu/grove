@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/models/work_entry.dart';
 import 'package:grove/theme/app_theme.dart';
@@ -58,9 +59,16 @@ Finder _verticalScroll(Finder ancestor) => find
     .first;
 
 void main() {
+  // The save label is a sentence, so its wrapping depends on the real font.
+  setUpAll(() async {
+    await (FontLoader(
+      'Inter',
+    )..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'))).load();
+  });
+
   final editor = find.byType(WorkEntryEditor);
   final title = find.byType(TextFormField).first;
-  final save = find.widgetWithText(FilledButton, 'Save entry');
+  final save = find.byKey(const ValueKey('save-work'));
 
   for (final dark in [false, true]) {
     testWidgets('save stays reachable after a large keyboard opens ($dark)', (
