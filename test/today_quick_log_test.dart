@@ -52,7 +52,6 @@ class _ClockedHome extends HomeScreen {
         weekStartsMonday: true,
         onAddEntry: workspace.addEntry,
         onEditEntry: workspace.updateEntry,
-        onOpenTimeline: () {},
         onDeleteEntry: workspace.removeEntry,
       );
 
@@ -156,12 +155,14 @@ void main() {
     );
     expect(
       tester.getTopLeft(find.text('Quick repeat')).dy,
-      greaterThan(tester.getTopLeft(find.text('Work log')).dy),
+      greaterThan(
+        tester.getTopLeft(find.byKey(const ValueKey('home-entry-original'))).dy,
+      ),
     );
     expect(find.text('Future import'), findsNothing);
-    expect(find.text('Today · Jun 17'), findsOneWidget);
-    expect(find.text('Yesterday · Jun 16'), findsOneWidget);
-    expect(find.text('Jun 17, 2025'), findsOneWidget);
+    // Today lists its own work; earlier days are one tap away in the week.
+    expect(find.byKey(const ValueKey('home-entry-y')), findsNothing);
+    expect(find.byKey(const ValueKey('home-entry-old')), findsNothing);
     expect(find.byType(LinearProgressIndicator), findsNothing);
     await _reveal(tester, _first);
     expect(_first.hitTestable(), findsOneWidget);

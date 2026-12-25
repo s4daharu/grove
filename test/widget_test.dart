@@ -10,7 +10,6 @@ import 'package:grove/screens/insights_screen.dart';
 import 'package:grove/screens/timeline_screen.dart';
 import 'package:grove/services/live_timer_store.dart';
 import 'package:grove/services/notification_service.dart';
-import 'package:grove/widgets/ui/grove_sliver_header.dart';
 
 class _FakeGroveRepository implements GroveRepository {
   _FakeGroveRepository({this.snapshot});
@@ -140,13 +139,7 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    expect(
-      find.descendant(
-        of: find.byType(LedgerWordmark),
-        matching: find.text('Grove'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('today-week-total')), findsOneWidget);
     expect(find.text('Shipped the build'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('log-work-button')),
@@ -213,12 +206,8 @@ void main() {
 
     final entryTile = find.byKey(const ValueKey('home-entry-saved-1'));
     expect(entryTile, findsOneWidget);
-    final actionButton = find.descendant(
-      of: entryTile,
-      matching: find.byType(PopupMenuButton<String>),
-    );
-    await tester.ensureVisible(actionButton);
-    await tester.tap(actionButton);
+    await tester.ensureVisible(entryTile);
+    await tester.tap(entryTile);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete entry'));
     await tester.pumpAndSettle();
@@ -247,7 +236,7 @@ void main() {
       title: 'Recovered from storage',
       project: 'Client work',
       duration: const Duration(minutes: 50),
-      date: DateTime(2026, 8, 11, 9),
+      date: DateTime.now(),
       category: 'Meetings',
     );
     final repository = _FakeGroveRepository(
@@ -265,12 +254,8 @@ void main() {
     expect(find.text('Recovered from storage'), findsOneWidget);
 
     final entryTile = find.byKey(const ValueKey('home-entry-saved-entry'));
-    final actionButton = find.descendant(
-      of: entryTile,
-      matching: find.byType(PopupMenuButton<String>),
-    );
-    await tester.ensureVisible(actionButton);
-    await tester.tap(actionButton);
+    await tester.ensureVisible(entryTile);
+    await tester.tap(entryTile);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete entry'));
     await tester.pumpAndSettle();
@@ -297,14 +282,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final entryTile = find.byKey(const ValueKey('home-entry-saved-1'));
-    final actionButton = find.descendant(
-      of: entryTile,
-      matching: find.byType(PopupMenuButton<String>),
-    );
-    await tester.ensureVisible(actionButton);
-    await tester.tap(actionButton);
+    await tester.ensureVisible(entryTile);
+    await tester.tap(entryTile);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit entry'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Edit'));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -409,14 +390,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final entryTile = find.byKey(const ValueKey('home-entry-orig-1'));
-    final actionButton = find.descendant(
-      of: entryTile,
-      matching: find.byType(PopupMenuButton<String>),
-    );
-    await tester.ensureVisible(actionButton);
-    await tester.tap(actionButton);
+    await tester.ensureVisible(entryTile);
+    await tester.tap(entryTile);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Log again today'));
+    await tester.tap(find.text('Log again'));
     await tester.pumpAndSettle();
 
     expect(find.text('Save entry'), findsOneWidget);
@@ -487,7 +464,7 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('Weekly Goal'), findsOneWidget);
+    expect(find.text('39h to go'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.bar_chart_outlined));
     await tester.pumpAndSettle();

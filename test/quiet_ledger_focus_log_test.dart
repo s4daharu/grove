@@ -58,9 +58,9 @@ Future<void> _phone(
 
 void main() {
   setUpAll(() async {
-    await (FontLoader(
-      'Fraunces',
-    )..addFont(rootBundle.load('assets/fonts/Fraunces-Regular.ttf'))).load();
+    await (FontLoader('Red Hat Display')
+          ..addFont(rootBundle.load('assets/fonts/RedHatDisplay-Variable.ttf')))
+        .load();
     await (FontLoader(
       'Inter',
     )..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'))).load();
@@ -216,7 +216,7 @@ void main() {
       expect(find.text('Elapsed time'), findsOneWidget);
       expect(
         tester.widget<Text>(find.text('Focus session')).style?.fontFamily,
-        'Fraunces',
+        'Red Hat Display',
       );
       expect(find.text('Studio · Planning'), findsOneWidget);
       expect(find.text('Review & log').hitTestable(), findsOneWidget);
@@ -262,7 +262,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           tester.widget<Text>(find.text('Edit work')).style?.fontFamily,
-          'Fraunces',
+          'Red Hat Display',
         );
         expect(
           tester.getTopLeft(find.text('Project')).dy,

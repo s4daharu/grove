@@ -3,27 +3,30 @@ import 'package:flutter/material.dart';
 abstract final class AppText {
   static const fontFamily = 'Inter';
 
-  // The display family stays local: opening a journal never needs a network.
-  static const ledgerFamily = 'Fraunces';
+  // The display family stays local: opening Grove never needs a network.
+  static const ledgerFamily = 'Red Hat Display';
   static const ledgerHeading = TextStyle(
     fontFamily: ledgerFamily,
-    fontSize: 32,
-    height: 1.18,
-    fontWeight: FontWeight.w400,
-    letterSpacing: -1,
+    fontSize: 28,
+    height: 1.15,
+    fontWeight: FontWeight.w800,
+    fontVariations: [FontVariation.weight(800)],
+    letterSpacing: -.56,
   );
   static const ledgerSection = TextStyle(
     fontFamily: ledgerFamily,
-    fontSize: 24,
-    height: 1.22,
-    fontWeight: FontWeight.w400,
-    letterSpacing: -.65,
+    fontSize: 20,
+    height: 1.3,
+    fontWeight: FontWeight.w700,
+    fontVariations: [FontVariation.weight(700)],
+    letterSpacing: -.2,
   );
   static const ledgerDisplay = TextStyle(
     fontFamily: ledgerFamily,
     fontSize: 64,
     height: 1.1,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w800,
+    fontVariations: [FontVariation.weight(800)],
     letterSpacing: -2,
     fontFeatures: _figures,
   );

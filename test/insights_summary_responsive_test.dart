@@ -12,9 +12,8 @@ void main() {
     await (FontLoader(
       'Inter',
     )..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'))).load();
-    await (FontLoader('Fraunces')
-          ..addFont(rootBundle.load('assets/fonts/Fraunces-Regular.ttf'))
-          ..addFont(rootBundle.load('assets/fonts/Fraunces-Italic.ttf')))
+    await (FontLoader('Red Hat Display')
+          ..addFont(rootBundle.load('assets/fonts/RedHatDisplay-Variable.ttf')))
         .load();
   });
 

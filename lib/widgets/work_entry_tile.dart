@@ -38,6 +38,7 @@ class WorkEntryTile extends StatefulWidget {
     required this.entry,
     this.showDate = true,
     this.showTimelineNode = false,
+    this.showBlock = false,
     this.isFirstInGroup = false,
     this.isLastInGroup = false,
     this.onTap,
@@ -50,6 +51,10 @@ class WorkEntryTile extends StatefulWidget {
   final WorkEntry entry;
   final bool showDate;
   final bool showTimelineNode;
+
+  /// Marks the entry with a block sized by its time, as in [WeekBlocks]. The
+  /// actions then live in the detail sheet and swipes, not an inline menu.
+  final bool showBlock;
   final bool isFirstInGroup;
   final bool isLastInGroup;
   final VoidCallback? onTap;
@@ -66,6 +71,7 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
   WorkEntry get entry => widget.entry;
   bool get showDate => widget.showDate;
   bool get showTimelineNode => widget.showTimelineNode;
+  bool get showBlock => widget.showBlock;
   bool get isFirstInGroup => widget.isFirstInGroup;
   bool get isLastInGroup => widget.isLastInGroup;
   VoidCallback? get onTap => widget.onTap;
@@ -82,9 +88,10 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
   Widget _buildTile(BuildContext context, double maxWidth) {
     final theme = Theme.of(context);
     final g = theme.grove;
-    final hasActions =
-        onEdit != null || onDelete != null || onDuplicate != null;
-    final menuWidth = hasActions ? 48.0 : 0.0;
+    final hasMenu =
+        !showBlock &&
+        (onEdit != null || onDelete != null || onDuplicate != null);
+    final menuWidth = hasMenu ? 48.0 : 0.0;
     final durationText = formatEntryDuration(entry.duration);
     final durationStyle = theme.textTheme.titleMedium?.copyWith(
       fontFeatures: AppText.numeralM.fontFeatures,
@@ -101,7 +108,7 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
     durationMeasurement.dispose();
     // A normal tile scans in two rows. Give the title the full text column
     // before the duration when a large text scale or duration crowds it.
-    const leadingWidth = 40.0;
+    final leadingWidth = showBlock ? 24.0 : 40.0;
     final availableTitleWidth =
         maxWidth - leadingWidth - Space.s2 - menuWidth - trailingWidth;
     final stackDuration = availableTitleWidth < scaler.scale(98);
@@ -145,7 +152,7 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
       color: g.canvas,
       child: InkWell(
         onTap: onTap,
-        onLongPress: hasActions
+        onLongPress: hasMenu
             ? () => menuKey.currentState?.showButtonMenu()
             : null,
         child: Stack(
@@ -177,18 +184,32 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: showBlock
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: 28,
-                    height: 26,
-                    child: Icon(
-                      categoryIcon(entry.category),
-                      color: g.category(entry.category).ink,
-                      size: 22,
+                  if (showBlock) ...[
+                    Container(
+                      width: 10,
+                      height: (entry.minutes * .4).clamp(12.0, 44.0),
+                      decoration: BoxDecoration(
+                        color: g.category(entry.category).solid,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: Space.s3),
+                    const SizedBox(width: 14),
+                  ] else ...[
+                    SizedBox(
+                      width: 28,
+                      height: 26,
+                      child: Icon(
+                        categoryIcon(entry.category),
+                        color: g.category(entry.category).ink,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: Space.s3),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -211,19 +232,19 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
                             children: [
                               Expanded(
                                 child: Align(
-                                  alignment: hasActions
+                                  alignment: hasMenu
                                       ? AlignmentDirectional.centerStart
                                       : AlignmentDirectional.centerEnd,
                                   child: duration,
                                 ),
                               ),
-                              if (hasActions) _entryMenu(),
+                              if (hasMenu) _entryMenu(),
                             ],
                           ),
                       ],
                     ),
                   ),
-                  if (!stackDuration && hasActions) _entryMenu(),
+                  if (!stackDuration && hasMenu) _entryMenu(),
                 ],
               ),
             ),

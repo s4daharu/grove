@@ -15,7 +15,6 @@ const _selectedIcons = [
   Icons.home_rounded,
   Icons.format_list_bulleted_rounded,
   Icons.bar_chart_rounded,
-  Icons.settings_rounded,
 ];
 
 class _NegativeTimer extends WorkspaceController {
@@ -73,7 +72,7 @@ void main() {
         );
         final selected = find.byIcon(_selectedIcons[tab]);
         final icon = tester.widget<Icon>(selected);
-        final tabLabel = ['Today', 'Timeline', 'Insights', 'Settings'][tab];
+        final tabLabel = ['Today', 'Timeline', 'Insights'][tab];
         final label = tester.widget<Text>(find.text(tabLabel));
         final current = (
           material.color,
@@ -160,7 +159,7 @@ void main() {
     final nav = find.byType(GroveNavBar);
     final mini = find.byType(TimerMiniPlayer);
     Rect? miniReference;
-    for (var tab = 0; tab < _selectedIcons.length; tab++) {
+    for (var tab = 0; tab < 4; tab++) {
       final dock = tester.widget<GroveNavBar>(nav);
       dock.onSelect(tab);
       await tester.pumpAndSettle();
@@ -235,5 +234,36 @@ void main() {
     expect(tester.widget<NavigationRail>(rail).selectedIndex, 3);
     expect(find.byKey(const ValueKey('log-work-button')), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('phone Settings opens from Today and Back returns there', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    addTearDown(() => SharedPreferencesAsyncPlatform.instance = null);
+    tester.view.physicalSize = const Size(390, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GroveApp(
+        repository: InMemoryGroveRepository(
+          snapshot: const WorkspaceSnapshot(
+            projects: ['Grove'],
+            isInitialized: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    final nav = find.byType(GroveNavBar);
+    expect(tester.widget<GroveNavBar>(nav).selectedIndex, 3);
+    expect(find.text('Appearance').hitTestable(), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.widget<GroveNavBar>(nav).selectedIndex, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

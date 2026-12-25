@@ -104,7 +104,6 @@ void main() {
           weekStartsMonday: true,
           onAddEntry: (_) {},
           onEditEntry: (_) {},
-          onOpenTimeline: () {},
           onDeleteEntry: (_) {},
         ),
       ),

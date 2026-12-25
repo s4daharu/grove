@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
-import '../../theme/app_tokens.dart';
+import '../../theme/app_theme.dart';
 
 /// Flat, selection-independent chrome for the dock, rail and mini timer.
 class GroveNavigationChrome extends StatelessWidget {
@@ -11,18 +11,20 @@ class GroveNavigationChrome extends StatelessWidget {
     required this.child,
     this.radius = Radii.lg,
     this.shape,
+    this.color,
     super.key,
   });
 
   final Widget child;
   final double radius;
   final ShapeBorder? shape;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final g = Theme.of(context).grove;
     return Material(
-      color: g.canvas,
+      color: color ?? g.surfaceRaised,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shadowColor: Colors.transparent,
@@ -46,6 +48,7 @@ class GroveNavBar extends StatelessWidget {
     super.key,
   });
 
+  /// Shell tab index. Settings (3) opens from Today, so it selects no tab.
   final int selectedIndex;
   final ValueChanged<int> onSelect;
   final VoidCallback onLog, onLogLongPress;
@@ -58,7 +61,6 @@ class GroveNavBar extends StatelessWidget {
       'Timeline',
     ),
     (Icons.bar_chart_outlined, Icons.bar_chart_rounded, 'Insights'),
-    (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
 
   @override
@@ -138,70 +140,76 @@ class GroveNavBar extends StatelessWidget {
       );
     }
 
-    return SafeArea(
-      top: false,
-      // Android's gesture zone can extend above its visible navigation bar.
-      // SafeArea takes the larger inset, never their sum.
-      minimum: EdgeInsets.fromLTRB(
-        0,
-        0,
-        0,
-        math.max(8, MediaQuery.systemGestureInsetsOf(context).bottom),
-      ),
-      child: GroveNavigationChrome(
-        shape: Border(top: BorderSide(color: g.hairline)),
-        child: Row(
-          children: [
-            tab(0),
-            tab(1),
-            Expanded(
-              child: Tooltip(
-                message: 'Log work',
-                excludeFromSemantics: true,
-                child: Semantics(
-                  button: true,
-                  label: 'Log work',
-                  excludeSemantics: true,
-                  onTap: onLog,
-                  onLongPress: onLogLongPress,
-                  customSemanticsActions: {
-                    const CustomSemanticsAction(label: 'More logging options'):
-                        onLogLongPress,
-                  },
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+    return ColoredBox(
+      color: g.surfaceRaised,
+      child: SafeArea(
+        top: false,
+        // Android's gesture zone can extend above its visible navigation bar.
+        // SafeArea takes the larger inset, never their sum.
+        minimum: EdgeInsets.fromLTRB(
+          0,
+          0,
+          0,
+          math.max(8, MediaQuery.systemGestureInsetsOf(context).bottom),
+        ),
+        child: GroveNavigationChrome(
+          shape: Border(top: BorderSide(color: g.hairline)),
+          child: Row(
+            children: [
+              for (var index = 0; index < _items.length; index++) tab(index),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.s3),
+                child: Tooltip(
+                  message: 'Log work',
+                  excludeFromSemantics: true,
+                  child: Semantics(
+                    button: true,
+                    label: 'Log work',
+                    excludeSemantics: true,
                     onTap: onLog,
                     onLongPress: onLogLongPress,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: height),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton.filled(
-                            key: const ValueKey('log-work-button'),
-                            style: IconButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(Radii.sm),
-                              ),
-                              backgroundColor: g.brandFill,
-                              foregroundColor: g.onBrandFill,
-                            ),
-                            onPressed: onLog,
-                            icon: const Icon(Icons.add_rounded),
+                    customSemanticsActions: {
+                      const CustomSemanticsAction(
+                        label: 'More logging options',
+                      ): onLogLongPress,
+                    },
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onLog,
+                      onLongPress: onLogLongPress,
+                      child: FilledButton(
+                        key: const ValueKey('log-work-button'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(56, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(Radii.md),
                           ),
-                          if (showLabels) label('Log', selected: true),
-                        ],
+                        ),
+                        onPressed: onLog,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.add_rounded, size: 22),
+                            if (showLabels) ...[
+                              const SizedBox(width: Space.s1),
+                              Text(
+                                'Log',
+                                style: AppText.title3.copyWith(
+                                  color: g.onBrandFill,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            tab(2),
-            tab(3),
-          ],
+            ],
+          ),
         ),
       ),
     );

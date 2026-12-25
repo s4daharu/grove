@@ -42,7 +42,7 @@ Widget _wrap(Widget child, {bool dark = false, double scale = 1}) =>
     );
 
 void main() {
-  testWidgets('dock maps its four tabs and exposes one log action', (
+  testWidgets('dock maps its three tabs and exposes one log action', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 640);
@@ -65,7 +65,6 @@ void main() {
     for (final (icon, index) in [
       (Icons.format_list_bulleted_outlined, 1),
       (Icons.bar_chart_outlined, 2),
-      (Icons.settings_outlined, 3),
     ]) {
       await tester.tap(find.byIcon(icon));
       expect(selected, index);
@@ -100,7 +99,6 @@ void main() {
             now: _now,
             onAddEntry: (_) {},
             onEditEntry: (_) {},
-            onOpenTimeline: () {},
             onDeleteEntry: (_) {},
           ),
           bottomNavigationBar: GroveNavBar(
@@ -140,7 +138,6 @@ void main() {
           weeklyGoalHours: 40,
           onAddEntry: (_) {},
           onEditEntry: (_) {},
-          onOpenTimeline: () {},
           onDeleteEntry: (_) {},
         ),
         TimelineScreen(
@@ -221,7 +218,6 @@ void main() {
           now: _now,
           onAddEntry: (_) {},
           onEditEntry: (_) {},
-          onOpenTimeline: () {},
           onDeleteEntry: (_) {},
         ),
         scale: 1.3,
@@ -258,7 +254,6 @@ void main() {
         now: _now,
         onAddEntry: (_) {},
         onEditEntry: (_) {},
-        onOpenTimeline: () {},
         onDeleteEntry: (_) {},
       ),
       InsightsScreen(entries: [_entry], weekStartsMonday: true, now: _now),

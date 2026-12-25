@@ -171,7 +171,7 @@ void main() {
     await advance();
     expect(repository.saves, 1);
 
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.tap(find.byTooltip('Settings'));
     await advance();
     await tester.ensureVisible(find.text('Data & backup'));
     await advance();

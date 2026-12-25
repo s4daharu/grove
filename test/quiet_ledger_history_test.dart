@@ -160,7 +160,7 @@ void main() {
       expect(find.text('113% of 2h goal'), findsOneWidget);
       expect(
         tester.widget<Text>(find.text('Daily rhythm')).style?.fontFamily,
-        'Fraunces',
+        'Red Hat Display',
       );
       expect(
         tester.getTopLeft(find.text('Build')).dy,

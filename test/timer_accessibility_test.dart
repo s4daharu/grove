@@ -9,6 +9,7 @@ import 'package:grove/screens/focus_session_page.dart';
 import 'package:grove/screens/workspace_controller.dart';
 import 'package:grove/theme/app_theme.dart';
 import 'package:grove/widgets/timer_mini_player.dart';
+import 'package:grove/widgets/ui/grove_nav_bar.dart';
 
 class _TimerWorkspace extends WorkspaceController {
   _TimerWorkspace({
@@ -97,6 +98,38 @@ void main() {
       expect(contrast(g.outline, g.surface), greaterThanOrEqualTo(3));
     }
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('mini player is orange only while running in $brightness', (
+      tester,
+    ) async {
+      _size(tester, const Size(390, 480));
+      final workspace = _TimerWorkspace();
+      addTearDown(workspace.dispose);
+      await tester.pumpWidget(
+        _wrap(
+          brightness: brightness,
+          ListenableBuilder(
+            listenable: workspace,
+            builder: (context, _) => TimerMiniPlayer(
+              workspace: workspace,
+              onLogSession: () {},
+              onOpenFocus: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final g = Theme.of(tester.element(find.byType(TimerMiniPlayer))).grove;
+      Color? chrome() => tester
+          .widget<GroveNavigationChrome>(find.byType(GroveNavigationChrome))
+          .color;
+      expect(chrome(), g.live);
+      workspace.pauseTimer();
+      await tester.pumpAndSettle();
+      expect(chrome(), isNull, reason: 'paused uses the neutral dock color');
+    });
+  }
 
   testWidgets('mini player exposes independent open and pause actions at 2x', (
     tester,

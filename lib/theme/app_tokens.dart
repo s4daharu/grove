@@ -57,31 +57,35 @@ class GroveTokens extends ThemeExtension<GroveTokens> {
   final bool dark;
   static const light = GroveTokens();
   static const night = GroveTokens(dark: true);
-  Color get canvas => Color(dark ? 0xFF191D21 : 0xFFFAF9F4);
+  Color get canvas => Color(dark ? 0xFF12142A : 0xFFEEF0F8);
   Color get surface => canvas;
-  Color get surfaceRaised => Color(dark ? 0xFF282E34 : 0xFFFFFFFF);
-  Color get surfaceSunken => Color(dark ? 0xFF171A1E : 0xFFEEEFED);
+  Color get surfaceRaised => Color(dark ? 0xFF1D2040 : 0xFFFFFFFF);
+  Color get surfaceSunken => Color(dark ? 0xFF0D0F20 : 0xFFE4E7F3);
 
   /// A decorative divider is not a sufficient boundary for a form control.
-  Color get hairline => Color(dark ? 0xFF383E43 : 0xFFD9DAD4);
-  Color get outline => Color(dark ? 0xFF7C8996 : 0xFF737F88);
-  Color get focusRing => Color(dark ? 0xFFAAC7DE : 0xFF2E5678);
+  Color get hairline => Color(dark ? 0xFF343960 : 0xFFD5D8EA);
+  Color get outline => Color(dark ? 0xFF7F86B3 : 0xFF6F7598);
+  Color get focusRing => Color(dark ? 0xFF9AA1FF : 0xFF343A94);
   Color get selectionOutline => onBrandSoft;
-  Color get track => Color(dark ? 0xFF3D464F : 0xFFD6DADF);
+  Color get track => Color(dark ? 0xFF333868 : 0xFFD9DCEE);
 
-  Color get ink => Color(dark ? 0xFFF5F2EA : 0xFF212528);
-  Color get inkMuted => Color(dark ? 0xFFAAB4BC : 0xFF5C6670);
-  Color get inkSubtle => Color(dark ? 0xFFA3AFB9 : 0xFF626D77);
-  Color get brand => Color(dark ? 0xFF9BBBD6 : 0xFF365D7B);
+  Color get ink => Color(dark ? 0xFFF1F2FB : 0xFF1B1E3F);
+  Color get inkMuted => Color(dark ? 0xFFA9AECF : 0xFF565B7D);
+  Color get inkSubtle => Color(dark ? 0xFFA0A5C8 : 0xFF5B6084);
+  Color get brand => Color(dark ? 0xFF9AA1FF : 0xFF343A94);
   Color get brandFill => brand;
-  Color get onBrandFill => Color(dark ? 0xFF122434 : 0xFFFFFFFF);
-  Color get brandSoft => Color(dark ? 0xFF263440 : 0xFFE8EEF0);
+  Color get onBrandFill => Color(dark ? 0xFF12142A : 0xFFFFFFFF);
+  Color get brandSoft => Color(dark ? 0xFF2C3060 : 0xFFDFE2F3);
   Color get onBrandSoft => brand;
   Color get accent => brand;
   Color get onAccent => onBrandFill;
-  Color get danger => Color(dark ? 0xFFF3ABB0 : 0xFF963F46);
-  Color get onDanger => Color(dark ? 0xFF272023 : 0xFFFFFEFA);
-  Color get dangerSoft => Color(dark ? 0xFF472F35 : 0xFFF6E7E6);
+
+  /// Reserved for a running focus timer. Never use it for a plain action.
+  Color get live => Color(dark ? 0xFFFF8A6B : 0xFFFF7F5F);
+  Color get onLive => const Color(0xFF1B1E3F);
+  Color get danger => Color(dark ? 0xFFFFA9A9 : 0xFFA3323F);
+  Color get onDanger => Color(dark ? 0xFF2B1420 : 0xFFFFFFFF);
+  Color get dangerSoft => Color(dark ? 0xFF4A2636 : 0xFFF8E1E4);
 
   // Compatibility for HeroCard and charts: the primary summary uses the
   // same flat neutral surface and text hierarchy as the rest of the app.
@@ -91,56 +95,56 @@ class GroveTokens extends ThemeExtension<GroveTokens> {
   Map<String, CategoryStyle> get categories => dark
       ? const {
           'Build': CategoryStyle(
-            Color(0xFF263440),
-            Color(0xFF9BBBD6),
-            Color(0xFF9BBBD6),
+            Color(0xFF2C3060),
+            Color(0xFFA9AFFF),
+            Color(0xFF7C84F0),
           ),
           'Meetings': CategoryStyle(
-            Color(0xFF1E2D35),
-            Color(0xFF9CCBE0),
-            Color(0xFF7FB3CC),
+            Color(0xFF17344A),
+            Color(0xFF8CCBF2),
+            Color(0xFF5FB4E8),
           ),
           'Planning': CategoryStyle(
-            Color(0xFF392B24),
-            Color(0xFFE1AB85),
-            Color(0xFFE1AB85),
+            Color(0xFF40331A),
+            Color(0xFFF5CB70),
+            Color(0xFFF0BC48),
           ),
           'Learning': CategoryStyle(
-            Color(0xFF2A2640),
-            Color(0xFFC1B8F0),
-            Color(0xFFA599E3),
+            Color(0xFF38284E),
+            Color(0xFFD2B3F5),
+            Color(0xFFBE93EC),
           ),
           'Other': CategoryStyle(
-            Color(0xFF232B26),
-            Color(0xFFAFC0B5),
-            Color(0xFF8FA398),
+            Color(0xFF2B2F48),
+            Color(0xFFBDC1D6),
+            Color(0xFF8F95B0),
           ),
         }
       : const {
           'Build': CategoryStyle(
-            Color(0xFFE8EEF0),
-            Color(0xFF365D7B),
-            Color(0xFF365D7B),
+            Color(0xFFDFE2F3),
+            Color(0xFF343A94),
+            Color(0xFF343A94),
           ),
           'Meetings': CategoryStyle(
-            Color(0xFFDCEBF3),
-            Color(0xFF1F5670),
-            Color(0xFF6FA8C4),
+            Color(0xFFD9ECF8),
+            Color(0xFF1B5A80),
+            Color(0xFF4FA3D8),
           ),
           'Planning': CategoryStyle(
-            Color(0xFFF6E9DF),
-            Color(0xFF824622),
-            Color(0xFFAF6C44),
+            Color(0xFFFAEBC8),
+            Color(0xFF7A5200),
+            Color(0xFFE9AE2B),
           ),
           'Learning': CategoryStyle(
-            Color(0xFFE6E1F7),
-            Color(0xFF473A8C),
-            Color(0xFF8E7FD6),
+            Color(0xFFEEE3F8),
+            Color(0xFF6A3A9C),
+            Color(0xFFA678D8),
           ),
           'Other': CategoryStyle(
-            Color(0xFFE3EBE5),
-            Color(0xFF3C4D44),
-            Color(0xFF7C8F84),
+            Color(0xFFE3E5EE),
+            Color(0xFF4A4F6B),
+            Color(0xFF8F95B0),
           ),
         };
   CategoryStyle category(String name) =>
@@ -169,18 +173,18 @@ class GroveTokens extends ThemeExtension<GroveTokens> {
 
   List<Color> get heatRamp => dark
       ? const [
-          Color(0xFF303A43),
-          Color(0xFF365064),
-          Color(0xFF456987),
-          Color(0xFF4C708E),
-          Color(0xFF9BBBD6),
+          Color(0xFF2C3060),
+          Color(0xFF3A4080),
+          Color(0xFF4A519E),
+          Color(0xFF5A62B8),
+          Color(0xFF9AA1FF),
         ]
       : const [
-          Color(0xFFDFE5E8),
-          Color(0xFFCFDDE7),
-          Color(0xFFAEC3D4),
-          Color(0xFF87A4B9),
-          Color(0xFF365D7B),
+          Color(0xFFDDE0EF),
+          Color(0xFFC5CAEB),
+          Color(0xFF9DA5DE),
+          Color(0xFF7F88D0),
+          Color(0xFF343A94),
         ];
   int heatStep(int minutes) => minutes <= 0
       ? 0

@@ -11,59 +11,44 @@ import 'package:grove/widgets/ui/grove_sliver_header.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
-    await (FontLoader(
-      'Fraunces',
-    )..addFont(rootBundle.load('assets/fonts/Fraunces-Regular.ttf'))).load();
+    await (FontLoader('Red Hat Display')
+          ..addFont(rootBundle.load('assets/fonts/RedHatDisplay-Variable.ttf')))
+        .load();
     await (FontLoader(
       'Inter',
     )..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'))).load();
   });
 
-  test(
-    'Fraunces is packaged offline with both faces and its license',
-    () async {
-      final manifest =
-          jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
-      final fonts = manifest.where((family) => family['family'] == 'Fraunces');
-      expect(fonts, hasLength(1));
-      final faces = fonts.single['fonts'] as List;
-      expect(
-        faces.map((f) => f['asset']),
-        unorderedEquals([
-          'assets/fonts/Fraunces-Regular.ttf',
-          'assets/fonts/Fraunces-Italic.ttf',
-        ]),
-      );
-      for (final face in faces) {
-        expect(
-          face['style'] ?? 'normal',
-          face['asset'].endsWith('Italic.ttf') ? 'italic' : 'normal',
-        );
-        expect(
-          (await rootBundle.load(face['asset'])).lengthInBytes,
-          greaterThan(0),
-        );
-      }
-      expect(
-        await rootBundle.loadString('assets/fonts/Fraunces-OFL.txt'),
-        contains('Fraunces Project Authors'),
-      );
-    },
-  );
+  test('Red Hat Display is packaged offline with its license', () async {
+    final manifest =
+        jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+    final font = manifest.singleWhere(
+      (family) => family['family'] == 'Red Hat Display',
+    );
+    const asset = 'assets/fonts/RedHatDisplay-Variable.ttf';
+    final faces = font['fonts'] as List;
+    expect(faces.map((face) => face['asset']), everyElement(asset));
+    expect(faces.map((face) => face['weight']), containsAll([700, 800]));
+    expect((await rootBundle.load(asset)).lengthInBytes, greaterThan(0));
+    expect(
+      await rootBundle.loadString('assets/fonts/RedHatDisplay-OFL.txt'),
+      contains('Red Hat Project Authors'),
+    );
+  });
 
   for (final brightness in Brightness.values) {
     final dark = brightness == Brightness.dark;
     final theme = buildAppTheme(brightness: brightness);
     final tokens = theme.grove;
-    test('Quiet Ledger colors and type in $brightness', () {
-      expect(tokens.canvas, Color(dark ? 0xFF191D21 : 0xFFFAF9F4));
-      expect(tokens.ink, Color(dark ? 0xFFF5F2EA : 0xFF212528));
-      expect(tokens.inkMuted, Color(dark ? 0xFFAAB4BC : 0xFF5C6670));
-      expect(tokens.hairline, Color(dark ? 0xFF383E43 : 0xFFD9DAD4));
-      expect(tokens.brand, Color(dark ? 0xFF9BBBD6 : 0xFF365D7B));
-      expect(tokens.brandSoft, Color(dark ? 0xFF263440 : 0xFFE8EEF0));
-      expect(theme.textTheme.displaySmall!.fontFamily, 'Fraunces');
-      expect(theme.textTheme.headlineSmall!.fontFamily, 'Fraunces');
+    test('Grove colors and type in $brightness', () {
+      expect(tokens.canvas, Color(dark ? 0xFF12142A : 0xFFEEF0F8));
+      expect(tokens.ink, Color(dark ? 0xFFF1F2FB : 0xFF1B1E3F));
+      expect(tokens.inkMuted, Color(dark ? 0xFFA9AECF : 0xFF565B7D));
+      expect(tokens.hairline, Color(dark ? 0xFF343960 : 0xFFD5D8EA));
+      expect(tokens.brand, Color(dark ? 0xFF9AA1FF : 0xFF343A94));
+      expect(tokens.brandSoft, Color(dark ? 0xFF2C3060 : 0xFFDFE2F3));
+      expect(theme.textTheme.displaySmall!.fontFamily, 'Red Hat Display');
+      expect(theme.textTheme.headlineSmall!.fontFamily, 'Red Hat Display');
       expect(theme.textTheme.bodyLarge!.fontFamily, 'Inter');
       expect(theme.textTheme.labelLarge!.fontFamily, 'Inter');
     });
@@ -98,15 +83,16 @@ void main() {
               )
               .first,
         );
-        expect(chrome.color, tokens.canvas);
+        expect(chrome.color, tokens.surfaceRaised);
         expect(chrome.elevation, 0);
         expect((chrome.shape! as Border).top.color, tokens.hairline);
         expect(
           tester.widget<Text>(find.text('Timeline')).style!.fontWeight,
           FontWeight.bold,
         );
-        await tester.tap(find.text('Settings'));
-        expect(selected, 3);
+        expect(find.text('Settings'), findsNothing);
+        await tester.tap(find.text('Insights'));
+        expect(selected, 2);
         await tester.tap(find.byKey(const ValueKey('log-work-button')));
         await tester.longPress(find.byKey(const ValueKey('log-work-button')));
         expect(logged, 1);
@@ -140,7 +126,7 @@ void main() {
         ),
       ),
     );
-    for (final label in ['Today', 'Timeline', 'Log', 'Insights', 'Settings']) {
+    for (final label in ['Today', 'Timeline', 'Insights', 'Log']) {
       expect(
         tester
             .renderObject<RenderParagraph>(find.text(label))
@@ -194,7 +180,7 @@ void main() {
       );
       expect(
         tester.widget<Text>(find.text('Timeline')).style?.fontFamily,
-        'Fraunces',
+        'Red Hat Display',
       );
       expect(
         tester.getBottomLeft(find.text('Grove')).dy,

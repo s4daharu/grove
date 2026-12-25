@@ -55,7 +55,7 @@ void main() {
         for (final label in ['Appearance', 'Work journal', 'Data']) {
           expect(
             tester.widget<Text>(find.text(label)).style?.fontFamily,
-            'Fraunces',
+            'Red Hat Display',
           );
         }
         expect(find.text('3 projects'), findsOneWidget);
@@ -97,7 +97,7 @@ void main() {
         expect(find.text('Studio'), findsOneWidget);
         expect(
           tester.widget<Text>(find.text('Projects')).style?.fontFamily,
-          'Fraunces',
+          'Red Hat Display',
         );
         await tester.pageBack();
         await tester.pumpAndSettle();

@@ -62,7 +62,9 @@ void main() {
     await tester.tap(find.byIcon(Icons.format_list_bulleted_outlined));
     await tester.pumpAndSettle();
     await expectLogDate(today);
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.tap(find.byIcon(Icons.home_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await expectLogDate(today);
     await tester.longPress(find.byKey(_logButton));
@@ -163,7 +165,6 @@ void main() {
           now: today,
           onAddEntry: added.add,
           onEditEntry: (_) {},
-          onOpenTimeline: () {},
           onDeleteEntry: (_) {},
         ),
       ),

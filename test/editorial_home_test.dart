@@ -35,7 +35,6 @@ Widget _phone(WorkspaceController workspace, {double scale = 1.3}) =>
           now: DateTime(2026, 12, 16),
           onAddEntry: (_) {},
           onEditEntry: (_) {},
-          onOpenTimeline: () {},
           onDeleteEntry: (_) {},
         ),
       ),
@@ -65,10 +64,7 @@ void main() {
       await tester.pumpWidget(_phone(workspace, scale: 2));
       await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const ValueKey('editorial-daily-time')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('today-week-total')), findsOneWidget);
       final log = find.byKey(const ValueKey('editorial-first-log'));
       expect(log.hitTestable(), findsOneWidget);
       await tester.tap(log);

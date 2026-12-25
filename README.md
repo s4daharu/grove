@@ -9,13 +9,13 @@ Grove is an Android-first Flutter app for recording the work you complete, revie
 3. Start an emulator or connect an Android device.
 4. Run `flutter run`.
 
-You can log or edit work with a project, category, duration, date, and note; track work in real time with a persistent live focus stopwatch that survives restarts and mirrors itself in a notification with Pause, Resume, and Save actions; manage projects; quickly log with 1-tap smart presets; inspect work with an interactive 7-day week calendar strip; search the connected vertical timeline with a debounced query; filter by category, project, or date range; review weekly insights with a month calendar of per-day totals, a category and project breakdown, weekday patterns, and 4-week trend; track weekly hour targets with a progress ring; delete entries with confirmation and undo or swipe-to-action; duplicate past tasks for today; choose the week boundary; toggle daily reminders at a custom time; pick a light, dark, or system theme; and save, share, or copy CSV summaries.
+You can log or edit work with a project, category, duration, date, and note; track work in real time with a persistent live focus stopwatch that survives restarts and mirrors itself in a notification with Pause, Resume, and Save actions; manage projects; quickly log with 1-tap smart presets; see the week as blocks sized by time and colored by category; search the connected vertical timeline with a debounced query; filter by category, project, or date range; review weekly insights with a month calendar of per-day totals, a category and project breakdown, weekday patterns, and 4-week trend; track weekly hour targets with a progress ring; delete entries with confirmation and undo or swipe-to-action; duplicate past tasks for today; choose the week boundary; toggle daily reminders at a custom time; pick a light, dark, or system theme; and save, share, or copy CSV summaries.
 
-### Quiet instrument UI
+### Interface
 
-- Semantic light/dark palettes, bundled Inter typography, tinted category labels, and tabular duration numerals.
-- A phone dock below the scrolling content with one central **Log work** action. Long-press it for timer and yesterday shortcuts. The live timer sits above the dock. Tablets retain a navigation rail.
-- A compact Today summary, dated recent work, and Quick Log shortcuts to previous entries. Undo is offered after the entry is saved.
+- Semantic light/dark palettes, bundled Red Hat Display and Inter typography, tinted category labels, and tabular duration numerals.
+- A phone dock below the scrolling content with one **Log** action. Long-press it for timer and yesterday shortcuts. The live timer sits above the dock. Tablets retain a navigation rail.
+- Today shows the week as stacked blocks, one per entry. Tap a day to see its work. A running timer adds an orange block. Quick Log shortcuts repeat previous entries, with Undo after saving. Phones open Settings from here.
 - Full-screen **Focus** mode with pause/resume, a **Review & log** action, and confirmed discard in the overflow menu. Tapping the mini player opens Focus rather than logging accidentally.
 - A lazy-built Timeline with sticky day totals and a filter sheet.
 - One duration control with presets and a **Custom** option, project/category chips, a keyboard-safe Save action, and an unsaved-changes guard.

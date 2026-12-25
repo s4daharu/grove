@@ -25,6 +25,7 @@ void main() {
       }
       expect(contrast(g.onBrandFill, g.brandFill), greaterThanOrEqualTo(4.5));
       expect(contrast(g.onAccent, g.accent), greaterThanOrEqualTo(4.5));
+      expect(contrast(g.onLive, g.live), greaterThanOrEqualTo(4.5));
       expect(contrast(g.brand, g.brandSoft), greaterThanOrEqualTo(4.5));
       expect(contrast(g.danger, g.dangerSoft), greaterThanOrEqualTo(4.5));
       for (final heat in g.heatRamp) {

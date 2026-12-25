@@ -425,7 +425,7 @@ class _FocusSessionPageState extends State<FocusSessionPage> {
   }
 }
 
-/// Fraunces has proportional digits. Measure advances once, not every tick,
+/// Not every font size and weight has even digits. Measure advances once, not every tick,
 /// and space each glyph to the widest digit without splitting the time into
 /// separate labels. Keep separators narrow and scale the whole clock only
 /// when an unusually long session or large text would exceed the viewport.
@@ -449,7 +449,10 @@ class _ElapsedClockState extends State<_ElapsedClock> {
       fontSize: 76,
       height: 1.1,
       letterSpacing: 0,
-      fontFeatures: const [FontFeature.disable('kern')],
+      fontFeatures: const [
+        FontFeature.tabularFigures(),
+        FontFeature.disable('kern'),
+      ],
     );
     final painter = TextPainter(
       textDirection: TextDirection.ltr,

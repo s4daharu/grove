@@ -150,6 +150,20 @@ tests, and clean analysis. The Restore-screen test reproduces a third entry
 after merging the same file twice on 0.4.8, and confirms two entries and no
 second write on 0.4.9. No APK workflow was started.
 
+## Week blocks on Today (0.4.19)
+
+- Indigo palette and Red Hat Display replace the paper palette and Fraunces
+  across the app. Orange (`live`) only ever marks a running timer.
+- One chart replaces Today's date strip and goal meter. Six hours fill its
+  height; a longer day rescales the week. The live timer adds a block to today
+  but never counts toward a logged total.
+- Today lists only the selected day. Earlier days are reached from the chart
+  or Timeline, instead of a mixed list of recent entries.
+- Entry rows on Today have no overflow menu. Edit, Log again and Delete are in
+  the detail sheet, and Edit and Delete remain as swipes. Timeline is unchanged.
+- Phones open Settings from Today, which leaves room for a wider Log button.
+- Layouts for the other tabs, Focus and the editor are not redesigned yet.
+
 ## Remaining release acceptance
 
 Golden fixtures contain synthetic data, not device exports. Run the Insights

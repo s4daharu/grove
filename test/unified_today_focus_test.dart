@@ -6,6 +6,7 @@ import 'package:grove/screens/focus_session_page.dart';
 import 'package:grove/screens/home_screen.dart';
 import 'package:grove/screens/workspace_controller.dart';
 import 'package:grove/theme/app_theme.dart';
+import 'package:grove/widgets/timer_mini_player.dart';
 
 class _TimerWorkspace extends WorkspaceController {
   _TimerWorkspace() : super(repository: InMemoryGroveRepository());
@@ -80,7 +81,6 @@ Widget _today(_TimerWorkspace workspace, {bool sharedTimer = false}) =>
       now: DateTime(2026, 11, 15),
       onAddEntry: (_) {},
       onEditEntry: (_) {},
-      onOpenTimeline: () {},
       onDeleteEntry: (_) {},
     );
 
@@ -92,15 +92,25 @@ void main() {
       final workspace = _TimerWorkspace();
       addTearDown(workspace.dispose);
       await tester.pumpWidget(
-        _app(_today(workspace, sharedTimer: true), Brightness.light),
+        _app(
+          Scaffold(
+            body: _today(workspace, sharedTimer: true),
+            bottomNavigationBar: Builder(
+              builder: (context) => TimerMiniPlayer(
+                workspace: workspace,
+                onLogSession: () {},
+                onOpenFocus: () => showFocusSession(
+                  context,
+                  workspace: workspace,
+                  onLog: () {},
+                ),
+              ),
+            ),
+          ),
+          Brightness.light,
+        ),
       );
       await tester.pumpAndSettle();
-      final focus = find.widgetWithText(OutlinedButton, 'Open Focus');
-      await tester.scrollUntilVisible(
-        focus,
-        130,
-        scrollable: find.byType(Scrollable).first,
-      );
       expect(
         find.byKey(const ValueKey('editorial-active-timer')),
         findsNothing,
@@ -109,7 +119,8 @@ void main() {
       await tester.ensureVisible(directLog);
       await tester.pumpAndSettle();
       expect(directLog.hitTestable(), findsOneWidget);
-      expect(tester.widget<TextButton>(directLog).onPressed, isNotNull);
+      expect(tester.widget<FilledButton>(directLog).onPressed, isNotNull);
+      final focus = find.text('Polishing checkout');
       expect(focus.hitTestable(), findsOneWidget);
       await tester.tap(focus);
       await tester.pumpAndSettle();
@@ -127,7 +138,7 @@ void main() {
   );
 
   for (final brightness in Brightness.values) {
-    testWidgets('Today leads with the logged total in $brightness', (
+    testWidgets('Today leads with the week, then the day in $brightness', (
       tester,
     ) async {
       _size(tester, const Size(390, 844));
@@ -149,15 +160,16 @@ void main() {
         findsOneWidget,
       );
       expect(daily.hitTestable(), findsOneWidget);
-      expect(find.text('4h of 40h'), findsOneWidget);
-      final progress = tester.widget<LinearProgressIndicator>(
-        find.byType(LinearProgressIndicator),
-      );
-      expect(progress.value, closeTo(.1, .0001));
-      expect(progress.color, theme.brandFill);
+      final weekTotal = find.byKey(const ValueKey('today-week-total'));
       expect(
-        tester.getTopLeft(daily).dy,
-        lessThan(tester.getTopLeft(find.text('Work log')).dy),
+        find.descendant(of: weekTotal, matching: find.text('4h')),
+        findsOneWidget,
+      );
+      expect(find.text('36h to go'), findsOneWidget);
+      expect(find.text('goal 40h'), findsOneWidget);
+      expect(
+        tester.getTopLeft(weekTotal).dy,
+        lessThan(tester.getTopLeft(daily).dy),
       );
       final timer = find.byKey(const ValueKey('editorial-active-timer'));
       await tester.scrollUntilVisible(
@@ -169,7 +181,7 @@ void main() {
       expect(timer.hitTestable(), findsOneWidget);
       expect(
         tester.getTopLeft(timer).dy,
-        lessThan(tester.getTopLeft(find.text('Work log')).dy),
+        lessThan(tester.getTopLeft(daily).dy),
       );
       expect(find.text('2:03:01'), findsOneWidget);
       expect(tester.takeException(), isNull);

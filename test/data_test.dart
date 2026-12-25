@@ -14,7 +14,6 @@ import 'package:grove/data/grove_repository.dart';
 import 'package:grove/data/workspace_backup.dart';
 import 'package:grove/main.dart';
 import 'package:grove/models/work_entry.dart';
-import 'package:grove/widgets/ui/grove_sliver_header.dart';
 
 class _SetupRepository implements GroveRepository {
   _SetupRepository(this.snapshot);
@@ -374,13 +373,7 @@ void main() {
     await tester.tap(find.text('Start your workspace'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.descendant(
-        of: find.byType(LedgerWordmark),
-        matching: find.text('Grove'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('this week'), findsOneWidget);
     expect(repository.snapshot.isInitialized, isTrue);
     expect(repository.snapshot.entries, isEmpty);
   });

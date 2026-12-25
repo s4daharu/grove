@@ -36,6 +36,8 @@ class TimerMiniPlayer extends StatelessWidget {
     final theme = Theme.of(context);
     final g = theme.grove;
     final isRunning = workspace.isTimerRunning;
+    final ink = isRunning ? g.onLive : g.ink;
+    final mutedInk = isRunning ? g.onLive : g.inkMuted;
     final title = workspace.timerTitle.trim().isEmpty
         ? 'Live Focus Session'
         : workspace.timerTitle.trim();
@@ -59,7 +61,7 @@ class TimerMiniPlayer extends StatelessWidget {
       style: theme.textTheme.titleMedium?.copyWith(
         fontWeight: FontWeight.w700,
         fontFeatures: const [FontFeature.tabularFigures()],
-        color: g.ink,
+        color: ink,
       ),
     );
 
@@ -67,6 +69,7 @@ class TimerMiniPlayer extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: GroveNavigationChrome(
         radius: Radii.md,
+        color: isRunning ? g.live : null,
         child: Row(
           children: [
             Expanded(
@@ -95,12 +98,14 @@ class TimerMiniPlayer extends StatelessWidget {
                             width: 34,
                             height: 34,
                             decoration: BoxDecoration(
-                              color: g.brandSoft,
+                              color: isRunning
+                                  ? g.onLive.withValues(alpha: .12)
+                                  : g.brandSoft,
                               borderRadius: BorderRadius.circular(Radii.sm),
                             ),
                             child: Icon(
                               Icons.timer_outlined,
-                              color: g.onBrandSoft,
+                              color: isRunning ? g.onLive : g.onBrandSoft,
                               size: 19,
                             ),
                           ),
@@ -116,6 +121,7 @@ class TimerMiniPlayer extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontSize: 13,
+                                    color: ink,
                                   ),
                                 ),
                                 Text(
@@ -124,7 +130,7 @@ class TimerMiniPlayer extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontSize: 11,
-                                    color: g.inkMuted,
+                                    color: mutedInk,
                                   ),
                                 ),
                                 if (stackTime)
@@ -140,7 +146,7 @@ class TimerMiniPlayer extends StatelessWidget {
                           if (showChevron)
                             Icon(
                               Icons.chevron_right_rounded,
-                              color: g.inkMuted,
+                              color: mutedInk,
                               size: 16,
                             ),
                         ],
@@ -159,7 +165,7 @@ class TimerMiniPlayer extends StatelessWidget {
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: Icon(
                   isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  color: g.brand,
+                  color: isRunning ? g.onLive : g.brand,
                 ),
                 onPressed: () {
                   HapticFeedback.lightImpact();

@@ -100,7 +100,6 @@ class _DurationStepperState extends State<DurationStepper> {
                 style: style.copyWith(
                   fontSize: 24,
                   color: theme.grove.brand,
-                  fontStyle: FontStyle.italic,
                   letterSpacing: 0,
                 ),
               ),

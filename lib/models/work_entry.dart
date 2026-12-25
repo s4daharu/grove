@@ -63,23 +63,29 @@ String monthName(int month) => _fullMonthNames[month - 1];
 String shortDayLabel(DateTime value, {DateTime? now}) {
   final today = calendarDate(now ?? DateTime.now());
   final day = calendarDate(value);
-  final difference = DateTime.utc(today.year, today.month, today.day)
-      .difference(DateTime.utc(day.year, day.month, day.day))
-      .inDays;
+  final difference = DateTime.utc(
+    today.year,
+    today.month,
+    today.day,
+  ).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
   if (difference == 0) return 'Today';
   if (difference == 1) return 'Yesterday';
   return '${shortMonth(day.month)} ${day.day}';
 }
 
-const _weekdayNames = <String>[
-  'Mon',
-  'Tue',
-  'Wed',
-  'Thu',
-  'Fri',
-  'Sat',
-  'Sun',
+const _weekdayNames = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+const _fullWeekdayNames = <String>[
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
 ];
+
+String weekdayName(int weekday) => _fullWeekdayNames[weekday - 1];
 
 String shortWeekday(int weekday) => _weekdayNames[weekday - 1];
 

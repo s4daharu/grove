@@ -40,12 +40,11 @@ void main() {
       addTearDown(tester.view.reset);
       final semantics = tester.ensureSemantics();
       try {
-        const tabNames = ['Today', 'Timeline', 'Insights', 'Settings'];
+        const tabNames = ['Today', 'Timeline', 'Insights'];
         const selectedIcons = [
           Icons.home_rounded,
           Icons.format_list_bulleted_rounded,
           Icons.bar_chart_rounded,
-          Icons.settings_rounded,
         ];
         const logKey = ValueKey('log-work-button');
         for (var index = 0; index < tabNames.length; index++) {
@@ -69,7 +68,7 @@ void main() {
               .first;
           final context = tester.element(dock);
           final g = Theme.of(context).grove;
-          expect(material.color, g.canvas);
+          expect(material.color, g.surfaceRaised);
           expect((material.shape! as Border).top.color, g.hairline);
           expect(material.elevation, 0);
           final selected = find.byIcon(selectedIcons[index]);
@@ -83,9 +82,15 @@ void main() {
                 : Icons.home_outlined,
           );
           expect(tester.widget<Icon>(unselected).color, g.inkMuted);
-          final log = tester.widget<IconButton>(find.byKey(logKey));
-          expect(log.style!.backgroundColor!.resolve({}), g.brandFill);
-          expect(log.style!.foregroundColor!.resolve({}), g.onBrandFill);
+          final log = find.descendant(
+            of: find.byKey(logKey),
+            matching: find.byType(Material),
+          );
+          expect(tester.widget<Material>(log).color, g.brandFill);
+          expect(
+            tester.widget<Text>(find.text('Log')).style!.color,
+            g.onBrandFill,
+          );
           expect(
             tester.getSize(find.byKey(logKey)).shortestSide,
             greaterThanOrEqualTo(48),

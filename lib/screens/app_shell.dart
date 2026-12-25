@@ -175,10 +175,6 @@ class _AppShellState extends State<AppShell>
     _tabSwitching = false;
   }
 
-  void _openTimeline() {
-    unawaited(_selectTab(1));
-  }
-
   final _insightsKey = GlobalKey<InsightsScreenState>();
 
   void _openInsights() {
@@ -709,122 +705,133 @@ class _AppShellState extends State<AppShell>
         final useRail = MediaQuery.sizeOf(context).width >= 600;
         final miniTimer = _buildMiniTimer(useRail: useRail);
 
-        return Scaffold(
-          // Reserve the measured dock and player once. Scaffold removes their
-          // bottom safe inset from the tabs, leaving only the content gutters.
-          body: Row(
-            children: [
-              if (useRail)
-                _SideNavigation(
-                  onLog: _logWork,
-                  selectedIndex: _selectedIndex,
-                  onDestinationSelected: (index) =>
-                      unawaited(_selectTab(index)),
-                ),
-              Expanded(
-                child: FadeTransition(
-                  opacity: _tabOpacity,
-                  child: _slideTabs(
-                    child: IndexedStack(
-                      index: _selectedIndex,
-                      children: [
-                        HomeScreen(
-                          key: _homeKey,
-                          workspace: _workspace,
-                          usesSharedTimerPlayer: !useRail,
-                          entries: _workspace.entries,
-                          projects: _workspace.projects,
-                          weekStartsMonday: _workspace.weekStartsMonday,
-                          weeklyGoalHours: _workspace.weeklyGoalHours,
-                          onAddEntry: _workspace.addEntry,
-                          onEditEntry: _workspace.updateEntry,
-                          onOpenTimeline: _openTimeline,
-                          onOpenInsights: _openInsights,
-                          onDeleteEntry: _removeEntry,
-                        ),
-                        TimelineScreen(
-                          key: _timelineKey,
-                          entries: _workspace.entries,
-                          projects: _workspace.projects,
-                          weekStartsMonday: _workspace.weekStartsMonday,
-                          queryEntries: _workspace.queryEntries,
-                          onAddEntry: _workspace.addEntry,
-                          onEditEntry: _workspace.updateEntry,
-                          onDeleteEntry: _removeEntry,
-                        ),
-                        InsightsScreen(
-                          key: _insightsKey,
-                          entries: _workspace.entries,
-                          weekStartsMonday: _workspace.weekStartsMonday,
-                          weeklyGoalHours: _workspace.weeklyGoalHours,
-                          queryEntries: _workspace.queryEntries,
-                          onOpenTimelineFiltered: _openTimelineFiltered,
-                        ),
-                        SettingsScreen(
-                          projectCount: _workspace.projects.length,
-                          onOpenProjects: () => _openSettingsPage(
-                            () => ProjectsPage(
-                              entries: _workspace.entries,
-                              projects: _workspace.projects,
-                              onAddProject: _addProject,
-                              onRenameProject: _renameProject,
-                              onDeleteProject: _deleteProject,
-                            ),
+        // The phone dock has no Settings tab, so Back returns to Today.
+        return PopScope(
+          canPop: useRail || _selectedIndex != 3,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) unawaited(_selectTab(0));
+          },
+          child: Scaffold(
+            // Reserve the measured dock and player once. Scaffold removes their
+            // bottom safe inset from the tabs, leaving only the content gutters.
+            body: Row(
+              children: [
+                if (useRail)
+                  _SideNavigation(
+                    onLog: _logWork,
+                    selectedIndex: _selectedIndex,
+                    onDestinationSelected: (index) =>
+                        unawaited(_selectTab(index)),
+                  ),
+                Expanded(
+                  child: FadeTransition(
+                    opacity: _tabOpacity,
+                    child: _slideTabs(
+                      child: IndexedStack(
+                        index: _selectedIndex,
+                        children: [
+                          HomeScreen(
+                            key: _homeKey,
+                            workspace: _workspace,
+                            usesSharedTimerPlayer: !useRail,
+                            entries: _workspace.entries,
+                            projects: _workspace.projects,
+                            weekStartsMonday: _workspace.weekStartsMonday,
+                            weeklyGoalHours: _workspace.weeklyGoalHours,
+                            onAddEntry: _workspace.addEntry,
+                            onEditEntry: _workspace.updateEntry,
+                            onOpenSettings: useRail
+                                ? null
+                                : () => unawaited(_selectTab(3)),
+                            onOpenInsights: _openInsights,
+                            onDeleteEntry: _removeEntry,
                           ),
-                          onOpenDataBackup: () => _openSettingsPage(
-                            () => DataBackupPage(
-                              entries: _workspace.entries,
-                              onBackupWorkspace: () =>
-                                  _backupWorkspace(share: false),
-                              onShareBackup: () =>
-                                  _backupWorkspace(share: true),
-                              onRestoreBackup: _restoreBackup,
-                              onOpenLocalBackups: _showLocalBackups,
-                              onOpenGoogleDriveBackups: _showGoogleDriveBackups,
-                              onClearWorkspace: _clearWorkspace,
-                            ),
+                          TimelineScreen(
+                            key: _timelineKey,
+                            entries: _workspace.entries,
+                            projects: _workspace.projects,
+                            weekStartsMonday: _workspace.weekStartsMonday,
+                            queryEntries: _workspace.queryEntries,
+                            onAddEntry: _workspace.addEntry,
+                            onEditEntry: _workspace.updateEntry,
+                            onDeleteEntry: _removeEntry,
                           ),
-                          weekStartsMonday: _workspace.weekStartsMonday,
-                          remindersEnabled: _workspace.remindersEnabled,
-                          reminderHour: _workspace.reminderHour,
-                          reminderMinute: _workspace.reminderMinute,
-                          themeMode: _workspace.themeMode,
-                          weeklyGoalHours: _workspace.weeklyGoalHours,
-                          onWeekStartChanged: _workspace.changeWeekStart,
-                          onRemindersChanged: _workspace.changeReminders,
-                          onReminderTimeChanged: _workspace.changeReminderTime,
-                          onThemeModeChanged: _workspace.changeThemeMode,
-                          onWeeklyGoalHoursChanged:
-                              _workspace.changeWeeklyGoalHours,
-                        ),
-                      ],
+                          InsightsScreen(
+                            key: _insightsKey,
+                            entries: _workspace.entries,
+                            weekStartsMonday: _workspace.weekStartsMonday,
+                            weeklyGoalHours: _workspace.weeklyGoalHours,
+                            queryEntries: _workspace.queryEntries,
+                            onOpenTimelineFiltered: _openTimelineFiltered,
+                          ),
+                          SettingsScreen(
+                            projectCount: _workspace.projects.length,
+                            onOpenProjects: () => _openSettingsPage(
+                              () => ProjectsPage(
+                                entries: _workspace.entries,
+                                projects: _workspace.projects,
+                                onAddProject: _addProject,
+                                onRenameProject: _renameProject,
+                                onDeleteProject: _deleteProject,
+                              ),
+                            ),
+                            onOpenDataBackup: () => _openSettingsPage(
+                              () => DataBackupPage(
+                                entries: _workspace.entries,
+                                onBackupWorkspace: () =>
+                                    _backupWorkspace(share: false),
+                                onShareBackup: () =>
+                                    _backupWorkspace(share: true),
+                                onRestoreBackup: _restoreBackup,
+                                onOpenLocalBackups: _showLocalBackups,
+                                onOpenGoogleDriveBackups:
+                                    _showGoogleDriveBackups,
+                                onClearWorkspace: _clearWorkspace,
+                              ),
+                            ),
+                            weekStartsMonday: _workspace.weekStartsMonday,
+                            remindersEnabled: _workspace.remindersEnabled,
+                            reminderHour: _workspace.reminderHour,
+                            reminderMinute: _workspace.reminderMinute,
+                            themeMode: _workspace.themeMode,
+                            weeklyGoalHours: _workspace.weeklyGoalHours,
+                            onWeekStartChanged: _workspace.changeWeekStart,
+                            onRemindersChanged: _workspace.changeReminders,
+                            onReminderTimeChanged:
+                                _workspace.changeReminderTime,
+                            onThemeModeChanged: _workspace.changeThemeMode,
+                            onWeeklyGoalHoursChanged:
+                                _workspace.changeWeeklyGoalHours,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          bottomNavigationBar: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (MediaQuery.disableAnimationsOf(context))
-                miniTimer
-              else
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: miniTimer,
-                ),
-              if (!useRail)
-                GroveNavBar(
-                  selectedIndex: _selectedIndex,
-                  onLog: _logWork,
-                  onLogLongPress: _logOptions,
-                  onSelect: (index) => unawaited(_selectTab(index)),
-                ),
-            ],
+              ],
+            ),
+            bottomNavigationBar: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (MediaQuery.disableAnimationsOf(context))
+                  miniTimer
+                else
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: miniTimer,
+                  ),
+                if (!useRail)
+                  GroveNavBar(
+                    selectedIndex: _selectedIndex,
+                    onLog: _logWork,
+                    onLogLongPress: _logOptions,
+                    onSelect: (index) => unawaited(_selectTab(index)),
+                  ),
+              ],
+            ),
           ),
         );
       },

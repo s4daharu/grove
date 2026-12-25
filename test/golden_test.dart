@@ -16,9 +16,8 @@ Future<void> _loadTestFonts() async {
   await (FontLoader(
     'Inter',
   )..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'))).load();
-  await (FontLoader('Fraunces')
-        ..addFont(rootBundle.load('assets/fonts/Fraunces-Regular.ttf'))
-        ..addFont(rootBundle.load('assets/fonts/Fraunces-Italic.ttf')))
+  await (FontLoader('Red Hat Display')
+        ..addFont(rootBundle.load('assets/fonts/RedHatDisplay-Variable.ttf')))
       .load();
   final flutterRoot = Platform.environment['FLUTTER_ROOT'];
   if (flutterRoot == null) return;
@@ -109,7 +108,6 @@ void main() {
           now: _testReferenceDate,
           onAddEntry: (_) {},
           onEditEntry: (_) {},
-          onOpenTimeline: () {},
           onDeleteEntry: (_) {},
         ),
       ),
@@ -160,7 +158,6 @@ void main() {
           now: _testReferenceDate,
           onAddEntry: (_) {},
           onEditEntry: (_) {},
-          onOpenTimeline: () {},
           onDeleteEntry: (_) {},
         ),
         brightness: Brightness.dark,
