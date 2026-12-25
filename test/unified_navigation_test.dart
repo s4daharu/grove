@@ -15,6 +15,7 @@ const _selectedIcons = [
   Icons.home_rounded,
   Icons.format_list_bulleted_rounded,
   Icons.bar_chart_rounded,
+  Icons.settings_rounded,
 ];
 
 class _NegativeTimer extends WorkspaceController {
@@ -72,7 +73,7 @@ void main() {
         );
         final selected = find.byIcon(_selectedIcons[tab]);
         final icon = tester.widget<Icon>(selected);
-        final tabLabel = ['Today', 'Timeline', 'Insights'][tab];
+        final tabLabel = ['Today', 'Timeline', 'Insights', 'Settings'][tab];
         final label = tester.widget<Text>(find.text(tabLabel));
         final current = (
           material.color,
@@ -236,9 +237,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('phone Settings opens from Today and Back returns there', (
-    tester,
-  ) async {
+  testWidgets('phone Back returns to Today from any other tab', (tester) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     addTearDown(() => SharedPreferencesAsyncPlatform.instance = null);
@@ -256,14 +255,18 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
     final nav = find.byType(GroveNavBar);
-    expect(tester.widget<GroveNavBar>(nav).selectedIndex, 3);
-    expect(find.text('Appearance').hitTestable(), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(tester.widget<GroveNavBar>(nav).selectedIndex, 0);
+    for (final (index, tab) in ['Timeline', 'Insights', 'Settings'].indexed) {
+      await tester.tap(find.descendant(of: nav, matching: find.byTooltip(tab)));
+      await tester.pumpAndSettle();
+      expect(tester.widget<GroveNavBar>(nav).selectedIndex, index + 1);
+      if (tab == 'Settings') {
+        expect(find.text('Appearance').hitTestable(), findsOneWidget);
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.widget<GroveNavBar>(nav).selectedIndex, 0);
+    }
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

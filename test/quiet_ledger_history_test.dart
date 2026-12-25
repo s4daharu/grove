@@ -4,7 +4,6 @@ import 'package:grove/models/work_entry.dart';
 import 'package:grove/screens/insights_screen.dart';
 import 'package:grove/screens/timeline_screen.dart';
 import 'package:grove/theme/app_theme.dart';
-import 'package:grove/widgets/ui/day_mix_bar.dart';
 import 'package:grove/widgets/ui/grove_card.dart';
 import 'package:grove/widgets/work_entry_tile.dart';
 
@@ -109,7 +108,7 @@ void main() {
     expect(weeks, hasLength(4));
     expect(weeks.take(2), [0, 0]);
     expect(weeks[2], closeTo(2 * weeks[3], 0.001));
-    expect(find.byKey(const Key('ledger-goal-ticks')), findsNothing);
+    expect(find.byKey(const Key('ledger-goal-progress')), findsNothing);
   });
 
   for (final brightness in Brightness.values) {
@@ -119,8 +118,12 @@ void main() {
         await _pump(tester, _timeline(), brightness);
         expect(find.text('Today'), findsOneWidget);
         expect(find.byType(WorkEntryTile), findsNWidgets(2));
-        expect(find.byType(DayMixBar), findsOneWidget);
-        expect(find.byType(GroveCard), findsNothing);
+        // One card per day: only its outer rows are rounded.
+        final rows = tester
+            .widgetList<WorkEntryTile>(find.byType(WorkEntryTile))
+            .toList();
+        expect([for (final row in rows) row.isFirst], [true, false]);
+        expect([for (final row in rows) row.isLast], [false, true]);
         expect(find.byTooltip('Export CSV'), findsOneWidget);
         // The day already shows its total; a summary would only repeat it.
         expect(find.text('2 entries'), findsNothing);
@@ -137,7 +140,7 @@ void main() {
       },
     );
 
-    testWidgets('Ledger goal ticks and unboxed Insights ($brightness)', (
+    testWidgets('Weekly goal progress and carded Insights ($brightness)', (
       tester,
     ) async {
       await _pump(
@@ -150,15 +153,10 @@ void main() {
         ),
         brightness,
       );
-      expect(find.byType(GroveCard), findsNothing);
-      final meter = find.byKey(const Key('ledger-goal-ticks'));
+      expect(find.byType(GroveCard), findsAtLeastNWidgets(3));
+      final meter = find.byKey(const Key('ledger-goal-progress'));
       expect(meter, findsOneWidget);
-      final progress = tester.widget<LinearProgressIndicator>(
-        find.descendant(
-          of: meter,
-          matching: find.byType(LinearProgressIndicator),
-        ),
-      );
+      final progress = tester.widget<LinearProgressIndicator>(meter);
       expect(progress.value, 1);
       expect(progress.semanticsLabel, 'Weekly goal progress');
       expect(find.text('113% of 2h goal'), findsOneWidget);
@@ -197,54 +195,6 @@ void main() {
       },
     );
   }
-
-  testWidgets('Timeline bars share a scale and one category order', (
-    tester,
-  ) async {
-    WorkEntry entry(String id, String category, int daysAgo, int minutes) =>
-        _entries.first.copyWith(
-          id: id,
-          category: category,
-          date: DateTime(2026, 12, 17 - daysAgo),
-          duration: Duration(minutes: minutes),
-        );
-    await _pump(
-      tester,
-      TimelineScreen(
-        entries: [
-          entry('a', 'Planning', 0, 60),
-          entry('b', 'Build', 0, 60),
-          entry('c', 'Build', 0, 60),
-          entry('d', 'Build', 1, 360),
-          entry('e', 'Meetings', 2, 30),
-        ],
-        projects: const ['Studio'],
-        dayLabelNow: _today,
-        onEditEntry: (_) {},
-        onDeleteEntry: (_) {},
-      ),
-      Brightness.light,
-    );
-    expect(find.text('Yesterday'), findsOneWidget);
-    expect(find.text('Tue, Dec 15'), findsOneWidget);
-    // Entries of one category merge into a single part of the bar.
-    expect(find.bySemanticsLabel('Build 2h, Planning 1h'), findsOneWidget);
-    List<double> widths(int day) => [
-      for (final part
-          in find
-              .descendant(
-                of: find.byType(DayMixBar).at(day),
-                matching: find.byType(Container),
-              )
-              .evaluate())
-        part.size!.width,
-    ];
-    final fullWidth = widths(1).single;
-    expect(widths(0), hasLength(2));
-    expect(widths(0).first, greaterThan(widths(0).last));
-    expect(widths(0).fold(2.0, (sum, w) => sum + w), closeTo(fullWidth / 2, 1));
-    expect(widths(2).single, closeTo(fullWidth / 12, 1));
-  });
 
   testWidgets('Timeline explains an empty project and names the dates', (
     tester,

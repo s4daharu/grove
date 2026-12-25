@@ -179,7 +179,9 @@ class _AppShellState extends State<AppShell>
   final _insightsKey = GlobalKey<InsightsScreenState>();
 
   void _openInsights() {
-    _insightsKey.currentState?.showCurrentWeek();
+    _insightsKey.currentState?.showWeekOf(
+      _homeKey.currentState?.activeDisplayDay ?? DateTime.now(),
+    );
     unawaited(_selectTab(2));
   }
 
@@ -210,8 +212,13 @@ class _AppShellState extends State<AppShell>
 
   final _homeKey = GlobalKey<HomeScreenState>();
 
-  void _openFocus() => unawaited(
-    showFocusSession(context, workspace: _workspace, onLog: _logLiveSession),
+  void _openFocus({bool editTitle = false}) => unawaited(
+    showFocusSession(
+      context,
+      workspace: _workspace,
+      onLog: _logLiveSession,
+      editTitle: editTitle,
+    ),
   );
 
   Future<void> _logOptions() async {
@@ -245,7 +252,7 @@ class _AppShellState extends State<AppShell>
     if (!mounted) return;
     if (action == 'timer') {
       _workspace.startTimer();
-      _openFocus();
+      _openFocus(editTitle: true);
     }
     if (action == 'log') await _logWork();
     if (action == 'yesterday') {
@@ -707,9 +714,9 @@ class _AppShellState extends State<AppShell>
         final useRail = MediaQuery.sizeOf(context).width >= 600;
         final miniTimer = _buildMiniTimer(useRail: useRail);
 
-        // The phone dock has no Settings tab, so Back returns to Today.
+        // On phones, Back from any other tab returns to Today before leaving.
         return PopScope(
-          canPop: useRail || _selectedIndex != 3,
+          canPop: useRail || _selectedIndex == 0,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop) unawaited(_selectTab(0));
           },
@@ -742,9 +749,6 @@ class _AppShellState extends State<AppShell>
                             weeklyGoalHours: _workspace.weeklyGoalHours,
                             onAddEntry: _workspace.addEntry,
                             onEditEntry: _workspace.updateEntry,
-                            onOpenSettings: useRail
-                                ? null
-                                : () => unawaited(_selectTab(3)),
                             onOpenInsights: _openInsights,
                             onDeleteEntry: _removeEntry,
                           ),

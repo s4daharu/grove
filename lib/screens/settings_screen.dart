@@ -57,7 +57,7 @@ class SettingsScreen extends StatelessWidget {
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
                   Space.gutter(context),
-                  0,
+                  Space.s2,
                   Space.gutter(context),
                   28 + MediaQuery.paddingOf(context).bottom,
                 ),
@@ -67,7 +67,7 @@ class SettingsScreen extends StatelessWidget {
                     children: [
                       SettingsGroup(
                         title: 'Appearance',
-                        showRule: false,
+                        padding: const EdgeInsets.all(Space.s1),
                         children: [
                           _AppearanceSelector(
                             mode: themeMode,
@@ -75,9 +75,9 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: Space.s7),
+                      const SizedBox(height: Space.s5),
                       SettingsGroup(
-                        title: 'Work journal',
+                        title: 'Work',
                         children: [
                           SettingsTile(
                             icon: Icons.folder_open_outlined,
@@ -104,25 +104,37 @@ class SettingsScreen extends StatelessWidget {
                           ),
                           SwitchListTile.adaptive(
                             contentPadding: const EdgeInsets.symmetric(
-                              vertical: 4,
+                              horizontal: Space.s4,
+                              vertical: 2,
                             ),
+                            horizontalTitleGap: Space.s3,
                             title: Text(
                               'Daily reminder',
                               style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
+                                  ?.copyWith(fontWeight: FontWeight.w600),
                             ),
                             secondary:
                                 MediaQuery.textScalerOf(context).scale(14) > 20
                                 ? null
-                                : Icon(
-                                    Icons.schedule_outlined,
-                                    size: 22,
-                                    color: Theme.of(context).grove.brand,
+                                : SizedBox(
+                                    width: 28,
+                                    child: Align(
+                                      widthFactor: 1,
+                                      heightFactor: 1,
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: Icon(
+                                        Icons.schedule_outlined,
+                                        size: 22,
+                                        color: Theme.of(context).grove.brand,
+                                      ),
+                                    ),
                                   ),
                             value: remindersEnabled,
                             onChanged: onRemindersChanged,
                           ),
-                          if (remindersEnabled)
+                          if (remindersEnabled) ...[
+                            const Divider(height: 1, indent: 56),
                             SettingsTile(
                               icon: Icons.notifications_none_rounded,
                               title: 'Reminder time',
@@ -131,9 +143,10 @@ class SettingsScreen extends StatelessWidget {
                               onTap: () => _showReminderTimePicker(context),
                               isLast: true,
                             ),
+                          ],
                         ],
                       ),
-                      const SizedBox(height: Space.s6),
+                      const SizedBox(height: Space.s5),
                       SettingsGroup(
                         title: 'Data',
                         children: [
@@ -146,7 +159,7 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: Space.s6),
+                      const SizedBox(height: Space.s5),
                       SettingsGroup(
                         title: 'About',
                         children: [
@@ -347,8 +360,11 @@ class _AppearanceSelector extends StatelessWidget {
               horizontal: Space.s2,
               vertical: Space.s2,
             ),
-            foregroundColor: selected ? g.onBrandFill : g.onBrandSoft,
-            backgroundColor: selected ? g.brandFill : g.brandSoft,
+            foregroundColor: selected ? g.onBrandSoft : g.inkMuted,
+            backgroundColor: selected ? g.brandSoft : Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Radii.md),
+            ),
             textStyle: AppText.label.copyWith(
               fontFamily: AppText.fontFamily,
               fontSize: 14,
@@ -379,7 +395,7 @@ class _AppearanceSelector extends StatelessWidget {
         ];
         // Keep all labels and their selected states visible at larger scales.
         if (constraints.maxWidth <
-            315 * MediaQuery.textScalerOf(context).scale(14) / 14) {
+            300 * MediaQuery.textScalerOf(context).scale(14) / 14) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: Space.s2,
@@ -387,7 +403,7 @@ class _AppearanceSelector extends StatelessWidget {
           );
         }
         return Row(
-          spacing: Space.s2,
+          spacing: Space.s1,
           children: [for (final choice in choices) Expanded(child: choice)],
         );
       },

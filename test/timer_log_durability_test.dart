@@ -56,7 +56,7 @@ Future<void> _start(WidgetTester tester, _Repository repository) async {
   addTearDown(() => SharedPreferencesAsyncPlatform.instance = null);
   await tester.pumpWidget(GroveApp(repository: repository));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Start timer').hitTestable());
+  await tester.tap(find.text('Start focus').hitTestable());
   await tester.pumpAndSettle();
 }
 
@@ -159,7 +159,9 @@ void main() {
     gate.completeError(StateError('injected write failure'));
     await tester.pumpAndSettle();
 
-    final workspace = tester.widget<AppShell>(find.byType(AppShell)).workspace;
+    final workspace = tester
+        .widget<AppShell>(find.byType(AppShell, skipOffstage: false))
+        .workspace;
     expect(workspace.isTimerRunning, isTrue);
     expect(workspace.entries, isEmpty);
     expect((await repository.load()).entries, isEmpty);
@@ -176,7 +178,9 @@ void main() {
   ) async {
     final repository = _Repository();
     await _start(tester, repository);
-    final workspace = tester.widget<AppShell>(find.byType(AppShell)).workspace;
+    final workspace = tester
+        .widget<AppShell>(find.byType(AppShell, skipOffstage: false))
+        .workspace;
     final firstId = workspace.timerSessionId;
     await _openReview(tester);
 
@@ -205,7 +209,9 @@ void main() {
   ) async {
     final repository = _Repository();
     await _start(tester, repository);
-    final workspace = tester.widget<AppShell>(find.byType(AppShell)).workspace;
+    final workspace = tester
+        .widget<AppShell>(find.byType(AppShell, skipOffstage: false))
+        .workspace;
     await _openReview(tester);
 
     final gate = repository.holdNextSave = Completer<void>();
@@ -236,7 +242,9 @@ void main() {
     final repository = _Repository();
     await _start(tester, repository);
     await _openReview(tester);
-    final workspace = tester.widget<AppShell>(find.byType(AppShell)).workspace;
+    final workspace = tester
+        .widget<AppShell>(find.byType(AppShell, skipOffstage: false))
+        .workspace;
     var secondReviewOpened = false;
     await workspace.logTimer((_) async {
       secondReviewOpened = true;

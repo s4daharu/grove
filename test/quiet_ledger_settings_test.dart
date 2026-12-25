@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/screens/settings_screen.dart';
 import 'package:grove/screens/settings_workspace_pages.dart';
 import 'package:grove/theme/app_theme.dart';
+import 'package:grove/widgets/ui/grove_card.dart';
 
 void main() {
   for (final brightness in Brightness.values) {
@@ -52,12 +53,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        for (final label in ['Appearance', 'Work journal', 'Data']) {
-          expect(
-            tester.widget<Text>(find.text(label)).style?.fontFamily,
-            'Red Hat Display',
-          );
+        for (final label in ['Appearance', 'Work', 'Data']) {
+          expect(find.text(label), findsOneWidget);
         }
+        expect(find.byType(GroveCard), findsNWidgets(4));
         expect(find.text('3 projects'), findsOneWidget);
         expect(find.text('Off'), findsOneWidget);
         expect(find.text('6:00 PM'), findsOneWidget);

@@ -215,6 +215,27 @@ second write on 0.4.9. No APK workflow was started.
 - The month calendar and the last 12 weeks open as sheets from two buttons.
 - The Settings layout is not redesigned yet.
 
+## One mobile system (0.4.25)
+
+This replaces the week blocks (0.4.19), the dark-only Focus page (0.4.21) and
+the Timeline day bars (0.4.22). Each screen had grown its own layout.
+
+- Every page shares one title style, one page margin and one flat card.
+  Surfaces are neutral, with indigo as the only accent.
+- Settings is back in the dock, with Log in the center. Back returns to Today
+  from any other tab.
+- Today is a day strip, one summary card and the day's entries. The title names
+  the chosen day. The summary has the day's total, Start focus and the week
+  against its goal. The weekly chart stays on Insights.
+- Entry rows lead with a category icon, and a day's rows form one card on both
+  Today and Timeline.
+- Insights sections and Settings groups are cards, and Insights has a title.
+- Focus follows the app theme and lists today's work instead of drawing blocks.
+  Orange marks a running timer with a dot or icon, not a full bar.
+- Start focus opens Focus with the title ready to type. Today browses earlier
+  weeks by swipe or arrow and never moves past the current one.
+- The Log sheet is tighter, so Add a note shows on a 360 × 720 screen.
+
 ## Remaining release acceptance
 
 Golden fixtures contain synthetic data, not device exports. Run the Insights

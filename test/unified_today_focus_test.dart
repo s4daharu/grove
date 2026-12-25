@@ -138,7 +138,7 @@ void main() {
   );
 
   for (final brightness in Brightness.values) {
-    testWidgets('Today leads with the week, then the day in $brightness', (
+    testWidgets('Today leads with the day, then the week in $brightness', (
       tester,
     ) async {
       _size(tester, const Size(390, 844));
@@ -162,14 +162,13 @@ void main() {
       expect(daily.hitTestable(), findsOneWidget);
       final weekTotal = find.byKey(const ValueKey('today-week-total'));
       expect(
-        find.descendant(of: weekTotal, matching: find.text('4h')),
-        findsOneWidget,
+        tester.widget<Text>(weekTotal).textSpan!.toPlainText(),
+        '4h of 40h',
       );
       expect(find.text('36h to go'), findsOneWidget);
-      expect(find.text('goal 40h'), findsOneWidget);
       expect(
-        tester.getTopLeft(weekTotal).dy,
-        lessThan(tester.getTopLeft(daily).dy),
+        tester.getTopLeft(daily).dy,
+        lessThan(tester.getTopLeft(weekTotal).dy),
       );
       final timer = find.byKey(const ValueKey('editorial-active-timer'));
       await tester.scrollUntilVisible(
@@ -181,7 +180,7 @@ void main() {
       expect(timer.hitTestable(), findsOneWidget);
       expect(
         tester.getTopLeft(timer).dy,
-        lessThan(tester.getTopLeft(daily).dy),
+        lessThan(tester.getTopLeft(find.text('Work log')).dy),
       );
       expect(find.text('2:03:01'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -204,8 +203,8 @@ void main() {
         expect(find.text('2:03:01'), findsOneWidget);
         expect(
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          GroveTokens.night.canvas,
-          reason: 'Focus is dark in both themes',
+          buildAppTheme(brightness: brightness).grove.canvas,
+          reason: 'Focus follows the app theme',
         );
         final pause = find.widgetWithText(FilledButton, 'Pause');
         await tester.scrollUntilVisible(

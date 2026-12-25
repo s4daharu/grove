@@ -41,12 +41,12 @@ void main() {
     final theme = buildAppTheme(brightness: brightness);
     final tokens = theme.grove;
     test('Grove colors and type in $brightness', () {
-      expect(tokens.canvas, Color(dark ? 0xFF12142A : 0xFFEEF0F8));
-      expect(tokens.ink, Color(dark ? 0xFFF1F2FB : 0xFF1B1E3F));
-      expect(tokens.inkMuted, Color(dark ? 0xFFA9AECF : 0xFF565B7D));
-      expect(tokens.hairline, Color(dark ? 0xFF343960 : 0xFFD5D8EA));
-      expect(tokens.brand, Color(dark ? 0xFF9AA1FF : 0xFF343A94));
-      expect(tokens.brandSoft, Color(dark ? 0xFF2C3060 : 0xFFDFE2F3));
+      expect(tokens.canvas, Color(dark ? 0xFF101218 : 0xFFF4F5F9));
+      expect(tokens.ink, Color(dark ? 0xFFF2F3F7 : 0xFF1A1C28));
+      expect(tokens.inkMuted, Color(dark ? 0xFFA9AEBD : 0xFF5A5F72));
+      expect(tokens.hairline, Color(dark ? 0xFF2D313D : 0xFFE3E5ED));
+      expect(tokens.brand, Color(dark ? 0xFFA3A9FF : 0xFF4348B8));
+      expect(tokens.brandSoft, Color(dark ? 0xFF292D4D : 0xFFE9EAFB));
       expect(theme.textTheme.displaySmall!.fontFamily, 'Red Hat Display');
       expect(theme.textTheme.headlineSmall!.fontFamily, 'Red Hat Display');
       expect(theme.textTheme.bodyLarge!.fontFamily, 'Inter');
@@ -90,7 +90,8 @@ void main() {
           tester.widget<Text>(find.text('Timeline')).style!.fontWeight,
           FontWeight.bold,
         );
-        expect(find.text('Settings'), findsNothing);
+        await tester.tap(find.text('Settings'));
+        expect(selected, 3);
         await tester.tap(find.text('Insights'));
         expect(selected, 2);
         await tester.tap(find.byKey(const ValueKey('log-work-button')));
@@ -126,7 +127,7 @@ void main() {
         ),
       ),
     );
-    for (final label in ['Today', 'Timeline', 'Insights', 'Log']) {
+    for (final label in ['Today', 'Timeline', 'Insights', 'Settings']) {
       expect(
         tester
             .renderObject<RenderParagraph>(find.text(label))
@@ -171,7 +172,6 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Grove'), findsOneWidget);
       expect(
         tester
             .renderObject<RenderParagraph>(find.text('Timeline'))
@@ -181,10 +181,6 @@ void main() {
       expect(
         tester.widget<Text>(find.text('Timeline')).style?.fontFamily,
         'Red Hat Display',
-      );
-      expect(
-        tester.getBottomLeft(find.text('Grove')).dy,
-        lessThanOrEqualTo(tester.getTopLeft(find.text('Timeline')).dy),
       );
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
       await tester.pumpAndSettle();

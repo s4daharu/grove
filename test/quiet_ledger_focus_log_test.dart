@@ -213,7 +213,7 @@ void main() {
   );
 
   for (final scheme in Brightness.values) {
-    testWidgets('Focus stacks this session above today only in $scheme', (
+    testWidgets('Focus lists this session above today only in $scheme', (
       tester,
     ) async {
       final day = DateTime(2026, 12, 17);
@@ -248,11 +248,12 @@ void main() {
                       .decoration!
                   as BoxDecoration)
               .color;
-      final session = find.byKey(const ValueKey('focus-session-block'));
+      final g = Theme.of(tester.element(find.byType(FocusSessionPage))).grove;
+      final session = find.byKey(const ValueKey('focus-session-row'));
       final total = find.byKey(const ValueKey('focus-day-total'));
       // 1h 11m running, plus 30m and 1h 30m logged today.
       expect(tester.widget<Text>(total).data, '3h 11m');
-      expect(colorOf(session), GroveTokens.night.live);
+      expect(colorOf(session), g.live);
       expect(find.text('Work 9'), findsNothing);
       expect(
         tester.getTopLeft(session).dy,
@@ -266,7 +267,7 @@ void main() {
       workspace.pause();
       await tester.pumpAndSettle();
       expect(find.text('Paused'), findsOneWidget);
-      expect(colorOf(session), isNot(GroveTokens.night.live));
+      expect(colorOf(session), isNot(g.live));
 
       workspace.replaceEntries([for (var i = 1; i <= 6; i++) work(i, 20)]);
       await tester.pumpAndSettle();
@@ -293,7 +294,23 @@ void main() {
       expect(title.controller!.text, 'Write release notes');
       expect(title.style?.fontFamily, 'Red Hat Display');
       final running = tester.widget<Text>(find.text('Running'));
-      expect(running.style?.color, GroveTokens.night.live);
+      final g = Theme.of(tester.element(find.byType(FocusSessionPage))).grove;
+      expect(running.style?.color, g.inkMuted);
+      final status = find.ancestor(
+        of: find.text('Running'),
+        matching: find.byType(Row),
+      );
+      expect(
+        tester
+            .widget<Icon>(
+              find.descendant(
+                of: status.first,
+                matching: find.byIcon(Icons.circle),
+              ),
+            )
+            .color,
+        g.live,
+      );
       expect(find.text('Studio · Planning'), findsOneWidget);
       expect(find.text('Finish and log').hitTestable(), findsOneWidget);
       final clock = find.text('1:11:11');

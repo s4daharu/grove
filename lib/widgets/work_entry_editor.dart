@@ -378,40 +378,38 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Inset(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      _isEditing ? 'Edit work' : 'Log work',
-                      style:
-                          (compact
-                                  ? AppText.ledgerHeading
-                                  : AppText.ledgerSection)
-                              .copyWith(color: g.ink),
-                    ),
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    _isEditing ? 'Edit work' : 'Log work',
+                    style:
+                        (compact
+                                ? AppText.ledgerHeading
+                                : AppText.ledgerSection)
+                            .copyWith(color: g.ink),
                   ),
                 ),
-                const SizedBox(width: Space.s2),
-                IconButton(
-                  tooltip: 'Close',
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    backgroundColor: g.surfaceRaised,
-                    foregroundColor: g.ink,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(Radii.md),
-                    ),
+              ),
+              const SizedBox(width: Space.s2),
+              IconButton(
+                tooltip: 'Close',
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  backgroundColor: g.surfaceRaised,
+                  foregroundColor: g.ink,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(Radii.md),
                   ),
-                  onPressed: _close,
-                  icon: const Icon(Icons.close_rounded),
                 ),
-              ],
-            ),
+                onPressed: _close,
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
           ),
-          const SizedBox(height: Space.s3),
+          const SizedBox(height: Space.s2),
           if (widget.focusElapsed != null && widget.entry != null) ...[
             _focusBanner(theme, widget.focusElapsed!, widget.entry!.duration),
             const SizedBox(height: Space.s3),
@@ -427,7 +425,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _titleInput(),
-                  const SizedBox(height: Space.s5),
+                  const SizedBox(height: Space.s3),
                   if (_editingTime) ...[
                     Text('Time', style: fieldLabel),
                     const SizedBox(height: Space.s2),
@@ -438,61 +436,60 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
               ),
             ),
           ),
-          const SizedBox(height: Space.s4),
-          _Inset(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Category', style: fieldLabel),
-                const SizedBox(height: Space.s2),
-                Wrap(
-                  spacing: Space.s2,
-                  runSpacing: Space.s2,
-                  children: [
-                    for (final category in workCategories)
-                      _Choice(
-                        label: category,
-                        selected: category == _category,
-                        blockColor: g.category(category).solid,
-                        color: g.surfaceRaised,
-                        onTap: () => _selectCategory(category),
-                      ),
-                  ],
+          const SizedBox(height: Space.s3),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Category', style: fieldLabel),
+              const SizedBox(height: Space.s2),
+              Wrap(
+                spacing: Space.s2,
+                runSpacing: Space.s2,
+                children: [
+                  for (final category in workCategories)
+                    _Choice(
+                      label: category,
+                      selected: category == _category,
+                      icon: groveCategoryIcon(category),
+                      iconColor: g.category(category).ink,
+                      color: g.surfaceRaised,
+                      onTap: () => _selectCategory(category),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Space.s3),
+              _projectAndDay(sideBySide: compact),
+              const SizedBox(height: Space.s1),
+              if (_showNote) ...[
+                Text('Note', style: fieldLabel),
+                const SizedBox(height: Space.s1),
+                TextFormField(
+                  controller: _noteController,
+                  focusNode: _noteFocus,
+                  minLines: 1,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    fillColor: g.surfaceRaised,
+                    hintText: 'Add details about this work',
+                    isDense: true,
+                  ),
                 ),
-                const SizedBox(height: Space.s4),
-                _projectAndDay(sideBySide: compact),
-                const SizedBox(height: Space.s2),
-                if (_showNote) ...[
-                  Text('Note', style: fieldLabel),
-                  const SizedBox(height: Space.s1),
-                  TextFormField(
-                    controller: _noteController,
-                    focusNode: _noteFocus,
-                    minLines: 1,
-                    maxLines: 3,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      fillColor: g.surfaceRaised,
-                      hintText: 'Add details about this work',
-                      isDense: true,
-                    ),
+              ] else
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    onPressed: () {
+                      setState(() => _showNote = true);
+                      _noteFocus.requestFocus();
+                    },
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Add a note'),
                   ),
-                ] else
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                      onPressed: () {
-                        setState(() => _showNote = true);
-                        _noteFocus.requestFocus();
-                      },
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Add a note'),
-                    ),
-                  ),
-                const SizedBox(height: Space.s3),
-              ],
-            ),
+                ),
+              const SizedBox(height: Space.s3),
+            ],
           ),
         ],
       ),
@@ -548,7 +545,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
             style: AppText.ledgerSection.copyWith(color: g.ink),
             decoration: InputDecoration(
               filled: false,
-              contentPadding: const EdgeInsets.symmetric(vertical: Space.s3),
+              contentPadding: const EdgeInsets.symmetric(vertical: Space.s2),
               hintText: 'Fixed checkout edge case',
               hintStyle: AppText.ledgerSection.copyWith(
                 color: g.inkSubtle,
@@ -841,7 +838,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
         SliderTheme(
           data: SliderThemeData(
             trackHeight: 8,
-            activeTrackColor: g.category(_category).solid,
+            activeTrackColor: g.brandFill,
             inactiveTrackColor: g.track,
             thumbColor: g.brandFill,
             overlayColor: g.brandFill.withValues(alpha: .12),
@@ -884,32 +881,22 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
 
 enum _DayChoice { today, yesterday, other }
 
-/// Aligns loose content with the text inside the sheet's cards.
-class _Inset extends StatelessWidget {
-  const _Inset({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: Space.s2),
-    child: child,
-  );
-}
-
 class _Choice extends StatelessWidget {
   const _Choice({
     required this.label,
     required this.selected,
     required this.color,
     required this.onTap,
-    this.blockColor,
+    this.icon,
+    this.iconColor,
     this.padding = Space.s3,
   });
 
   final String label;
   final bool selected;
   final Color color;
-  final Color? blockColor;
+  final IconData? icon;
+  final Color? iconColor;
   final double padding;
   final VoidCallback onTap;
 
@@ -934,9 +921,9 @@ class _Choice extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (blockColor != null) ...[
-                    _Block(color: selected ? ink : blockColor!),
-                    const SizedBox(width: Space.s2),
+                  if (icon != null) ...[
+                    Icon(icon, size: 16, color: selected ? ink : iconColor),
+                    const SizedBox(width: 6),
                   ],
                   Flexible(
                     child: Text(
@@ -952,21 +939,6 @@ class _Choice extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Block extends StatelessWidget {
-  const _Block({required this.color});
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 10,
-    height: 16,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(4),
-    ),
-  );
 }
 
 class _MenuTile<T> extends StatelessWidget {
@@ -1069,9 +1041,9 @@ class _EntryEditorViewport extends StatelessWidget {
         constraints: BoxConstraints(maxHeight: visibleHeight * .92),
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-            Space.s3,
+            Space.gutter(context),
             0,
-            Space.s3,
+            Space.gutter(context),
             math.max(16, MediaQuery.paddingOf(context).bottom),
           ),
           child: LayoutBuilder(

@@ -82,5 +82,14 @@ void main() {
           .onPressed,
       isNull,
     );
+
+    // An earlier week on Today opens that same week.
+    await tester.tap(find.byIcon(Icons.home_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Previous week'));
+    await tester.pumpAndSettle();
+    await tester.tap(weekLink);
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing logged this week').hitTestable(), findsOneWidget);
   });
 }

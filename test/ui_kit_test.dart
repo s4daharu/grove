@@ -39,11 +39,12 @@ void main() {
       addTearDown(tester.view.reset);
       final semantics = tester.ensureSemantics();
       try {
-        const tabNames = ['Today', 'Timeline', 'Insights'];
+        const tabNames = ['Today', 'Timeline', 'Insights', 'Settings'];
         const selectedIcons = [
           Icons.home_rounded,
           Icons.format_list_bulleted_rounded,
           Icons.bar_chart_rounded,
+          Icons.settings_rounded,
         ];
         const logKey = ValueKey('log-work-button');
         for (var index = 0; index < tabNames.length; index++) {
@@ -87,7 +88,7 @@ void main() {
           );
           expect(tester.widget<Material>(log).color, g.brandFill);
           expect(
-            tester.widget<Text>(find.text('Log')).style!.color,
+            IconTheme.of(tester.element(find.byIcon(Icons.add_rounded))).color,
             g.onBrandFill,
           );
           expect(

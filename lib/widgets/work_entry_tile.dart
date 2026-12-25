@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
+import 'ui/category_icon.dart';
 import 'ui/category_pill.dart';
 
 Color categoryColor(String category, {bool dark = false}) {
@@ -31,18 +32,22 @@ String formatEntryDuration(Duration duration) {
   return '${formatDuration(duration)} ${seconds}s';
 }
 
-/// One entry, marked with a block sized by its time, as in WeekBlocks. Its
-/// actions live in the detail sheet and the swipes.
+/// One row of a day's card. [isFirst] and [isLast] round the card's corners,
+/// so a long day can build its rows lazily. Its actions live in the detail
+/// sheet and the swipes.
 class WorkEntryTile extends StatelessWidget {
   const WorkEntryTile({
     required this.entry,
     this.onTap,
     this.onEdit,
     this.onDelete,
+    this.isFirst = true,
+    this.isLast = true,
     super.key,
   });
 
   final WorkEntry entry;
+  final bool isFirst, isLast;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -59,7 +64,7 @@ class WorkEntryTile extends StatelessWidget {
     final durationText = formatEntryDuration(entry.duration);
     final durationStyle = theme.textTheme.titleMedium?.copyWith(
       fontFeatures: AppText.numeralM.fontFeatures,
-      fontWeight: FontWeight.w500,
+      fontWeight: FontWeight.w600,
     );
     final scaler = MediaQuery.textScalerOf(context);
     final durationMeasurement = TextPainter(
@@ -72,17 +77,17 @@ class WorkEntryTile extends StatelessWidget {
     durationMeasurement.dispose();
     // A normal tile scans in two rows. Give the title the full text column
     // before the duration when a large text scale or duration crowds it.
-    const markerWidth = 10.0;
-    const markerGap = 14.0;
+    const iconSize = 40.0;
+    const textStart = Space.s4 + iconSize + Space.s3;
     final availableTitleWidth =
-        maxWidth - markerWidth - markerGap - Space.s2 - trailingWidth;
+        maxWidth - textStart - Space.s2 - trailingWidth - Space.s4;
     final stackDuration = availableTitleWidth < scaler.scale(98);
 
     final title = Text(
       entry.title,
       maxLines: stackDuration ? 3 : 2,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
     );
     final duration = Text(
       durationText,
@@ -110,22 +115,19 @@ class WorkEntryTile extends StatelessWidget {
       ],
     );
     final tileContent = Material(
-      color: g.canvas,
+      color: g.surfaceRaised,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.s4,
+            vertical: Space.s3,
+          ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: markerWidth,
-                height: (entry.minutes * .4).clamp(12.0, 44.0),
-                decoration: BoxDecoration(
-                  color: g.category(entry.category).solid,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-              const SizedBox(width: markerGap),
+              CategoryIcon(entry.category, size: iconSize),
+              const SizedBox(width: Space.s3),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -141,7 +143,7 @@ class WorkEntryTile extends StatelessWidget {
                           duration,
                         ],
                       ),
-                    const SizedBox(height: Space.s1),
+                    const SizedBox(height: 2),
                     metadata,
                     if (stackDuration)
                       Align(
@@ -167,10 +169,7 @@ class WorkEntryTile extends StatelessWidget {
       background: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         alignment: Alignment.centerLeft,
-        decoration: BoxDecoration(
-          color: Theme.of(context).appForestLight,
-          borderRadius: BorderRadius.circular(Radii.md),
-        ),
+        decoration: BoxDecoration(color: Theme.of(context).appForestLight),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -183,10 +182,7 @@ class WorkEntryTile extends StatelessWidget {
       secondaryBackground: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         alignment: Alignment.centerRight,
-        decoration: BoxDecoration(
-          color: Theme.of(context).grove.dangerSoft,
-          borderRadius: BorderRadius.circular(Radii.md),
-        ),
+        decoration: BoxDecoration(color: Theme.of(context).grove.dangerSoft),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -214,7 +210,28 @@ class WorkEntryTile extends StatelessWidget {
       child: tileContent,
     );
 
-    return onEdit == null && onDelete == null ? tileContent : dismissibleTile;
+    final corner = const Radius.circular(Radii.lg);
+    return ClipRRect(
+      borderRadius: BorderRadius.vertical(
+        top: isFirst ? corner : Radius.zero,
+        bottom: isLast ? corner : Radius.zero,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (onEdit == null && onDelete == null)
+            tileContent
+          else
+            dismissibleTile,
+          if (!isLast)
+            ColoredBox(
+              color: g.surfaceRaised,
+              child: const Divider(height: 1, indent: textStart),
+            ),
+        ],
+      ),
+    );
   }
 }
 

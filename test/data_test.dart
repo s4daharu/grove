@@ -373,7 +373,7 @@ void main() {
     await tester.tap(find.text('Start your workspace'));
     await tester.pumpAndSettle();
 
-    expect(find.text('this week'), findsOneWidget);
+    expect(find.text('This week'), findsOneWidget);
     expect(repository.snapshot.isInitialized, isTrue);
     expect(repository.snapshot.entries, isEmpty);
   });

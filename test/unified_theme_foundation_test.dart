@@ -24,16 +24,16 @@ void main() {
 
         expect(
           theme.scaffoldBackgroundColor,
-          Color(dark ? 0xFF12142A : 0xFFEEF0F8),
+          Color(dark ? 0xFF101218 : 0xFFF4F5F9),
         );
-        expect(scheme.surface, Color(dark ? 0xFF12142A : 0xFFEEF0F8));
-        expect(g.surfaceRaised, Color(dark ? 0xFF1D2040 : 0xFFFFFFFF));
-        expect(scheme.primary, Color(dark ? 0xFF9AA1FF : 0xFF343A94));
-        expect(scheme.onPrimary, Color(dark ? 0xFF12142A : 0xFFFFFFFF));
-        expect(scheme.primaryContainer, Color(dark ? 0xFF2C3060 : 0xFFDFE2F3));
+        expect(scheme.surface, Color(dark ? 0xFF101218 : 0xFFF4F5F9));
+        expect(g.surfaceRaised, Color(dark ? 0xFF1B1E27 : 0xFFFFFFFF));
+        expect(scheme.primary, Color(dark ? 0xFFA3A9FF : 0xFF4348B8));
+        expect(scheme.onPrimary, Color(dark ? 0xFF101218 : 0xFFFFFFFF));
+        expect(scheme.primaryContainer, Color(dark ? 0xFF292D4D : 0xFFE9EAFB));
         expect(
           scheme.onPrimaryContainer,
-          Color(dark ? 0xFF9AA1FF : 0xFF343A94),
+          Color(dark ? 0xFFA3A9FF : 0xFF4348B8),
         );
         expect(theme.bottomSheetTheme.backgroundColor, g.surface);
         expect(theme.dialogTheme.backgroundColor, g.surface);
@@ -67,7 +67,7 @@ void main() {
       final stroke = (input.enabledBorder! as OutlineInputBorder).borderSide;
       final focused = (input.focusedBorder! as OutlineInputBorder).borderSide;
 
-      expect(stroke.color, Color(dark ? 0xFF7F86B3 : 0xFF6F7598));
+      expect(stroke.color, Color(dark ? 0xFF82879A : 0xFF72778C));
       expect(stroke.color, isNot(g.hairline));
       expect(
         _contrast(stroke.color, input.fillColor!),

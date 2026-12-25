@@ -93,6 +93,9 @@ void main() {
       expect(start.hitTestable(), findsOneWidget);
       await tester.tap(start);
       await tester.pumpAndSettle();
+      expect(find.byType(FocusSessionPage), findsOneWidget);
+      Navigator.of(tester.element(find.byType(FocusSessionPage))).pop();
+      await tester.pumpAndSettle();
 
       final timer = find.byKey(const ValueKey('editorial-active-timer'));
       final summary = find.byKey(const ValueKey('editorial-daily-time'));

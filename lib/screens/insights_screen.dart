@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../models/work_entry.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui/ledger_progress.dart';
+import '../widgets/ui/grove_card.dart';
 import '../widgets/ui/grove_sheet.dart';
 import '../widgets/ui/grove_sliver_header.dart';
 import '../widgets/ui/inline_banner.dart';
@@ -177,11 +178,19 @@ class InsightsScreenState extends State<InsightsScreen> {
     super.dispose();
   }
 
-  /// The explicit link from Today should never reopen a historical week.
-  /// Regular tab switches still preserve browsing position.
-  void showCurrentWeek() {
+  /// The link from Today opens the week shown there, not the one last browsed
+  /// here. Regular tab switches still preserve browsing position.
+  void showWeekOf(DateTime day) {
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
-    if (_weekOffset != 0) _shiftWeek(-_weekOffset);
+    DateTime utcWeek(DateTime date) {
+      final start = weekStartFor(date, monday: widget.weekStartsMonday);
+      // Whole days even across a daylight-saving change.
+      return DateTime.utc(start.year, start.month, start.day);
+    }
+
+    final days = utcWeek(day).difference(utcWeek(_effectiveNow)).inDays;
+    final offset = days ~/ 7;
+    if (offset != _weekOffset) _shiftWeek(offset - _weekOffset);
   }
 
   void _shiftWeek(int delta) {
@@ -262,11 +271,11 @@ class InsightsScreenState extends State<InsightsScreen> {
           child: CustomScrollView(
             controller: _scrollController,
             slivers: [
-              GroveAdaptiveHeader(
-                delegate: GrovePinnedHeader(
-                  height: math.max(
-                    60,
-                    MediaQuery.textScalerOf(context).scale(24) * 2.4,
+              GroveSliverHeader(
+                title: 'Insights',
+                pinnedBottom: PreferredSize(
+                  preferredSize: Size.fromHeight(
+                    math.max(56, MediaQuery.textScalerOf(context).scale(48)),
                   ),
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: gutter),
@@ -289,14 +298,15 @@ class InsightsScreenState extends State<InsightsScreen> {
                 sliver: SliverToBoxAdapter(
                   child: _InsightsLayout(
                     children: [
-                      _Conclusion(
-                        summary: summary,
-                        isCurrentWeek: _isCurrentWeek,
-                      ),
                       if (_queryError != null)
                         _InsightsQueryError(onRetry: _refreshQuery),
                       _InsightSection(
                         children: [
+                          _Conclusion(
+                            summary: summary,
+                            isCurrentWeek: _isCurrentWeek,
+                          ),
+                          const SizedBox(height: Space.s3),
                           _WeeklyChart(
                             entries: summary.entries,
                             weekStart: _weekStart,
@@ -396,15 +406,17 @@ class _InsightSection extends StatelessWidget {
   final String? title;
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (title != null) ...[
-        _SectionTitle(title!),
-        const SizedBox(height: Space.s2),
+  Widget build(BuildContext context) => GroveCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title != null) ...[
+          _SectionTitle(title!),
+          const SizedBox(height: Space.s2),
+        ],
+        ...children,
       ],
-      ...children,
-    ],
+    ),
   );
 }
 
@@ -416,7 +428,10 @@ class _SectionTitle extends StatelessWidget {
     header: true,
     child: Text(
       text,
-      style: AppText.ledgerSection.copyWith(color: Theme.of(context).grove.ink),
+      style: AppText.ledgerSection.copyWith(
+        color: Theme.of(context).grove.ink,
+        fontSize: 18,
+      ),
     ),
   );
 }
@@ -430,7 +445,7 @@ class _InsightsLayout extends StatelessWidget {
       if (constraints.maxWidth < 700) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: Space.s6,
+          spacing: Space.s3,
           children: children,
         );
       }
@@ -623,11 +638,11 @@ class _Conclusion extends StatelessWidget {
           child: Text(
             _headline,
             key: const Key('insights-conclusion'),
-            style: AppText.ledgerHeading.copyWith(color: g.ink),
+            style: AppText.ledgerSection.copyWith(color: g.ink, fontSize: 22),
           ),
         ),
-        const SizedBox(height: Space.s2),
-        Text(_explanation, style: AppText.body.copyWith(color: g.inkMuted)),
+        const SizedBox(height: Space.s1),
+        Text(_explanation, style: AppText.caption.copyWith(color: g.inkMuted)),
       ],
     );
   }
@@ -753,17 +768,18 @@ class _WeekNavigator extends StatelessWidget {
     return Row(
       spacing: Space.s2,
       children: [
-        Expanded(
-          child: Text(
-            _label,
-            style: AppText.title3.copyWith(color: g.inkMuted),
-          ),
-        ),
         IconButton(
           style: buttonStyle,
           onPressed: onPrevious,
           tooltip: 'Previous week',
           icon: const Icon(Icons.chevron_left_rounded),
+        ),
+        Expanded(
+          child: Text(
+            _label,
+            textAlign: TextAlign.center,
+            style: AppText.title3.copyWith(color: g.ink),
+          ),
         ),
         IconButton(
           style: buttonStyle,
@@ -1229,17 +1245,6 @@ class _WeeklyChart extends StatelessWidget {
     };
     final today = calendarDate(now);
     final g = Theme.of(context).grove;
-    Widget card(Widget child) => Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.s2,
-        vertical: Space.s3,
-      ),
-      decoration: BoxDecoration(
-        color: g.surfaceRaised,
-        borderRadius: BorderRadius.circular(Radii.lg),
-      ),
-      child: child,
-    );
     Widget dayList() => Column(
       key: const Key('weekly-chart-day-list'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1253,10 +1258,7 @@ class _WeeklyChart extends StatelessWidget {
           ),
       ],
     );
-    // Its own Material keeps tap ink above the card's color.
-    if (_usesDayList(context)) {
-      return card(Material(type: MaterialType.transparency, child: dayList()));
-    }
+    if (_usesDayList(context)) return dayList();
 
     final style = AppText.caption.copyWith(
       fontSize: AppText.chartDaySize,
@@ -1276,39 +1278,34 @@ class _WeeklyChart extends StatelessWidget {
     measure.dispose();
     final scaleMinutes = totals.values.fold(_fullDayMinutes, math.max);
 
-    return card(
-      Material(
-        type: MaterialType.transparency,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth < 7 * narrowestDay) return dayList();
-            return Row(
-              key: const Key('weekly-chart-plot'),
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final day in days)
-                  Expanded(
-                    child: _ChartDay(
-                      day: day,
-                      today: today,
-                      minutes: totals[day]!,
-                      blocks: [
-                        for (final group in stackOrder.reversed)
-                          if (minutesByDay[day]![group] case final minutes?
-                              when minutes > 0)
-                            (minutes: minutes, color: colorOf(group)),
-                      ],
-                      style: style,
-                      totalRoom: totalRoom,
-                      scaleMinutes: scaleMinutes,
-                      onOpenDay: onTapDay,
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 7 * narrowestDay) return dayList();
+        return Row(
+          key: const Key('weekly-chart-plot'),
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final day in days)
+              Expanded(
+                child: _ChartDay(
+                  day: day,
+                  today: today,
+                  minutes: totals[day]!,
+                  blocks: [
+                    for (final group in stackOrder.reversed)
+                      if (minutesByDay[day]![group] case final minutes?
+                          when minutes > 0)
+                        (minutes: minutes, color: colorOf(group)),
+                  ],
+                  style: style,
+                  totalRoom: totalRoom,
+                  scaleMinutes: scaleMinutes,
+                  onOpenDay: onTapDay,
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -1334,8 +1331,8 @@ class _ChartDay extends StatelessWidget {
   final double totalRoom;
   final ValueChanged<DateTime>? onOpenDay;
 
-  static const _plotHeight = 144.0;
-  static const _blockWidth = 34.0;
+  static const _plotHeight = 128.0;
+  static const _blockWidth = 26.0;
 
   @override
   Widget build(BuildContext context) {
@@ -1662,8 +1659,8 @@ class _BreakdownRow extends StatelessWidget {
       child: FractionallySizedBox(
         widthFactor: fraction,
         child: Container(
-          height: 14,
-          constraints: const BoxConstraints(minWidth: 4),
+          height: 8,
+          constraints: const BoxConstraints(minWidth: 8),
           decoration: BoxDecoration(
             color: color,
             borderRadius: BorderRadius.circular(5),

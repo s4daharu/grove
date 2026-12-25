@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import 'grove_card.dart';
 
-/// A ledger section, kept on the page canvas instead of a separate card.
+/// A labelled card of related settings.
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({
     required this.title,
     required this.children,
-    this.showRule = true,
+    this.padding = EdgeInsets.zero,
     super.key,
   });
 
   final String title;
   final List<Widget> children;
-  final bool showRule;
+
+  /// Tiles bring their own padding; other content may need some.
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -23,14 +26,22 @@ class SettingsGroup extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(
-            title,
-            style: AppText.ledgerSection.copyWith(color: g.ink),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.s1),
+            child: Text(
+              title,
+              style: AppText.label.copyWith(color: g.inkMuted, fontSize: 14),
+            ),
           ),
         ),
-        const SizedBox(height: Space.s3),
-        if (showRule) const Divider(height: 1),
-        ...children,
+        const SizedBox(height: Space.s2),
+        GroveCard(
+          padding: padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
       ],
     );
   }
@@ -73,8 +84,7 @@ class SettingsTile extends StatelessWidget {
                 value!,
                 style: AppText.label.copyWith(
                   fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: g.brand,
+                  color: g.inkMuted,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               );
@@ -93,12 +103,15 @@ class SettingsTile extends StatelessWidget {
                   : Icon(icon, size: 22, color: accentColor ?? g.brand),
               minLeadingWidth: 28,
               horizontalTitleGap: Space.s3,
-              contentPadding: const EdgeInsets.symmetric(vertical: 5),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: Space.s4,
+                vertical: 2,
+              ),
               title: Text(
                 title,
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: accentColor ?? g.ink,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               subtitle: subtitle != null || (compact && current != null)
@@ -118,7 +131,7 @@ class SettingsTile extends StatelessWidget {
                     )
                   : accessory,
             ),
-            if (!isLast) Divider(height: 1, indent: compact ? 0 : 40),
+            if (!isLast) Divider(height: 1, indent: compact ? Space.s4 : 56),
           ],
         );
       },

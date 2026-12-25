@@ -16,7 +16,7 @@ import '../widgets/work_entry_tile.dart';
 import '../widgets/ui/grove_sliver_header.dart';
 import '../widgets/ui/grove_sheet.dart';
 import '../widgets/ui/action_tile.dart';
-import '../widgets/ui/day_mix_bar.dart';
+import '../widgets/ui/grove_card.dart';
 
 class TimelineScreen extends StatefulWidget {
   const TimelineScreen({
@@ -175,7 +175,6 @@ class TimelineScreenState extends State<TimelineScreen> {
             slivers: [
               GroveSliverHeader(
                 title: 'Timeline',
-                showWordmark: false,
                 actions: [
                   if (entries.isNotEmpty)
                     Padding(
@@ -259,9 +258,6 @@ class TimelineScreenState extends State<TimelineScreen> {
   Widget _searchBar(ThemeData theme, int filterCount) {
     final g = theme.grove;
     final hasFilters = filterCount > 0;
-    final fitsLabel =
-        MediaQuery.sizeOf(context).width >=
-        MediaQuery.textScalerOf(context).scale(300);
     final background = hasFilters ? g.brandSoft : g.surfaceRaised;
     final foreground = hasFilters ? g.onBrandSoft : g.ink;
     final shape = RoundedRectangleBorder(
@@ -308,28 +304,16 @@ class TimelineScreenState extends State<TimelineScreen> {
             backgroundColor: g.brandFill,
             textColor: g.onBrandFill,
             label: Text('$filterCount'),
-            child: fitsLabel
-                ? FilledButton(
-                    onPressed: _showFilters,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: Space.s4),
-                      backgroundColor: background,
-                      foregroundColor: foreground,
-                      shape: shape,
-                    ),
-                    child: const Text('Filter'),
-                  )
-                : IconButton(
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size.square(48),
-                      backgroundColor: background,
-                      foregroundColor: foreground,
-                      shape: shape,
-                    ),
-                    onPressed: _showFilters,
-                    icon: const Icon(Icons.tune_rounded),
-                  ),
+            child: IconButton(
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(48),
+                backgroundColor: background,
+                foregroundColor: foreground,
+                shape: shape,
+              ),
+              onPressed: _showFilters,
+              icon: const Icon(Icons.tune_rounded),
+            ),
           ),
         ),
       ],
@@ -437,9 +421,6 @@ class TimelineScreenState extends State<TimelineScreen> {
       _groupSource = entries;
       _days = _TimelineDay.group(entries);
     }
-    final longestDay = _days
-        .map((day) => day.total)
-        .reduce((a, b) => a > b ? a : b);
     final gutter = EdgeInsets.symmetric(horizontal: Space.gutter(context));
     return [
       for (final day in _days)
@@ -447,16 +428,7 @@ class TimelineScreenState extends State<TimelineScreen> {
           slivers: [
             _DayHeader(day: day.date, now: _now, totalMinutes: day.minutes),
             SliverPadding(
-              padding: gutter,
-              sliver: SliverToBoxAdapter(
-                child: DayMixBar(
-                  timeByCategory: day.timeByCategory,
-                  longestDay: longestDay,
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: gutter.copyWith(top: Space.s1, bottom: Space.s3),
+              padding: gutter.copyWith(bottom: Space.s4),
               sliver: SliverList.builder(
                 itemCount: day.entries.length,
                 itemBuilder: (context, i) {
@@ -465,6 +437,8 @@ class TimelineScreenState extends State<TimelineScreen> {
                     key: ValueKey('timeline-entry-${entry.id}'),
                     child: WorkEntryTile(
                       entry: entry,
+                      isFirst: i == 0,
+                      isLast: i == day.entries.length - 1,
                       onTap: () => showEntryDetailSheet(
                         context,
                         entry: entry,
@@ -974,11 +948,7 @@ class _TimelineDay {
 
   final DateTime date;
   final List<WorkEntry> entries = [];
-  final Map<String, Duration> timeByCategory = {};
   int minutes = 0;
-
-  Duration get total =>
-      timeByCategory.values.fold(Duration.zero, (sum, time) => sum + time);
 
   /// Newest day first, keeping the order of the entries within each day.
   static List<_TimelineDay> group(List<WorkEntry> entries) {
@@ -988,11 +958,6 @@ class _TimelineDay {
       final day = days.putIfAbsent(date, () => _TimelineDay(date));
       day.entries.add(entry);
       day.minutes += entry.minutes;
-      day.timeByCategory.update(
-        entry.category,
-        (time) => time + entry.duration,
-        ifAbsent: () => entry.duration,
-      );
     }
     return days.values.toList()..sort((a, b) => b.date.compareTo(a.date));
   }
@@ -1024,18 +989,14 @@ class _DayHeader extends StatelessWidget {
       child: Text(
         isNamedDay ? relative : date,
         semanticsLabel: isNamedDay ? '$relative, $date' : date,
-        style: AppText.ledgerSection.copyWith(
-          fontSize: 22,
-          color: theme.grove.ink,
-        ),
+        style: AppText.title3.copyWith(color: theme.grove.ink),
       ),
     );
     final duration = Text(
       formatDuration(Duration(minutes: totalMinutes)),
       textAlign: TextAlign.end,
       style: theme.textTheme.labelLarge?.copyWith(
-        color: theme.grove.ink,
-        fontWeight: FontWeight.bold,
+        color: theme.grove.inkMuted,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
@@ -1098,13 +1059,8 @@ class _NoResults extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isFiltered = hasSearch || hasDateRange || hasOtherFilter;
-    return Container(
+    return GroveCard(
       padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: theme.appSurface,
-        borderRadius: BorderRadius.circular(Radii.md),
-        border: Border.all(color: theme.appLine),
-      ),
       child: Column(
         children: [
           Icon(
@@ -1147,13 +1103,8 @@ class _QueryError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
+    return GroveCard(
       padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: theme.appSurface,
-        borderRadius: BorderRadius.circular(Radii.md),
-        border: Border.all(color: theme.appLine),
-      ),
       child: Column(
         children: [
           Icon(Icons.storage_outlined, color: theme.appForest, size: 32),

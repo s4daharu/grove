@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/data/grove_repository.dart';
 import 'package:grove/models/work_entry.dart';
+import 'package:grove/screens/focus_session_page.dart';
 import 'package:grove/screens/home_screen.dart';
 import 'package:grove/screens/workspace_controller.dart';
 import 'package:grove/theme/app_theme.dart';
-import 'package:grove/widgets/ui/week_blocks.dart';
+import 'package:grove/widgets/ui/week_strip.dart';
+import 'package:grove/widgets/work_entry_editor.dart';
 import 'package:grove/widgets/work_entry_tile.dart';
 
 final _day = DateTime(2026, 12, 17);
@@ -88,23 +90,32 @@ Future<void> _mount(
 
 void main() {
   for (final brightness in Brightness.values) {
-    testWidgets('Today puts the week above its own entries in $brightness', (
-      tester,
-    ) async {
-      await _mount(tester, brightness);
-      final heading = find.text('Today');
-      expect(tester.widget<Text>(heading).style?.fontFamily, 'Red Hat Display');
-      expect(find.text('Thursday'), findsOneWidget);
-      expect(find.text('December 17'), findsOneWidget);
-      expect(find.text('17h 45m to go'), findsOneWidget);
-      expect(find.text('Start focus').hitTestable(), findsOneWidget);
-      expect(find.text('2h 15m'), findsNWidgets(2), reason: 'week and day');
-      expect(find.byType(WorkEntryTile), findsNWidgets(2));
-      final weekTop = tester.getTopLeft(find.byType(WeekBlocks)).dy;
-      final headingTop = tester.getTopLeft(heading).dy;
-      expect(weekTop, lessThan(headingTop));
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'Today names the day, then its total and entries in $brightness',
+      (tester) async {
+        await _mount(tester, brightness);
+        final heading = find.text('Today');
+        expect(
+          tester.widget<Text>(heading).style?.fontFamily,
+          'Red Hat Display',
+        );
+        expect(find.text('Thursday, December 17'), findsOneWidget);
+        expect(find.text('17h 45m to go'), findsOneWidget);
+        expect(find.text('Start focus').hitTestable(), findsOneWidget);
+        expect(find.text('2h 15m'), findsOneWidget, reason: 'the day');
+        expect(find.text('2h 15m of 20h'), findsOneWidget, reason: 'the week');
+        expect(find.text('2 entries'), findsOneWidget);
+        expect(find.byType(WorkEntryTile), findsNWidgets(2));
+        final weekTop = tester.getTopLeft(find.byType(WeekStrip)).dy;
+        final headingTop = tester.getTopLeft(heading).dy;
+        expect(headingTop, lessThan(weekTop));
+        expect(
+          weekTop,
+          lessThan(tester.getTopLeft(find.byType(WorkEntryTile).first).dy),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('large-text day selection switches the list in $brightness', (
       tester,
@@ -117,6 +128,7 @@ void main() {
       await tester.tap(day('Yesterday').hitTestable());
       await tester.pumpAndSettle();
       expect(home.activeDisplayDay, DateTime(2026, 12, 16));
+      expect(find.text('Yesterday'), findsOneWidget);
       expect(find.byType(WorkEntryTile), findsNothing);
       expect(find.textContaining('to go'), findsNothing);
       await tester.tap(day('Today').hitTestable());
@@ -134,21 +146,18 @@ void main() {
     expect(find.textContaining('to go'), findsNothing);
   });
 
-  testWidgets('week stacks announce logged time without the live timer', (
-    tester,
-  ) async {
+  testWidgets('week days announce their logged time', (tester) async {
     DateTime? selected;
     await tester.pumpWidget(
       MaterialApp(
         theme: buildAppTheme(),
         home: Scaffold(
-          body: WeekBlocks(
+          body: WeekStrip(
             weekStart: DateTime(2026, 12, 14),
             selectedDay: _day,
             today: _day,
             entries: [
               ..._entries,
-              // A day far past full height rescales rather than overflowing.
               for (var i = 0; i < 40; i++)
                 _entries.first.copyWith(
                   id: 'long-$i',
@@ -156,7 +165,6 @@ void main() {
                   duration: const Duration(minutes: 20),
                 ),
             ],
-            liveElapsed: const Duration(minutes: 50),
             onSelectDay: (day) => selected = day,
           ),
         ),
@@ -210,25 +218,127 @@ void main() {
       now: DateTime(2026, 12, 21),
     );
     expect(home.activeDisplayDay, DateTime(2026, 12, 21));
-    expect(find.text('Monday'), findsOneWidget);
+    expect(find.text('Monday, December 21'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
   });
 
-  testWidgets('a running timer joins the chart and leaves when paused', (
+  testWidgets('earlier weeks open by arrow or swipe and stop at today', (
     tester,
   ) async {
+    await _mount(tester, Brightness.light);
+    final home = tester.state<HomeScreenState>(find.byType(HomeScreen));
+    IconButton next() => tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.chevron_right_rounded),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(next().onPressed, isNull);
+    expect(find.byTooltip('Back to today'), findsNothing);
+
+    await tester.tap(find.byTooltip('Previous week'));
+    await tester.pumpAndSettle();
+    expect(home.activeDisplayDay, DateTime(2026, 12, 10));
+    expect(find.text('Thursday, December 10'), findsOneWidget);
+    expect(find.text('Week of Dec 7'), findsOneWidget);
+    expect(find.text('20h under goal'), findsOneWidget);
+    expect(find.byType(WorkEntryTile), findsNothing);
+
+    await tester.fling(find.byType(WeekStrip), const Offset(200, 0), 800);
+    await tester.pumpAndSettle();
+    expect(home.activeDisplayDay, DateTime(2026, 12, 3));
+    await tester.fling(find.byType(WeekStrip), const Offset(-200, 0), 800);
+    await tester.pumpAndSettle();
+    expect(home.activeDisplayDay, DateTime(2026, 12, 10));
+
+    // Saturday of last week has no counterpart yet, so forward means today.
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == 'Dec 12',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Next week'));
+    await tester.pumpAndSettle();
+    expect(home.activeDisplayDay, _day);
+    await tester.fling(find.byType(WeekStrip), const Offset(-200, 0), 800);
+    await tester.pumpAndSettle();
+    expect(home.activeDisplayDay, _day);
+
+    for (var i = 0; i < 51; i++) {
+      await tester.tap(find.byTooltip('Previous week'));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(find.textContaining(', 2025'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back to today'));
+    await tester.pumpAndSettle();
+    expect(home.activeDisplayDay, _day);
+    expect(find.text('2h 15m of 20h'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an earlier week fits a narrow phone at 200% text', (
+    tester,
+  ) async {
+    await _mount(tester, Brightness.light, scale: 2);
+    await tester.tap(find.byTooltip('Previous week'));
+    await tester.pumpAndSettle();
+    for (final label in ['Back to today', 'Previous week', 'Next week']) {
+      expect(find.byTooltip(label).hitTestable(), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Start focus opens an editable session that can be finished', (
+    tester,
+  ) async {
+    final workspace = WorkspaceController(
+      repository: InMemoryGroveRepository(
+        snapshot: const WorkspaceSnapshot(
+          projects: ['Studio'],
+          isInitialized: true,
+        ),
+      ),
+    );
+    addTearDown(workspace.dispose);
+    await workspace.load();
+    await _mount(tester, Brightness.light, timerWorkspace: workspace);
+    await tester.tap(find.text('Start focus'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FocusSessionPage), findsOneWidget);
+    expect(workspace.isTimerRunning, isTrue);
+    final title = tester.widget<EditableText>(find.byType(EditableText));
+    expect(title.focusNode.hasFocus, isTrue);
+    tester.testTextInput.enterText('Write notes');
+    await tester.pump();
+    expect(workspace.timerTitle, 'Write notes');
+
+    // The button that opened Focus is gone from Today by now.
+    await tester.tap(find.text('Finish and log'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final form = find.byType(WorkEntryEditor);
+    expect(tester.widget<WorkEntryEditor>(form).entry?.title, 'Write notes');
+    Navigator.of(tester.element(form)).pop();
+    await tester.pumpAndSettle();
+    workspace.resetTimer();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a running timer never counts as logged time', (tester) async {
     final workspace = _LiveWorkspace();
     addTearDown(workspace.dispose);
     await _mount(tester, Brightness.light, timerWorkspace: workspace);
-    Duration? live() =>
-        tester.widget<WeekBlocks>(find.byType(WeekBlocks)).liveElapsed;
-    expect(live(), const Duration(minutes: 5));
-    expect(find.text('2h 15m'), findsNWidgets(2), reason: 'not logged yet');
+    expect(find.text('0:05:00'), findsOneWidget);
+    expect(find.text('2h 15m'), findsOneWidget, reason: 'not logged yet');
     workspace.set(const Duration(minutes: 6));
     await tester.pump();
-    expect(live(), const Duration(minutes: 6));
+    expect(find.text('0:06:00'), findsOneWidget);
+    expect(find.text('2h 15m'), findsOneWidget);
     workspace.set(const Duration(minutes: 6), running: false);
     await tester.pump();
-    expect(live(), isNull);
+    expect(find.text('Resume'), findsOneWidget);
+    expect(find.text('2h 15m'), findsOneWidget);
   });
 }

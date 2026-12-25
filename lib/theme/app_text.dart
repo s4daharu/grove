@@ -84,12 +84,18 @@ abstract final class AppText {
     fontSize: 16,
     height: 22 / 16,
     fontWeight: FontWeight.w600,
+    letterSpacing: 0,
   );
-  static const body = TextStyle(fontSize: 15, height: 22 / 15);
+  static const body = TextStyle(
+    fontSize: 15,
+    height: 22 / 15,
+    letterSpacing: 0,
+  );
   static const caption = TextStyle(
     fontSize: 13,
     height: 18 / 13,
     fontWeight: FontWeight.w500,
+    letterSpacing: 0,
   );
   static const label = TextStyle(
     fontSize: 13,

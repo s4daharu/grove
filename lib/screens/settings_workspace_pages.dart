@@ -10,6 +10,7 @@ import '../services/google_drive_backup_service.dart';
 import '../services/local_backup_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui/action_tile.dart';
+import '../widgets/ui/grove_card.dart';
 import '../widgets/ui/grove_sheet.dart';
 import '../widgets/ui/settings_group.dart';
 import '../widgets/work_entry_tile.dart';
@@ -48,7 +49,6 @@ class _WorkspacePage extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Divider(height: 1),
                 Expanded(child: child),
               ],
             ),
@@ -117,34 +117,40 @@ class _ProjectsPageState extends State<ProjectsPage> {
     final gutter = Space.gutter(context);
     return _WorkspacePage(
       title: 'Projects',
-      child: ListView.builder(
-        padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 28),
-        itemCount: projects.isEmpty ? 2 : projects.length + 1,
-        itemBuilder: (_, index) {
-          if (index == 0) {
-            return SettingsTile(
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(gutter, Space.s2, gutter, 28),
+        children: [
+          GroveCard(
+            padding: EdgeInsets.zero,
+            child: SettingsTile(
               icon: Icons.create_new_folder_outlined,
               title: 'Add project',
               subtitle: 'Create a project for new work',
               onTap: () => _showAddProject(context),
-            );
-          }
-          if (projects.isEmpty) return const _SettingsEmptyRow();
-          final project = projects[index - 1];
-          void open() => _showProjectActions(context, project);
-          return SettingsTile(
-            icon: Icons.folder_outlined,
-            title: project,
-            subtitle: _projectSubtitle(project),
-            onTap: open,
-            isLast: index == projects.length,
-            trailing: IconButton(
-              tooltip: 'Project actions',
-              onPressed: open,
-              icon: const Icon(Icons.more_horiz_rounded),
+              isLast: true,
             ),
-          );
-        },
+          ),
+          const SizedBox(height: Space.s5),
+          SettingsGroup(
+            title: 'Your projects',
+            children: [
+              if (projects.isEmpty) const _SettingsEmptyRow(),
+              for (final (index, project) in projects.indexed)
+                SettingsTile(
+                  icon: Icons.folder_outlined,
+                  title: project,
+                  subtitle: _projectSubtitle(project),
+                  onTap: () => _showProjectActions(context, project),
+                  isLast: index == projects.length - 1,
+                  trailing: IconButton(
+                    tooltip: 'Project actions',
+                    onPressed: () => _showProjectActions(context, project),
+                    icon: const Icon(Icons.more_horiz_rounded),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

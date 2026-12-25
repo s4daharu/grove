@@ -158,7 +158,7 @@ void main() {
     for (final label in ['15m', '30m', '45m', '1h', '2h']) {
       final preset = choice(label);
       expect(tester.getTopLeft(preset).dx, greaterThanOrEqualTo(20));
-      expect(tester.getBottomRight(preset).dx, lessThanOrEqualTo(300));
+      expect(tester.getBottomRight(preset).dx, lessThanOrEqualTo(304));
       expect(tester.getSize(preset).height, greaterThanOrEqualTo(48));
     }
     expect(
@@ -225,8 +225,8 @@ void main() {
     for (final label in workCategories) {
       await tester.ensureVisible(choice(label));
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(choice(label)).dx, greaterThanOrEqualTo(20));
-      expect(tester.getBottomRight(choice(label)).dx, lessThanOrEqualTo(300));
+      expect(tester.getTopLeft(choice(label)).dx, greaterThanOrEqualTo(16));
+      expect(tester.getBottomRight(choice(label)).dx, lessThanOrEqualTo(304));
       expect(tester.getSize(choice(label)).height, greaterThanOrEqualTo(48));
       expect(choice(label).hitTestable(), findsOneWidget);
       expect(isSelected(label), label == _entry.category);

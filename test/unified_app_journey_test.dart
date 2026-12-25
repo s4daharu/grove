@@ -39,11 +39,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       final expectedCanvas = dark
-          ? const Color(0xFF12142A)
-          : const Color(0xFFEEF0F8);
+          ? const Color(0xFF101218)
+          : const Color(0xFFF4F5F9);
       final expectedAction = dark
-          ? const Color(0xFF9AA1FF)
-          : const Color(0xFF343A94);
+          ? const Color(0xFFA3A9FF)
+          : const Color(0xFF4348B8);
       final tabs = [HomeScreen, TimelineScreen, InsightsScreen, SettingsScreen];
       for (var i = 0; i < tabs.length; i++) {
         final dock = tester.widget<GroveNavBar>(find.byType(GroveNavBar));

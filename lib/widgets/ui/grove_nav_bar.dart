@@ -48,7 +48,7 @@ class GroveNavBar extends StatelessWidget {
     super.key,
   });
 
-  /// Shell tab index. Settings (3) opens from Today, so it selects no tab.
+  /// Shell tab index.
   final int selectedIndex;
   final ValueChanged<int> onSelect;
   final VoidCallback onLog, onLogLongPress;
@@ -61,6 +61,7 @@ class GroveNavBar extends StatelessWidget {
       'Timeline',
     ),
     (Icons.bar_chart_outlined, Icons.bar_chart_rounded, 'Insights'),
+    (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
 
   @override
@@ -86,7 +87,7 @@ class GroveNavBar extends StatelessWidget {
           _ => 12,
         },
         letterSpacing: 0,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
         color: selected ? g.brand : g.inkMuted,
       ),
     );
@@ -156,62 +157,59 @@ class GroveNavBar extends StatelessWidget {
           shape: Border(top: BorderSide(color: g.hairline)),
           child: Row(
             children: [
-              for (var index = 0; index < _items.length; index++) tab(index),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.s3),
-                child: Tooltip(
-                  message: 'Log work',
-                  excludeFromSemantics: true,
-                  child: Semantics(
-                    button: true,
-                    label: 'Log work',
-                    excludeSemantics: true,
-                    onTap: onLog,
-                    onLongPress: onLogLongPress,
-                    customSemanticsActions: {
-                      const CustomSemanticsAction(
-                        label: 'More logging options',
-                      ): onLogLongPress,
-                    },
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onLog,
-                      onLongPress: onLogLongPress,
-                      child: FilledButton(
-                        key: const ValueKey('log-work-button'),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(56, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(Radii.md),
-                          ),
-                        ),
-                        onPressed: onLog,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.add_rounded, size: 22),
-                            if (showLabels) ...[
-                              const SizedBox(width: Space.s1),
-                              Text(
-                                'Log',
-                                style: AppText.title3.copyWith(
-                                  color: g.onBrandFill,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              tab(0),
+              tab(1),
+              _LogButton(onLog: onLog, onLogLongPress: onLogLongPress),
+              tab(2),
+              tab(3),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// The center action. A long press offers the other ways to log.
+class _LogButton extends StatelessWidget {
+  const _LogButton({required this.onLog, required this.onLogLongPress});
+
+  final VoidCallback onLog, onLogLongPress;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Space.s1),
+    child: Tooltip(
+      message: 'Log work',
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: 'Log work',
+        excludeSemantics: true,
+        onTap: onLog,
+        onLongPress: onLogLongPress,
+        customSemanticsActions: {
+          const CustomSemanticsAction(label: 'More logging options'):
+              onLogLongPress,
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onLog,
+          onLongPress: onLogLongPress,
+          child: FilledButton(
+            key: const ValueKey('log-work-button'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(52, 48),
+              padding: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+            ),
+            onPressed: onLog,
+            child: const Icon(Icons.add_rounded, size: 26),
+          ),
+        ),
+      ),
+    ),
+  );
 }

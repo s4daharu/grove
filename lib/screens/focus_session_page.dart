@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/timer_display.dart';
+import '../widgets/ui/grove_card.dart';
 import '../widgets/ui/grove_sheet.dart';
 import '../widgets/ui/discard_review_sheet.dart';
 import '../widgets/ui/chip_row.dart';
@@ -18,12 +19,16 @@ Future<void> showFocusSession(
   BuildContext context, {
   required WorkspaceController workspace,
   required VoidCallback onLog,
+  bool editTitle = false,
 }) => Navigator.of(context).push(
   PageRouteBuilder<void>(
     transitionDuration: Motion.duration(context, Motion.slow),
     reverseTransitionDuration: Motion.duration(context),
-    pageBuilder: (_, _, _) =>
-        FocusSessionPage(workspace: workspace, onLog: onLog),
+    pageBuilder: (_, _, _) => FocusSessionPage(
+      workspace: workspace,
+      onLog: onLog,
+      editTitle: editTitle,
+    ),
     transitionsBuilder: (_, animation, _, child) => FadeTransition(
       opacity: animation,
       child: SlideTransition(
@@ -37,25 +42,28 @@ Future<void> showFocusSession(
   ),
 );
 
-/// The live session, on top of the work already logged today. It is dark in
-/// both themes, so a running session looks unlike the rest of the app.
+/// The live session, above the work already logged today.
 class FocusSessionPage extends StatelessWidget {
   const FocusSessionPage({
     required this.workspace,
     required this.onLog,
     this.now,
+    this.editTitle = false,
     super.key,
   });
   final WorkspaceController workspace;
   final VoidCallback onLog;
   final DateTime? now;
 
-  static final _theme = buildAppTheme(brightness: Brightness.dark);
+  /// Opens the keyboard on an untitled session, for one just started.
+  final bool editTitle;
 
   @override
-  Widget build(BuildContext context) => Theme(
-    data: _theme,
-    child: _FocusSession(workspace: workspace, onLog: onLog, now: now),
+  Widget build(BuildContext context) => _FocusSession(
+    workspace: workspace,
+    onLog: onLog,
+    now: now,
+    editTitle: editTitle,
   );
 }
 
@@ -64,10 +72,12 @@ class _FocusSession extends StatefulWidget {
     required this.workspace,
     required this.onLog,
     required this.now,
+    required this.editTitle,
   });
   final WorkspaceController workspace;
   final VoidCallback onLog;
   final DateTime? now;
+  final bool editTitle;
   @override
   State<_FocusSession> createState() => _FocusSessionState();
 }
@@ -161,7 +171,7 @@ class _FocusSessionState extends State<_FocusSession> {
     final pinsActions =
         width <= _wideLayout && height >= media.textScaler.scale(510);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: g.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: g.canvas,
         // As the bottom bar, the buttons stay clear of messages such as a
@@ -208,7 +218,7 @@ class _FocusSessionState extends State<_FocusSession> {
   Widget _header(GroveTokens g) {
     final style = IconButton.styleFrom(
       minimumSize: const Size.square(48),
-      backgroundColor: g.brandSoft,
+      backgroundColor: g.surfaceRaised,
       foregroundColor: g.ink,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.md),
@@ -249,8 +259,8 @@ class _FocusSessionState extends State<_FocusSession> {
   }
 
   Widget _paddedActions(BuildContext context, double width) => Padding(
-    padding: const EdgeInsets.fromLTRB(Space.s3, Space.s3, Space.s3, Space.s4),
-    child: _actions(context, width: width - 2 * Space.s3),
+    padding: const EdgeInsets.all(Space.s4),
+    child: _actions(context, width: width - 2 * Space.s4),
   );
 
   Widget _body(
@@ -258,7 +268,7 @@ class _FocusSessionState extends State<_FocusSession> {
     BoxConstraints constraints, {
     required bool showsActions,
   }) {
-    final blocks = _TodayBlocks(
+    final todayList = _TodayList(
       entries: widget.workspace.entries,
       today: calendarDate(widget.now ?? DateTime.now()),
       elapsed: widget.workspace.timerElapsed,
@@ -285,7 +295,7 @@ class _FocusSessionState extends State<_FocusSession> {
               ),
             ),
             const SizedBox(width: Space.s8),
-            Expanded(child: blocks),
+            Expanded(child: todayList),
           ],
         ),
       );
@@ -297,6 +307,7 @@ class _FocusSessionState extends State<_FocusSession> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const Spacer(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   Space.s6,
@@ -309,8 +320,8 @@ class _FocusSessionState extends State<_FocusSession> {
               if (showsActions) _paddedActions(context, constraints.maxWidth),
               const Spacer(),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.s3),
-                child: blocks,
+                padding: const EdgeInsets.symmetric(horizontal: Space.s4),
+                child: todayList,
               ),
             ],
           ),
@@ -326,15 +337,16 @@ class _FocusSessionState extends State<_FocusSession> {
     final elapsed = workspace.timerElapsed;
     final titleStyle = AppText.ledgerHeading.copyWith(
       color: g.ink,
-      fontSize: 26,
+      fontSize: 24,
     );
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Semantics(
           label: 'Session title',
           child: TextField(
             controller: _title,
+            autofocus: widget.editTitle && workspace.timerTitle.trim().isEmpty,
+            textAlign: TextAlign.center,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.done,
             minLines: 1,
@@ -362,7 +374,6 @@ class _FocusSessionState extends State<_FocusSession> {
             style: TextButton.styleFrom(
               foregroundColor: g.inkMuted,
               minimumSize: const Size(48, 48),
-              padding: EdgeInsets.zero,
             ),
             onPressed: _editDetails,
             child: Row(
@@ -395,9 +406,7 @@ class _FocusSessionState extends State<_FocusSession> {
               Flexible(
                 child: Text(
                   running ? 'Running' : 'Paused',
-                  style: AppText.title3.copyWith(
-                    color: running ? g.live : g.inkMuted,
-                  ),
+                  style: AppText.title3.copyWith(color: g.inkMuted),
                 ),
               ),
             ],
@@ -409,7 +418,7 @@ class _FocusSessionState extends State<_FocusSession> {
           excludeSemantics: true,
           child: _ElapsedClock(
             formatLiveTimer(elapsed),
-            color: running ? g.live : g.ink,
+            color: running ? g.ink : g.inkMuted,
           ),
         ),
       ],
@@ -436,7 +445,7 @@ class _FocusSessionState extends State<_FocusSession> {
     final running = workspace.isTimerRunning;
     ButtonStyle style(Color background, Color foreground) =>
         FilledButton.styleFrom(
-          minimumSize: const Size(48, 60),
+          minimumSize: const Size(48, 56),
           padding: const EdgeInsets.symmetric(
             horizontal: Space.s3,
             vertical: Space.s3,
@@ -448,7 +457,7 @@ class _FocusSessionState extends State<_FocusSession> {
           foregroundColor: foreground,
         );
     final pause = FilledButton.icon(
-      style: style(g.brandSoft, g.ink),
+      style: style(g.brandSoft, g.onBrandSoft),
       onPressed: () {
         HapticFeedback.lightImpact();
         running ? workspace.pauseTimer() : workspace.startTimer();
@@ -457,7 +466,7 @@ class _FocusSessionState extends State<_FocusSession> {
       label: Text(running ? 'Pause' : 'Resume'),
     );
     final finish = FilledButton.icon(
-      style: style(g.ink, g.canvas),
+      style: style(g.brandFill, g.onBrandFill),
       onPressed: () {
         Navigator.pop(context);
         widget.onLog();
@@ -483,10 +492,9 @@ class _FocusSessionState extends State<_FocusSession> {
   }
 }
 
-/// Today as a stack: this session above the entries already logged, each as
-/// tall as its time.
-class _TodayBlocks extends StatelessWidget {
-  const _TodayBlocks({
+/// Today so far: this session, then the entries already logged.
+class _TodayList extends StatelessWidget {
+  const _TodayList({
     required this.entries,
     required this.today,
     required this.elapsed,
@@ -498,7 +506,7 @@ class _TodayBlocks extends StatelessWidget {
   final Duration elapsed;
   final bool isRunning;
 
-  /// More would push the clock away; the rest share one block.
+  /// More would push the clock away; the rest share one row.
   static const _maximumEntries = 4;
 
   @override
@@ -513,17 +521,16 @@ class _TodayBlocks extends StatelessWidget {
     Duration sum(Iterable<WorkEntry> work) =>
         work.fold(Duration.zero, (total, entry) => total + entry.duration);
     final session = elapsed.isNegative ? Duration.zero : elapsed;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.s3, 0, Space.s3, Space.s3),
-          child: Row(
+    return GroveCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
               Expanded(
                 child: Text(
                   'Today, with this session',
-                  style: AppText.body.copyWith(color: g.inkMuted),
+                  style: AppText.caption.copyWith(color: g.inkMuted),
                 ),
               ),
               const SizedBox(width: Space.s3),
@@ -534,64 +541,56 @@ class _TodayBlocks extends StatelessWidget {
               ),
             ],
           ),
-        ),
-        _DayBlock(
-          key: const ValueKey('focus-session-block'),
-          label: 'This session',
-          duration: session,
-          color: isRunning ? g.live : g.surfaceRaised,
-          ink: isRunning ? g.onLive : g.ink,
-        ),
-        for (final entry in shown)
-          _DayBlock(
-            label: entry.title,
-            duration: entry.duration,
-            color: g.category(entry.category).solid,
-            ink: g.canvas,
+          const SizedBox(height: Space.s2),
+          _TodayRow(
+            key: const ValueKey('focus-session-row'),
+            label: 'This session',
+            duration: session,
+            color: isRunning ? g.live : g.outline,
           ),
-        if (rest.isNotEmpty)
-          _DayBlock(
-            label: '${rest.length} more',
-            duration: sum(rest),
-            color: g.brandSoft,
-            ink: g.ink,
-          ),
-      ],
+          for (final entry in shown)
+            _TodayRow(
+              label: entry.title,
+              duration: entry.duration,
+              color: g.category(entry.category).solid,
+            ),
+          if (rest.isNotEmpty)
+            _TodayRow(
+              label: '${rest.length} more',
+              duration: sum(rest),
+              color: g.track,
+            ),
+        ],
+      ),
     );
   }
 }
 
-class _DayBlock extends StatelessWidget {
-  const _DayBlock({
+class _TodayRow extends StatelessWidget {
+  const _TodayRow({
     required this.label,
     required this.duration,
     required this.color,
-    required this.ink,
     super.key,
   });
 
   final String label;
   final Duration duration;
-  final Color color, ink;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final style = AppText.label.copyWith(color: ink, fontSize: 15);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 3),
-      constraints: BoxConstraints(
-        minHeight: (duration.inSeconds / 60 * 1.2).clamp(36.0, 108.0),
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.s4,
-        vertical: Space.s2,
-      ),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(Radii.sm),
-      ),
+    final style = AppText.body.copyWith(color: Theme.of(context).grove.ink);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: Space.s3),
           Expanded(
             child: Text(
               label,
@@ -629,7 +628,7 @@ class _ElapsedClockState extends State<_ElapsedClock> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _style = AppText.ledgerDisplay.copyWith(
-      fontSize: 80,
+      fontSize: 72,
       height: 1.1,
       letterSpacing: 0,
       fontFeatures: const [
@@ -656,7 +655,6 @@ class _ElapsedClockState extends State<_ElapsedClock> {
   @override
   Widget build(BuildContext context) => FittedBox(
     fit: BoxFit.scaleDown,
-    alignment: AlignmentDirectional.centerStart,
     child: Text.rich(
       TextSpan(
         children: [
