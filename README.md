@@ -9,7 +9,7 @@ Grove is an Android-first Flutter app for recording the work you complete, revie
 3. Start an emulator or connect an Android device.
 4. Run `flutter run`.
 
-You can log or edit work with a project, category, duration, date, and note; track work in real time with a persistent live focus stopwatch that survives restarts and mirrors itself in a notification with Pause, Resume, and Save actions; manage projects; log recent work again in one tap; see the week as blocks sized by time and colored by category; search the connected vertical timeline with a debounced query; filter by category, project, or date range; review weekly insights with a month calendar of per-day totals, a category and project breakdown, weekday patterns, and 4-week trend; track weekly hour targets with a progress ring; delete entries with confirmation and undo or swipe-to-action; duplicate past tasks for today; choose the week boundary; toggle daily reminders at a custom time; pick a light, dark, or system theme; and save, share, or copy CSV summaries.
+You can log or edit work with a project, category, duration, date, and note; track work in real time with a persistent live focus stopwatch that survives restarts and mirrors itself in a notification with Pause, Resume, and Save actions; manage projects; log recent work again in one tap; see the week as blocks sized by time and colored by category; search a day-by-day timeline with a debounced query; filter by category, project, or date range; review weekly insights with a month calendar of per-day totals, a category and project breakdown, weekday patterns, and 4-week trend; track weekly hour targets with a progress ring; delete entries with confirmation and undo or swipe-to-action; duplicate past tasks for today; choose the week boundary; toggle daily reminders at a custom time; pick a light, dark, or system theme; and save, share, or copy CSV summaries.
 
 ### Interface
 
@@ -17,7 +17,7 @@ You can log or edit work with a project, category, duration, date, and note; tra
 - A phone dock below the scrolling content with one **Log** action. Long-press it for timer and yesterday shortcuts. The live timer sits above the dock. Tablets retain a navigation rail.
 - Today shows the week as stacked blocks, one per entry. Tap a day to see its work. A running timer adds an orange block. Phones open Settings from here.
 - Full-screen **Focus** mode stacks the live session on top of the work logged today, with pause/resume, a **Finish and log** action, and confirmed discard in the overflow menu. Tapping the mini player opens Focus rather than logging accidentally.
-- A lazy-built Timeline with sticky day totals and a filter sheet.
+- A lazy-built Timeline with sticky day totals, a bar per day showing its mix of work on a shared scale, and one Filter button for category, project and date.
 - The Log sheet offers recent work first: tap to log it again with Undo, or hold to adjust it. Below are a quarter-hour time slider with presets and exact entry, category blocks, project and day, and a keyboard-safe button that states what it will save. Unsaved changes are guarded.
 - Settings keeps everyday preferences inline, including a weekly goal of 1–168 whole hours or Off. **Projects** and **Data & backup** open separate pages. Motion honors the system reduce-animation preference.
 

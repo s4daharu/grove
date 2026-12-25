@@ -31,53 +31,21 @@ String formatEntryDuration(Duration duration) {
   return '${formatDuration(duration)} ${seconds}s';
 }
 
-String formatEntryDate(DateTime date) => shortDayLabel(date);
-
-class WorkEntryTile extends StatefulWidget {
+/// One entry, marked with a block sized by its time, as in WeekBlocks. Its
+/// actions live in the detail sheet and the swipes.
+class WorkEntryTile extends StatelessWidget {
   const WorkEntryTile({
     required this.entry,
-    this.showDate = true,
-    this.showTimelineNode = false,
-    this.showBlock = false,
-    this.isFirstInGroup = false,
-    this.isLastInGroup = false,
     this.onTap,
     this.onEdit,
     this.onDelete,
-    this.onDuplicate,
     super.key,
   });
 
   final WorkEntry entry;
-  final bool showDate;
-  final bool showTimelineNode;
-
-  /// Marks the entry with a block sized by its time, as in [WeekBlocks]. The
-  /// actions then live in the detail sheet and swipes, not an inline menu.
-  final bool showBlock;
-  final bool isFirstInGroup;
-  final bool isLastInGroup;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
-  final VoidCallback? onDuplicate;
-
-  @override
-  State<WorkEntryTile> createState() => _WorkEntryTileState();
-}
-
-class _WorkEntryTileState extends State<WorkEntryTile> {
-  final menuKey = GlobalKey<PopupMenuButtonState<String>>();
-  WorkEntry get entry => widget.entry;
-  bool get showDate => widget.showDate;
-  bool get showTimelineNode => widget.showTimelineNode;
-  bool get showBlock => widget.showBlock;
-  bool get isFirstInGroup => widget.isFirstInGroup;
-  bool get isLastInGroup => widget.isLastInGroup;
-  VoidCallback? get onTap => widget.onTap;
-  VoidCallback? get onEdit => widget.onEdit;
-  VoidCallback? get onDelete => widget.onDelete;
-  VoidCallback? get onDuplicate => widget.onDuplicate;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -88,10 +56,6 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
   Widget _buildTile(BuildContext context, double maxWidth) {
     final theme = Theme.of(context);
     final g = theme.grove;
-    final hasMenu =
-        !showBlock &&
-        (onEdit != null || onDelete != null || onDuplicate != null);
-    final menuWidth = hasMenu ? 48.0 : 0.0;
     final durationText = formatEntryDuration(entry.duration);
     final durationStyle = theme.textTheme.titleMedium?.copyWith(
       fontFeatures: AppText.numeralM.fontFeatures,
@@ -108,9 +72,10 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
     durationMeasurement.dispose();
     // A normal tile scans in two rows. Give the title the full text column
     // before the duration when a large text scale or duration crowds it.
-    final leadingWidth = showBlock ? 24.0 : 40.0;
+    const markerWidth = 10.0;
+    const markerGap = 14.0;
     final availableTitleWidth =
-        maxWidth - leadingWidth - Space.s2 - menuWidth - trailingWidth;
+        maxWidth - markerWidth - markerGap - Space.s2 - trailingWidth;
     final stackDuration = availableTitleWidth < scaler.scale(98);
 
     final title = Text(
@@ -128,9 +93,7 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          showDate
-              ? '${entry.project} · ${entry.category} · ${formatEntryDate(entry.date)}'
-              : '${entry.project} · ${entry.category}',
+          '${entry.project} · ${entry.category}',
           maxLines: stackDuration ? 2 : 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodyMedium,
@@ -146,109 +109,50 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
         ],
       ],
     );
-    // Paint the connecting rule around the category icon instead of
-    // asking every lazy row (and its popup) for a second intrinsic layout.
     final tileContent = Material(
       color: g.canvas,
       child: InkWell(
         onTap: onTap,
-        onLongPress: hasMenu
-            ? () => menuKey.currentState?.showButtonMenu()
-            : null,
-        child: Stack(
-          children: [
-            if (showTimelineNode && !isFirstInGroup)
-              PositionedDirectional(
-                start: 13.5,
-                top: 0,
-                height: 10,
-                width: 1,
-                child: ColoredBox(color: g.hairline),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: markerWidth,
+                height: (entry.minutes * .4).clamp(12.0, 44.0),
+                decoration: BoxDecoration(
+                  color: g.category(entry.category).solid,
+                  borderRadius: BorderRadius.circular(4),
+                ),
               ),
-            if (showTimelineNode && !isLastInGroup) ...[
-              PositionedDirectional(
-                start: 13.5,
-                top: 36,
-                bottom: 0,
-                width: 1,
-                child: ColoredBox(color: g.hairline),
-              ),
-              PositionedDirectional(
-                start: leadingWidth,
-                end: 0,
-                bottom: 0,
-                height: 1,
-                child: ColoredBox(color: g.hairline),
+              const SizedBox(width: markerGap),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (stackDuration)
+                      title
+                    else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: title),
+                          const SizedBox(width: Space.s2),
+                          duration,
+                        ],
+                      ),
+                    const SizedBox(height: Space.s1),
+                    metadata,
+                    if (stackDuration)
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: duration,
+                      ),
+                  ],
+                ),
               ),
             ],
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                crossAxisAlignment: showBlock
-                    ? CrossAxisAlignment.center
-                    : CrossAxisAlignment.start,
-                children: [
-                  if (showBlock) ...[
-                    Container(
-                      width: 10,
-                      height: (entry.minutes * .4).clamp(12.0, 44.0),
-                      decoration: BoxDecoration(
-                        color: g.category(entry.category).solid,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                  ] else ...[
-                    SizedBox(
-                      width: 28,
-                      height: 26,
-                      child: Icon(
-                        categoryIcon(entry.category),
-                        color: g.category(entry.category).ink,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: Space.s3),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (stackDuration)
-                          title
-                        else
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: title),
-                              const SizedBox(width: Space.s2),
-                              duration,
-                            ],
-                          ),
-                        const SizedBox(height: Space.s1),
-                        metadata,
-                        if (stackDuration)
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Align(
-                                  alignment: hasMenu
-                                      ? AlignmentDirectional.centerStart
-                                      : AlignmentDirectional.centerEnd,
-                                  child: duration,
-                                ),
-                              ),
-                              if (hasMenu) _entryMenu(),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (!stackDuration && hasMenu) _entryMenu(),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -312,58 +216,6 @@ class _WorkEntryTileState extends State<WorkEntryTile> {
 
     return onEdit == null && onDelete == null ? tileContent : dismissibleTile;
   }
-
-  Widget _entryMenu() => PopupMenuButton<String>(
-    key: menuKey,
-    padding: EdgeInsets.zero,
-    style: IconButton.styleFrom(
-      minimumSize: const Size(48, 48),
-      padding: EdgeInsets.zero,
-    ),
-    icon: const Icon(Icons.more_horiz_rounded, size: 19),
-    tooltip: 'Entry actions',
-    onSelected: (value) {
-      if (value == 'edit') onEdit?.call();
-      if (value == 'duplicate') onDuplicate?.call();
-      if (value == 'delete') onDelete?.call();
-    },
-    itemBuilder: (context) => [
-      if (onEdit != null)
-        const PopupMenuItem(
-          value: 'edit',
-          child: _EntryActionLabel(Icons.edit_outlined, 'Edit entry'),
-        ),
-      if (onDuplicate != null)
-        const PopupMenuItem(
-          value: 'duplicate',
-          child: _EntryActionLabel(Icons.copy_rounded, 'Log again today'),
-        ),
-      if (onDelete != null)
-        const PopupMenuItem(
-          value: 'delete',
-          child: _EntryActionLabel(
-            Icons.delete_outline_rounded,
-            'Delete entry',
-          ),
-        ),
-    ],
-  );
-}
-
-class _EntryActionLabel extends StatelessWidget {
-  const _EntryActionLabel(this.icon, this.label);
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Icon(icon),
-      const SizedBox(width: Space.s3),
-      Flexible(child: Text(label)),
-    ],
-  );
 }
 
 Future<void> showEntryDetailSheet(

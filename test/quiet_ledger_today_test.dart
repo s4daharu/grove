@@ -99,11 +99,7 @@ void main() {
       expect(find.text('17h 45m to go'), findsOneWidget);
       expect(find.text('Start focus').hitTestable(), findsOneWidget);
       expect(find.text('2h 15m'), findsNWidgets(2), reason: 'week and day');
-      final rows = tester
-          .widgetList<WorkEntryTile>(find.byType(WorkEntryTile))
-          .toList();
-      expect(rows, hasLength(2));
-      expect(rows.every((row) => row.showBlock), isTrue);
+      expect(find.byType(WorkEntryTile), findsNWidgets(2));
       final weekTop = tester.getTopLeft(find.byType(WeekBlocks)).dy;
       final headingTop = tester.getTopLeft(heading).dy;
       expect(weekTop, lessThan(headingTop));

@@ -160,7 +160,7 @@ second write on 0.4.9. No APK workflow was started.
 - Today lists only the selected day. Earlier days are reached from the chart
   or Timeline, instead of a mixed list of recent entries.
 - Entry rows on Today have no overflow menu. Edit, Log again and Delete are in
-  the detail sheet, and Edit and Delete remain as swipes. Timeline is unchanged.
+  the detail sheet, and Edit and Delete remain as swipes.
 - Phones open Settings from Today, which leaves room for a wider Log button.
 
 ## Log sheet (0.4.20)
@@ -184,7 +184,19 @@ second write on 0.4.9. No APK workflow was started.
 - The title is edited in place. Project and category open a sheet.
 - Pause and "Finish and log" stay pinned. With little height or large text they
   follow the clock instead. Finishing still opens the Log form for review.
-- Timeline, Insights and Settings layouts are not redesigned yet.
+
+## Timeline (0.4.22)
+
+- Each day has a bar of its time by category. Bars share one scale, so a longer
+  bar is a longer day: six hours fill the width, a longer day rescales the list,
+  and past twelve hours a bar is simply full.
+- One Filter button replaces the category and project menus. Active filters
+  show as removable chips with the matching count and total; that summary is
+  hidden otherwise, because each day already states its total.
+- Rows match Today: a block sized by time, with actions in the detail sheet and
+  swipes. The connecting line and overflow menu are gone.
+- The day name and total stay pinned while scrolling; the bar does not.
+- Insights and Settings layouts are not redesigned yet.
 
 ## Remaining release acceptance
 

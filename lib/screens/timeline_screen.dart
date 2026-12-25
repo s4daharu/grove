@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import '../widgets/work_entry_tile.dart';
 import '../widgets/ui/grove_sliver_header.dart';
 import '../widgets/ui/grove_sheet.dart';
 import '../widgets/ui/action_tile.dart';
+import '../widgets/ui/day_mix_bar.dart';
 
 class TimelineScreen extends StatefulWidget {
   const TimelineScreen({
@@ -66,7 +68,7 @@ class TimelineScreenState extends State<TimelineScreen> {
   (String, String?, String, DateTimeRange?)? _cachedFilter;
   List<WorkEntry>? _cachedResults;
   List<WorkEntry>? _groupSource;
-  Map<DateTime, List<WorkEntry>> _groups = {};
+  List<_TimelineDay> _days = const [];
 
   @override
   void initState() {
@@ -157,15 +159,12 @@ class TimelineScreenState extends State<TimelineScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final entries = _filteredEntries;
-    final showLabels =
-        MediaQuery.sizeOf(context).width >= 350 &&
-        MediaQuery.textScalerOf(context).scale(16) <= 17.6;
-    final activeFilterCount =
+    final filterCount =
         (_filter == 'All' ? 0 : 1) +
         (_dateRange == null ? 0 : 1) +
-        (_projectFilter == null ? 0 : 1) +
-        (_searchQuery.trim().isEmpty ? 0 : 1);
-    final totalMinutes = entries.fold(0, (sum, entry) => sum + entry.minutes);
+        (_projectFilter == null ? 0 : 1);
+    final hasSearch = _searchQuery.trim().isNotEmpty;
+    final isNarrowed = filterCount > 0 || hasSearch;
 
     return SafeArea(
       bottom: false,
@@ -176,22 +175,21 @@ class TimelineScreenState extends State<TimelineScreen> {
             slivers: [
               GroveSliverHeader(
                 title: 'Timeline',
+                showWordmark: false,
                 actions: [
-                  if (entries.isNotEmpty && showLabels)
-                    Tooltip(
-                      message: 'Export CSV',
-                      child: TextButton.icon(
-                        onPressed: () => _showExportOptions(context, entries),
-                        icon: const Icon(Icons.download_outlined, size: 20),
-                        label: const Text('Export'),
+                  if (entries.isNotEmpty)
+                    Padding(
+                      // The header insets its actions by 12, as icon buttons
+                      // usually bring their own space.
+                      padding: EdgeInsetsDirectional.only(
+                        end: math.max(0, Space.gutter(context) - 12),
                       ),
-                    )
-                  else if (entries.isNotEmpty)
-                    IconButton.outlined(
-                      style: _actionStyle(theme),
-                      tooltip: 'Export CSV',
-                      onPressed: () => _showExportOptions(context, entries),
-                      icon: const Icon(Icons.download_outlined),
+                      child: IconButton(
+                        style: _actionStyle(theme),
+                        tooltip: 'Export CSV',
+                        onPressed: () => _showExportOptions(context, entries),
+                        icon: const Icon(Icons.download_outlined, size: 22),
+                      ),
                     ),
                 ],
                 pinnedBottom: PreferredSize(
@@ -206,7 +204,7 @@ class TimelineScreenState extends State<TimelineScreen> {
                       Space.gutter(context),
                       8,
                     ),
-                    child: _searchBar(activeFilterCount, showLabels),
+                    child: _searchBar(theme, filterCount),
                   ),
                 ),
               ),
@@ -218,125 +216,18 @@ class TimelineScreenState extends State<TimelineScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 12),
-                      _FilterRail(
-                        categories: ['All', ...workCategories],
-                        selectedCategory: _filter,
-                        onCategorySelected: (filter) {
-                          setState(() {
-                            _filter = filter;
-                            _queriedEntries = null;
-                            _queryError = null;
-                          });
-                          _refreshQuery();
-                        },
-                        projects: widget.projects,
-                        selectedProject: _projectFilter,
-                        onProjectSelected: (project) {
-                          setState(() {
-                            _projectFilter = project;
-                            _queriedEntries = null;
-                            _queryError = null;
-                          });
-                          _refreshQuery();
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      if (_filter != 'All' ||
-                          _dateRange != null ||
-                          _projectFilter != null)
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            if (_filter != 'All')
-                              InputChip(
-                                label: Text(_filter),
-                                onDeleted: () => _applyUiFilters(
-                                  project: _projectFilter,
-                                  from: _dateRange?.start,
-                                  through: _dateRange?.end,
-                                ),
-                              ),
-                            if (_dateRange != null)
-                              _DateFilterChip(
-                                label: _dateRangeLabel,
-                                active: true,
-                                onPressed: _selectDateRange,
-                                onClear: _clearDateRange,
-                              ),
-                            if (_projectFilter != null)
-                              InputChip(
-                                label: Text(
-                                  _projectFilter!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                onDeleted: () => _applyUiFilters(
-                                  category: _filter == 'All' ? null : _filter,
-                                  from: _dateRange?.start,
-                                  through: _dateRange?.end,
-                                ),
-                              ),
-                          ],
-                        ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              entries.isEmpty
-                                  ? 'No entries'
-                                  : '${entries.length} '
-                                        '${entries.length == 1 ? 'entry' : 'entries'}',
-                              style: theme.textTheme.labelLarge,
-                            ),
-                          ),
-                          if (entries.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Align(
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: AnimatedCount(
-                                  value: totalMinutes,
-                                  format: (value) =>
-                                      '${formatDuration(Duration(minutes: value.round()))} total',
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    color: theme.grove.brand,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      if (_queryError == null && activeFilterCount > 0)
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: TextButton.icon(
-                            onPressed: () {
-                              HapticFeedback.selectionClick();
-                              _clearFilters();
-                            },
-                            icon: const Icon(
-                              Icons.filter_alt_off_outlined,
-                              size: 16,
-                            ),
-                            label: const Text('Clear all'),
-                          ),
-                        ),
-                      const SizedBox(height: 12),
-                      Divider(height: 1, color: theme.grove.hairline),
+                      if (isNarrowed) ...[
+                        const SizedBox(height: Space.s2),
+                        _narrowedSummary(theme, entries, filterCount),
+                      ],
                       if (_queryError != null)
                         _QueryError(onRetry: _refreshQuery)
                       else if (entries.isEmpty)
                         _NoResults(
-                          hasSearch: _searchQuery.trim().isNotEmpty,
+                          hasSearch: hasSearch,
                           hasDateRange: _dateRange != null,
-                          hasCategoryFilter: _filter != 'All',
+                          hasOtherFilter:
+                              _filter != 'All' || _projectFilter != null,
                         ),
                     ],
                   ),
@@ -357,120 +248,232 @@ class TimelineScreenState extends State<TimelineScreen> {
   }
 
   ButtonStyle _actionStyle(ThemeData theme) => IconButton.styleFrom(
-    backgroundColor: theme.grove.surface,
+    minimumSize: const Size.square(48),
+    backgroundColor: theme.grove.surfaceRaised,
     foregroundColor: theme.grove.ink,
-    side: BorderSide(color: theme.grove.outline),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(Radii.md),
     ),
   );
 
-  Widget _searchBar(int activeFilterCount, bool showLabels) => Row(
-    children: [
-      Expanded(
-        child: TextField(
-          key: const ValueKey('timeline-search'),
-          controller: _searchController,
-          onChanged: _onSearchChanged,
-          decoration: InputDecoration(
-            hintText: 'Search entries',
-            prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: _searchQuery.isEmpty
-                ? null
+  Widget _searchBar(ThemeData theme, int filterCount) {
+    final g = theme.grove;
+    final hasFilters = filterCount > 0;
+    final fitsLabel =
+        MediaQuery.sizeOf(context).width >=
+        MediaQuery.textScalerOf(context).scale(300);
+    final background = hasFilters ? g.brandSoft : g.surfaceRaised;
+    final foreground = hasFilters ? g.onBrandSoft : g.ink;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(Radii.md),
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            key: const ValueKey('timeline-search'),
+            controller: _searchController,
+            onChanged: _onSearchChanged,
+            decoration: InputDecoration(
+              hintText: 'Search entries',
+              filled: true,
+              fillColor: g.surfaceRaised,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(Radii.md),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(Radii.md),
+                borderSide: BorderSide(color: g.brand, width: 2),
+              ),
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _searchQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () {
+                        _searchController.clear();
+                        _onSearchChanged('');
+                      },
+                    ),
+            ),
+          ),
+        ),
+        const SizedBox(width: Space.s2),
+        Tooltip(
+          message: 'Filters',
+          child: Badge(
+            isLabelVisible: hasFilters,
+            backgroundColor: g.brandFill,
+            textColor: g.onBrandFill,
+            label: Text('$filterCount'),
+            child: fitsLabel
+                ? FilledButton(
+                    onPressed: _showFilters,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: Space.s4),
+                      backgroundColor: background,
+                      foregroundColor: foreground,
+                      shape: shape,
+                    ),
+                    child: const Text('Filter'),
+                  )
                 : IconButton(
-                    tooltip: 'Clear search',
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () {
-                      _searchController.clear();
-                      _onSearchChanged('');
-                    },
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size.square(48),
+                      backgroundColor: background,
+                      foregroundColor: foreground,
+                      shape: shape,
+                    ),
+                    onPressed: _showFilters,
+                    icon: const Icon(Icons.tune_rounded),
                   ),
           ),
         ),
-      ),
-      const SizedBox(width: 8),
-      Tooltip(
-        message: 'Filters',
-        child: Badge(
-          isLabelVisible: activeFilterCount > 0,
-          label: Text('$activeFilterCount'),
-          child: showLabels
-              ? FilledButton.tonalIcon(
-                  onPressed: _showFilters,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    backgroundColor: Theme.of(context).grove.brandSoft,
-                    foregroundColor: Theme.of(context).grove.onBrandSoft,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(Radii.sm),
+      ],
+    );
+  }
+
+  /// What the list is narrowed to, shown only while a filter or search is on.
+  Widget _narrowedSummary(
+    ThemeData theme,
+    List<WorkEntry> entries,
+    int filterCount,
+  ) {
+    final totalMinutes = entries.fold(0, (sum, entry) => sum + entry.minutes);
+    final range = _dateRange;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (filterCount > 0)
+          Wrap(
+            spacing: Space.s2,
+            runSpacing: Space.s1,
+            children: [
+              if (_filter != 'All')
+                InputChip(
+                  avatar: _CategorySwatch(_filter),
+                  label: Text(_filter),
+                  onDeleted: () => _applyUiFilters(
+                    project: _projectFilter,
+                    from: range?.start,
+                    through: range?.end,
+                  ),
+                ),
+              if (range != null)
+                InputChip(
+                  label: Text(_rangeLabel(range)),
+                  onPressed: _selectDateRange,
+                  onDeleted: () => _applyUiFilters(
+                    category: _filter == 'All' ? null : _filter,
+                    project: _projectFilter,
+                  ),
+                ),
+              if (_projectFilter != null)
+                InputChip(
+                  label: Text(
+                    _projectFilter!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onDeleted: () => _applyUiFilters(
+                    category: _filter == 'All' ? null : _filter,
+                    from: range?.start,
+                    through: range?.end,
+                  ),
+                ),
+            ],
+          ),
+        if (filterCount > 0) const SizedBox(height: Space.s1),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Wrap(
+              spacing: Space.s3,
+              children: [
+                Text(
+                  entries.isEmpty ? 'No entries' : _entryCount(entries.length),
+                  style: theme.textTheme.labelLarge,
+                ),
+                if (entries.isNotEmpty)
+                  AnimatedCount(
+                    value: totalMinutes,
+                    format: (value) =>
+                        '${formatDuration(Duration(minutes: value.round()))} total',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.grove.brand,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                  icon: const Icon(Icons.tune_rounded, size: 18),
-                  label: const Text('Filters'),
-                )
-              : IconButton.outlined(
-                  style: _actionStyle(Theme.of(context)),
-                  onPressed: _showFilters,
-                  icon: const Icon(Icons.tune_rounded),
-                ),
+              ],
+            ),
+            TextButton.icon(
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                _clearFilters();
+              },
+              icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+              label: const Text('Clear all'),
+            ),
+          ],
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
+
+  static String _entryCount(int count) =>
+      '$count ${count == 1 ? 'entry' : 'entries'}';
+
+  DateTime get _now => widget.dayLabelNow ?? DateTime.now();
 
   List<Widget> _buildGroupedEntries(
     BuildContext context,
     List<WorkEntry> entries,
   ) {
-    final widgets = <Widget>[];
     if (!identical(_groupSource, entries)) {
       _groupSource = entries;
-      _groups = {};
-      for (final entry in entries) {
-        final day = calendarDate(entry.date);
-        _groups.putIfAbsent(day, () => []).add(entry);
-      }
+      _days = _TimelineDay.group(entries);
     }
-    final groups = _groups;
-    final days = groups.keys.toList()..sort((a, b) => b.compareTo(a));
-    for (final day in days) {
-      final dayEntries = groups[day]!;
-      final totalMinutes = dayEntries.fold(
-        0,
-        (sum, entry) => sum + entry.minutes,
-      );
-      widgets.add(
+    final longestDay = _days
+        .map((day) => day.total)
+        .reduce((a, b) => a > b ? a : b);
+    final gutter = EdgeInsets.symmetric(horizontal: Space.gutter(context));
+    return [
+      for (final day in _days)
         SliverMainAxisGroup(
           slivers: [
-            _DayHeader(
-              day: day,
-              now: widget.dayLabelNow,
-              totalMinutes: totalMinutes,
+            _DayHeader(day: day.date, now: _now, totalMinutes: day.minutes),
+            SliverPadding(
+              padding: gutter,
+              sliver: SliverToBoxAdapter(
+                child: DayMixBar(
+                  timeByCategory: day.timeByCategory,
+                  longestDay: longestDay,
+                ),
+              ),
             ),
             SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: Space.gutter(context)),
+              padding: gutter.copyWith(top: Space.s1, bottom: Space.s3),
               sliver: SliverList.builder(
-                itemCount: dayEntries.length,
+                itemCount: day.entries.length,
                 itemBuilder: (context, i) {
-                  final entry = dayEntries[i];
+                  final entry = day.entries[i];
                   return AppearIn(
                     key: ValueKey('timeline-entry-${entry.id}'),
                     child: WorkEntryTile(
                       entry: entry,
-                      showDate: false,
-                      showTimelineNode: true,
-                      isFirstInGroup: i == 0,
-                      isLastInGroup: i == dayEntries.length - 1,
                       onTap: () => showEntryDetailSheet(
                         context,
                         entry: entry,
+                        dayLabelNow: widget.dayLabelNow,
                         onEdit: () => _editEntry(context, entry),
                         onDuplicate: () => _duplicateEntry(context, entry),
                         onDelete: () => _deleteEntry(entry),
                       ),
                       onEdit: () => _editEntry(context, entry),
-                      onDuplicate: () => _duplicateEntry(context, entry),
                       onDelete: () => _deleteEntry(entry),
                     ),
                   );
@@ -479,9 +482,7 @@ class TimelineScreenState extends State<TimelineScreen> {
             ),
           ],
         ),
-      );
-    }
-    return widgets;
+    ];
   }
 
   Future<void> _editEntry(BuildContext context, WorkEntry entry) async {
@@ -498,6 +499,7 @@ class TimelineScreenState extends State<TimelineScreen> {
     var category = _filter;
     var project = _projectFilter;
     var range = _dateRange;
+    final presets = _datePresets;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -540,6 +542,12 @@ class TimelineScreenState extends State<TimelineScreen> {
                 children: [
                   for (final name in ['All', ...workCategories])
                     ChoiceChip(
+                      showCheckmark: false,
+                      avatar: category == name
+                          ? const Icon(Icons.check, size: 16)
+                          : name == 'All'
+                          ? null
+                          : _CategorySwatch(name),
                       label: Text(name),
                       selected: category == name,
                       onSelected: (_) => update(() => category = name),
@@ -599,47 +607,20 @@ class TimelineScreenState extends State<TimelineScreen> {
               Wrap(
                 spacing: 8,
                 children: [
-                  for (final label in [
-                    'Any date',
-                    'Today',
-                    'This week',
-                    'Last 7 days',
-                    'This month',
-                  ])
-                    ActionChip(
+                  for (final (label, preset) in presets)
+                    ChoiceChip(
                       label: Text(label),
-                      onPressed: () {
-                        final today = calendarDate(DateTime.now());
-                        update(
-                          () => range = switch (label) {
-                            'Today' => DateTimeRange(start: today, end: today),
-                            'This week' => DateTimeRange(
-                              start: weekStartFor(
-                                today,
-                                monday: widget.weekStartsMonday,
-                              ),
-                              end: today,
-                            ),
-                            'Last 7 days' => DateTimeRange(
-                              start: DateTime(
-                                today.year,
-                                today.month,
-                                today.day - 6,
-                              ),
-                              end: today,
-                            ),
-                            'This month' => DateTimeRange(
-                              start: DateTime(today.year, today.month),
-                              end: today,
-                            ),
-                            _ => null,
-                          },
-                        );
-                      },
+                      selected: range == preset,
+                      onSelected: (_) => update(() => range = preset),
                     ),
-                  ActionChip(
-                    label: const Text('Custom…'),
-                    onPressed: () async {
+                  ChoiceChip(
+                    label: Text(
+                      presets.any((preset) => preset.$2 == range)
+                          ? 'Custom…'
+                          : _rangeLabel(range!),
+                    ),
+                    selected: !presets.any((preset) => preset.$2 == range),
+                    onSelected: (_) async {
                       final selected = await showDateRangePicker(
                         context: context,
                         firstDate: DateTime(2020),
@@ -653,13 +634,27 @@ class TimelineScreenState extends State<TimelineScreen> {
                   ),
                 ],
               ),
-              if (range != null)
-                Text('${_shortDate(range!.start)} – ${_shortDate(range!.end)}'),
             ],
           ),
         ),
       ),
     );
+  }
+
+  List<(String, DateTimeRange?)> get _datePresets {
+    final today = calendarDate(DateTime.now());
+    DateTimeRange since(DateTime start) =>
+        DateTimeRange(start: start, end: today);
+    return [
+      ('Any date', null),
+      ('Today', since(today)),
+      (
+        'This week',
+        since(weekStartFor(today, monday: widget.weekStartsMonday)),
+      ),
+      ('Last 7 days', since(DateTime(today.year, today.month, today.day - 6))),
+      ('This month', since(DateTime(today.year, today.month))),
+    ];
   }
 
   void _applyUiFilters({
@@ -688,7 +683,7 @@ class TimelineScreenState extends State<TimelineScreen> {
     DateTimeRange? range,
   ) {
     final count = _countFilterResults(category, project, range);
-    return 'Show $count ${count == 1 ? 'entry' : 'entries'}';
+    return 'Show ${_entryCount(count)}';
   }
 
   int _countFilterResults(
@@ -807,15 +802,6 @@ class TimelineScreenState extends State<TimelineScreen> {
     _refreshQuery();
   }
 
-  void _clearDateRange() {
-    setState(() {
-      _dateRange = null;
-      _queriedEntries = null;
-      _queryError = null;
-    });
-    _refreshQuery();
-  }
-
   Future<void> _selectDateRange() async {
     final selected = await showDateRangePicker(
       context: context,
@@ -840,17 +826,21 @@ class TimelineScreenState extends State<TimelineScreen> {
     _refreshQuery();
   }
 
-  String get _dateRangeLabel {
-    final range = _dateRange;
-    if (range == null) return 'Any date';
-    return '${_shortDate(range.start)} - ${_shortDate(range.end)}';
+  String _rangeLabel(DateTimeRange range) {
+    String dayLabel(DateTime day) => day.year == _now.year
+        ? '${shortMonth(day.month)} ${day.day}'
+        : '${shortMonth(day.month)} ${day.day}, ${day.year}';
+    final isSingleDay = calendarDate(range.start) == calendarDate(range.end);
+    if (!isSingleDay) {
+      return '${dayLabel(range.start)} – ${dayLabel(range.end)}';
+    }
+    final relative = shortDayLabel(range.start, now: _now);
+    final isNamedDay = relative == 'Today' || relative == 'Yesterday';
+    return isNamedDay ? relative : dayLabel(range.start);
   }
 
   DateTime _dateOnly(DateTime value) =>
       DateTime(value.year, value.month, value.day);
-
-  String _shortDate(DateTime value) =>
-      '${value.month}/${value.day}/${value.year}';
 
   String _generateCsv(List<WorkEntry> entries) {
     final rows = [
@@ -960,224 +950,51 @@ class TimelineScreenState extends State<TimelineScreen> {
   }
 }
 
-class _DateFilterChip extends StatelessWidget {
-  const _DateFilterChip({
-    required this.label,
-    required this.active,
-    required this.onPressed,
-    required this.onClear,
-  });
+class _CategorySwatch extends StatelessWidget {
+  const _CategorySwatch(this.category);
 
-  final String label;
-  final bool active;
-  final VoidCallback onPressed;
-  final VoidCallback onClear;
+  final String category;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final foreground = theme.grove.brand;
-    return InputChip(
-      avatar: Icon(Icons.date_range_outlined, size: 17, color: foreground),
-      label: Text(label),
-      selected: active,
-      onPressed: () {
-        HapticFeedback.selectionClick();
-        onPressed();
-      },
-      onDeleted: active
-          ? () {
-              HapticFeedback.selectionClick();
-              onClear();
-            }
-          : null,
-      deleteIcon: active
-          ? Icon(Icons.close_rounded, size: 16, color: foreground)
-          : null,
-      showCheckmark: false,
-      backgroundColor: theme.appSurface,
-      selectedColor: theme.grove.brandSoft,
-      side: BorderSide(color: active ? foreground : theme.grove.outline),
-      labelStyle: TextStyle(
-        color: active ? foreground : theme.grove.ink,
-        fontWeight: FontWeight.w600,
-        fontSize: 13,
-      ),
-      visualDensity: VisualDensity.compact,
-    );
-  }
-}
-
-class _FilterRail extends StatelessWidget {
-  const _FilterRail({
-    required this.categories,
-    required this.selectedCategory,
-    required this.onCategorySelected,
-    required this.projects,
-    required this.selectedProject,
-    required this.onProjectSelected,
-  });
-
-  final List<String> categories;
-  final String selectedCategory;
-  final ValueChanged<String> onCategorySelected;
-  final List<String> projects;
-  final String? selectedProject;
-  final ValueChanged<String?> onProjectSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = Theme.of(context).grove;
-    final current = selectedCategory == 'All'
-        ? 'All categories'
-        : selectedCategory;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final stacked =
-            constraints.maxWidth < MediaQuery.textScalerOf(context).scale(285);
-        final width = stacked
-            ? constraints.maxWidth
-            : (constraints.maxWidth - Space.s2) / 2;
-        return Wrap(
-          spacing: Space.s2,
-          runSpacing: Space.s2,
-          children: [
-            SizedBox(
-              width: width,
-              child: PopupMenuButton<String>(
-                tooltip: 'Filter by category',
-                initialValue: selectedCategory,
-                onSelected: (value) {
-                  HapticFeedback.selectionClick();
-                  onCategorySelected(value);
-                },
-                itemBuilder: (context) => [
-                  for (final category in categories)
-                    PopupMenuItem(
-                      value: category,
-                      child: Text(
-                        category == 'All' ? 'All categories' : category,
-                      ),
-                    ),
-                ],
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: g.brandSoft,
-                    borderRadius: BorderRadius.circular(Radii.sm),
-                    border: Border.all(color: g.selectionOutline),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          current,
-                          style: AppText.label.copyWith(
-                            color: g.onBrandSoft,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        Icons.expand_more_rounded,
-                        size: 18,
-                        color: g.onBrandSoft,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (projects.isNotEmpty)
-              SizedBox(
-                width: width.clamp(0.0, 248.0),
-                child: _ProjectFilterChip(
-                  projects: projects,
-                  selected: selectedProject,
-                  onSelected: onProjectSelected,
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _ProjectFilterChip extends StatelessWidget {
-  const _ProjectFilterChip({
-    required this.projects,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final List<String> projects;
-  final String? selected;
-  final ValueChanged<String?> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final active = selected != null && projects.contains(selected);
-    final foreground = active ? theme.grove.brand : theme.grove.ink;
-    final selectedStyle = TextStyle(
-      color: foreground,
-      fontWeight: FontWeight.w600,
-      fontSize: 13,
-    );
-    final itemStyle = TextStyle(
-      color: theme.appInk,
-      fontWeight: FontWeight.w600,
-      fontSize: 13,
-    );
-    Text label(String name, TextStyle style) =>
-        Text(name, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
-    Widget selectedLabel(String name) => Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: label(name, selectedStyle),
-    );
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 226, minHeight: 48),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      width: 9,
+      height: 14,
       decoration: BoxDecoration(
-        color: active ? theme.grove.brandSoft : theme.grove.surface,
-        borderRadius: BorderRadius.circular(Radii.md),
-        border: Border.all(color: active ? foreground : theme.grove.outline),
+        color: Theme.of(context).grove.category(category).solid,
+        borderRadius: BorderRadius.circular(3),
       ),
-      child: DropdownButton<String?>(
-        value: active ? selected : null,
-        isExpanded: true,
-        hint: selectedLabel('All projects'),
-        items: [
-          DropdownMenuItem<String?>(
-            value: null,
-            child: label('All projects', itemStyle),
-          ),
-          ...projects.map(
-            (project) => DropdownMenuItem<String?>(
-              value: project,
-              child: label(project, itemStyle),
-            ),
-          ),
-        ],
-        selectedItemBuilder: (context) => [
-          selectedLabel('All projects'),
-          ...projects.map(selectedLabel),
-        ],
-        onChanged: (value) {
-          HapticFeedback.selectionClick();
-          onSelected(value);
-        },
-        underline: const SizedBox.shrink(),
-        borderRadius: BorderRadius.circular(Radii.sm),
-        dropdownColor: theme.appSurface,
-        icon: Icon(Icons.arrow_drop_down, size: 18, color: foreground),
-      ),
-    );
+    ),
+  );
+}
+
+/// One day of the list, with its time summed once per result set.
+class _TimelineDay {
+  _TimelineDay(this.date);
+
+  final DateTime date;
+  final List<WorkEntry> entries = [];
+  final Map<String, Duration> timeByCategory = {};
+  int minutes = 0;
+
+  Duration get total =>
+      timeByCategory.values.fold(Duration.zero, (sum, time) => sum + time);
+
+  /// Newest day first, keeping the order of the entries within each day.
+  static List<_TimelineDay> group(List<WorkEntry> entries) {
+    final days = <DateTime, _TimelineDay>{};
+    for (final entry in entries) {
+      final date = calendarDate(entry.date);
+      final day = days.putIfAbsent(date, () => _TimelineDay(date));
+      day.entries.add(entry);
+      day.minutes += entry.minutes;
+      day.timeByCategory.update(
+        entry.category,
+        (time) => time + entry.duration,
+        ifAbsent: () => entry.duration,
+      );
+    }
+    return days.values.toList()..sort((a, b) => b.date.compareTo(a.date));
   }
 }
 
@@ -1191,24 +1008,22 @@ class _DayHeader extends StatelessWidget {
   });
 
   final DateTime day;
-  final DateTime? now;
+  final DateTime now;
   final int totalMinutes;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final today = now ?? DateTime.now();
-    final relative = shortDayLabel(day, now: today);
-    final label =
+    final relative = shortDayLabel(day, now: now);
+    final isNamedDay = relative == 'Today' || relative == 'Yesterday';
+    final date =
         '${shortWeekday(day.weekday)}, ${shortMonth(day.month)} ${day.day}'
-        '${today.year == day.year ? '' : ', ${day.year}'}';
+        '${now.year == day.year ? '' : ', ${day.year}'}';
     final title = Semantics(
       header: true,
       child: Text(
-        label,
-        semanticsLabel: relative == 'Today' || relative == 'Yesterday'
-            ? '$relative, $label'
-            : label,
+        isNamedDay ? relative : date,
+        semanticsLabel: isNamedDay ? '$relative, $date' : date,
         style: AppText.ledgerSection.copyWith(
           fontSize: 22,
           color: theme.grove.ink,
@@ -1235,10 +1050,8 @@ class _DayHeader extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: gutter),
             child: Container(
               constraints: const BoxConstraints(minHeight: 48),
+              alignment: AlignmentDirectional.centerStart,
               padding: const EdgeInsets.symmetric(vertical: Space.s2),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: theme.grove.hairline)),
-              ),
               child: stacked
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1274,16 +1087,17 @@ class _NoResults extends StatelessWidget {
   const _NoResults({
     required this.hasSearch,
     required this.hasDateRange,
-    required this.hasCategoryFilter,
+    required this.hasOtherFilter,
   });
 
   final bool hasSearch;
   final bool hasDateRange;
-  final bool hasCategoryFilter;
+  final bool hasOtherFilter;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isFiltered = hasSearch || hasDateRange || hasOtherFilter;
     return Container(
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
@@ -1293,9 +1107,16 @@ class _NoResults extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Icon(Icons.filter_alt_off_outlined, color: theme.appForest, size: 32),
+          Icon(
+            isFiltered ? Icons.search_off_rounded : Icons.view_agenda_outlined,
+            color: theme.appForest,
+            size: 32,
+          ),
           const SizedBox(height: 10),
-          Text('No matching entries', style: theme.textTheme.titleMedium),
+          Text(
+            isFiltered ? 'No matching entries' : 'Nothing logged yet',
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: 4),
           Text(
             _description,
@@ -1313,9 +1134,7 @@ class _NoResults extends StatelessWidget {
     }
     if (hasSearch) return 'Try a different search term.';
     if (hasDateRange) return 'Try a wider date range.';
-    if (hasCategoryFilter) {
-      return 'Try another category to see more of your work.';
-    }
+    if (hasOtherFilter) return 'Remove a filter to see more of your work.';
     return 'Log your first entry to start building a work history.';
   }
 }

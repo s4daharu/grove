@@ -89,12 +89,14 @@ class GroveSliverHeader extends StatelessWidget {
     this.subtitle,
     this.actions,
     this.pinnedBottom,
+    this.showWordmark = true,
     super.key,
   });
   final String title;
   final String? subtitle;
   final List<Widget>? actions;
   final PreferredSizeWidget? pinnedBottom;
+  final bool showWordmark;
   @override
   Widget build(BuildContext context) => GroveAdaptiveHeader(
     delegate: _LargeTitleHeader(
@@ -102,6 +104,7 @@ class GroveSliverHeader extends StatelessWidget {
       subtitle: subtitle,
       actions: actions ?? const [],
       bottom: pinnedBottom,
+      showWordmark: showWordmark,
       textScale: MediaQuery.textScalerOf(context).scale(1),
     ),
   );
@@ -113,16 +116,18 @@ class _LargeTitleHeader extends SliverPersistentHeaderDelegate {
     required this.subtitle,
     required this.actions,
     required this.bottom,
+    required this.showWordmark,
     required this.textScale,
   });
   final String title;
   final String? subtitle;
   final List<Widget> actions;
   final PreferredSizeWidget? bottom;
+  final bool showWordmark;
   final double textScale;
   double get _bottomHeight => bottom?.preferredSize.height ?? 0;
   double get _headingHeight => 56 * textScale;
-  double get _wordmarkHeight => 52 * textScale;
+  double get _wordmarkHeight => showWordmark ? 52 * textScale : 0;
   double get _subtitleHeight => subtitle == null ? 0 : 44 * textScale;
   @override
   double get minExtent => _headingHeight + _bottomHeight;
@@ -135,7 +140,10 @@ class _LargeTitleHeader extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    final fraction = (shrinkOffset / (maxExtent - minExtent)).clamp(0.0, 1.0);
+    final collapsibleHeight = maxExtent - minExtent;
+    final fraction = collapsibleHeight == 0
+        ? 0.0
+        : (shrinkOffset / collapsibleHeight).clamp(0.0, 1.0);
     final g = Theme.of(context).grove;
     final gutter = Space.gutter(context);
     final brandHeight = _wordmarkHeight * (1 - fraction);
@@ -157,7 +165,7 @@ class _LargeTitleHeader extends SliverPersistentHeaderDelegate {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (fraction < .5)
+          if (showWordmark && fraction < .5)
             Positioned(
               left: gutter,
               right: gutter,
@@ -235,6 +243,7 @@ class _LargeTitleHeader extends SliverPersistentHeaderDelegate {
       subtitle != oldDelegate.subtitle ||
       actions != oldDelegate.actions ||
       bottom != oldDelegate.bottom ||
+      showWordmark != oldDelegate.showWordmark ||
       textScale != oldDelegate.textScale;
 }
 

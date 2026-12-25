@@ -145,7 +145,23 @@ void main() {
       if (name.startsWith('timeline')) {
         index = 1;
         screen = TimelineScreen(
-          entries: _entries,
+          entries: [
+            ..._entries,
+            for (final (id, title, category, daysAgo, minutes) in [
+              ('three', 'Checkout review call', 'Meetings', 1, 120),
+              ('four', 'Checkout fixes', 'Build', 1, 150),
+              ('five', 'Invoices', 'Other', 1, 30),
+              ('six', 'Timeline search', 'Build', 2, 255),
+              ('seven', 'Flutter course', 'Learning', 2, 75),
+            ])
+              _entries.last.copyWith(
+                id: id,
+                title: title,
+                category: category,
+                date: DateTime(_date.year, _date.month, _date.day - daysAgo),
+                duration: Duration(minutes: minutes),
+              ),
+          ],
           projects: const ['Grove', 'Client work'],
           dayLabelNow: _relativeDateNow,
           onEditEntry: (_) {},

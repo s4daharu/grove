@@ -4,6 +4,7 @@ import 'package:grove/models/work_entry.dart';
 import 'package:grove/screens/insights_screen.dart';
 import 'package:grove/screens/timeline_screen.dart';
 import 'package:grove/theme/app_theme.dart';
+import 'package:grove/widgets/ui/day_mix_bar.dart';
 import 'package:grove/widgets/ui/grove_card.dart';
 import 'package:grove/widgets/work_entry_tile.dart';
 
@@ -61,6 +62,18 @@ Widget _timeline() => TimelineScreen(
   onDeleteEntry: (_) {},
 );
 
+Future<void> _filterByPlanning(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Filters'));
+  await tester.pumpAndSettle();
+  final planning = find.widgetWithText(ChoiceChip, 'Planning');
+  await tester.ensureVisible(planning);
+  await tester.pumpAndSettle();
+  await tester.tap(planning);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Show 1 entry'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('Quiet ledger plots zero and one-minute logs proportionally', (
     tester,
@@ -102,33 +115,25 @@ void main() {
 
   for (final brightness in Brightness.values) {
     testWidgets(
-      'Ledger dates, joined rows and category selection ($brightness)',
+      'Timeline names recent days and filters from one button ($brightness)',
       (tester) async {
         await _pump(tester, _timeline(), brightness);
-        expect(find.text('Thu, Dec 17'), findsOneWidget);
-        final rows = tester.widgetList<WorkEntryTile>(
-          find.byType(WorkEntryTile),
-        );
-        expect(rows, hasLength(2));
-        expect(rows.first.showTimelineNode, isTrue);
-        expect(rows.first.isFirstInGroup, isTrue);
-        expect(rows.last.isLastInGroup, isTrue);
+        expect(find.text('Today'), findsOneWidget);
+        expect(find.byType(WorkEntryTile), findsNWidgets(2));
+        expect(find.byType(DayMixBar), findsOneWidget);
         expect(find.byType(GroveCard), findsNothing);
-        expect(find.text('Export'), findsOneWidget);
-        expect(find.text('Filters'), findsOneWidget);
-        await tester.tap(find.text('All categories').hitTestable());
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Planning').hitTestable());
-        await tester.pumpAndSettle();
+        expect(find.byTooltip('Export CSV'), findsOneWidget);
+        // The day already shows its total; a summary would only repeat it.
+        expect(find.text('2 entries'), findsNothing);
+        expect(find.text('Clear all'), findsNothing);
+
+        await _filterByPlanning(tester);
         expect(find.text('45m total'), findsOneWidget);
         expect(find.text('Build review'), findsNothing);
-        final remaining = tester.widget<WorkEntryTile>(
-          find.byType(WorkEntryTile),
-        );
-        expect(remaining.isFirstInGroup && remaining.isLastInGroup, isTrue);
         await tester.tap(find.text('Clear all'));
         await tester.pumpAndSettle();
-        expect(find.text('2h 15m total'), findsOneWidget);
+        expect(find.text('Build review'), findsOneWidget);
+        expect(find.text('45m total'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
@@ -173,16 +178,7 @@ void main() {
       'Ledger filters and exact duration fit at 320dp with 200% text ($brightness)',
       (tester) async {
         await _pump(tester, _timeline(), brightness, width: 320, scale: 2);
-        final category = find.text('All categories').hitTestable();
-        await tester.scrollUntilVisible(
-          category,
-          100,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(category);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Planning').hitTestable());
-        await tester.pumpAndSettle();
+        await _filterByPlanning(tester);
         expect(find.text('45m total'), findsOneWidget);
         final row = find.byType(WorkEntryTile);
         await tester.scrollUntilVisible(
@@ -194,17 +190,109 @@ void main() {
           find.descendant(of: row, matching: find.text('45m')),
           findsOneWidget,
         );
-        final actions = find.byTooltip('Entry actions').hitTestable();
-        await tester.scrollUntilVisible(
-          actions,
-          80,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(actions);
+        await tester.tap(row);
         await tester.pumpAndSettle();
-        expect(find.text('Edit entry'), findsOneWidget);
+        expect(find.text('Sprint planning'), findsNWidgets(2));
+        expect(find.text('Edit'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
   }
+
+  testWidgets('Timeline bars share a scale and one category order', (
+    tester,
+  ) async {
+    WorkEntry entry(String id, String category, int daysAgo, int minutes) =>
+        _entries.first.copyWith(
+          id: id,
+          category: category,
+          date: DateTime(2026, 12, 17 - daysAgo),
+          duration: Duration(minutes: minutes),
+        );
+    await _pump(
+      tester,
+      TimelineScreen(
+        entries: [
+          entry('a', 'Planning', 0, 60),
+          entry('b', 'Build', 0, 60),
+          entry('c', 'Build', 0, 60),
+          entry('d', 'Build', 1, 360),
+          entry('e', 'Meetings', 2, 30),
+        ],
+        projects: const ['Studio'],
+        dayLabelNow: _today,
+        onEditEntry: (_) {},
+        onDeleteEntry: (_) {},
+      ),
+      Brightness.light,
+    );
+    expect(find.text('Yesterday'), findsOneWidget);
+    expect(find.text('Tue, Dec 15'), findsOneWidget);
+    // Entries of one category merge into a single part of the bar.
+    expect(find.bySemanticsLabel('Build 2h, Planning 1h'), findsOneWidget);
+    List<double> widths(int day) => [
+      for (final part
+          in find
+              .descendant(
+                of: find.byType(DayMixBar).at(day),
+                matching: find.byType(Container),
+              )
+              .evaluate())
+        part.size!.width,
+    ];
+    final fullWidth = widths(1).single;
+    expect(widths(0), hasLength(2));
+    expect(widths(0).first, greaterThan(widths(0).last));
+    expect(widths(0).fold(2.0, (sum, w) => sum + w), closeTo(fullWidth / 2, 1));
+    expect(widths(2).single, closeTo(fullWidth / 12, 1));
+  });
+
+  testWidgets('Timeline explains an empty project and names the dates', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      TimelineScreen(
+        entries: _entries,
+        projects: const ['Grove', 'Unused'],
+        dayLabelNow: _today,
+        onEditEntry: (_) {},
+        onDeleteEntry: (_) {},
+      ),
+      Brightness.light,
+    );
+    final state = tester.state<TimelineScreenState>(
+      find.byType(TimelineScreen),
+    );
+    state.applyFilter(project: 'Unused');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching entries'), findsOneWidget);
+    expect(find.textContaining('Log your first entry'), findsNothing);
+    for (final (from, label) in [
+      (_today, 'Today'),
+      (DateTime(2026, 12, 14), 'Dec 14 – Dec 17'),
+      (DateTime(2025, 12, 30), 'Dec 30, 2025 – Dec 17'),
+    ]) {
+      state.applyFilter(from: from, through: _today);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(InputChip, label), findsOneWidget);
+    }
+  });
+
+  testWidgets('Timeline filter sheet marks the chosen dates', (tester) async {
+    await _pump(tester, _timeline(), Brightness.light);
+    bool isSelected(String label) => tester
+        .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label))
+        .selected;
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+    expect(isSelected('Any date'), isTrue);
+    await tester.ensureVisible(find.text('Last 7 days'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Last 7 days'));
+    await tester.pumpAndSettle();
+    expect(isSelected('Last 7 days'), isTrue);
+    expect(isSelected('Any date'), isFalse);
+    expect(isSelected('Custom…'), isFalse);
+  });
 }

@@ -163,15 +163,11 @@ void main() {
   );
 
   testWidgets(
-    'Timeline keeps large-text totals separate and long project menus bounded',
+    'Timeline fits its summary and a long project filter at large text',
     (tester) async {
       _smallPhone(tester);
       await tester.pumpWidget(_app(_timeline()));
       await tester.pumpAndSettle();
-      expect(find.text('2 entries'), findsOneWidget);
-      expect(find.text('2h 5m total'), findsOneWidget);
-      final selector = find.byType(DropdownButton<String?>);
-      expect(tester.getSize(selector).width, lessThan(250));
       tester
           .state<TimelineScreenState>(find.byType(TimelineScreen))
           .applyFilter(project: _longProject);

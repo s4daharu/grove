@@ -108,56 +108,41 @@ void main() {
     );
   }
 
-  testWidgets(
-    'large-text entry title and overflow actions have independent room',
-    (tester) async {
-      _phone(tester);
-      var duplicated = false;
-      const title = 'Fix the checkout retry';
-      await tester.pumpWidget(
-        _app(
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: WorkEntryTile(
-              entry: WorkEntry(
-                id: 'sample-entry',
-                title: title,
-                project: 'Client work',
-                duration: const Duration(hours: 23, minutes: 45),
-                date: DateTime(2026, 11, 15),
-                category: 'Build',
-              ),
-              showDate: false,
-              onDuplicate: () => duplicated = true,
+  testWidgets('large-text entry title and duration have independent room', (
+    tester,
+  ) async {
+    _phone(tester);
+    const title = 'Fix the checkout retry';
+    await tester.pumpWidget(
+      _app(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: WorkEntryTile(
+            entry: WorkEntry(
+              id: 'sample-entry',
+              title: title,
+              project: 'Client work',
+              duration: const Duration(hours: 23, minutes: 45),
+              date: DateTime(2026, 11, 15),
+              category: 'Build',
             ),
           ),
         ),
-      );
+      ),
+    );
 
-      final titleFinder = find.text(title);
-      final duration = find.text('23h 45m');
-      expect(
-        tester.renderObject<RenderParagraph>(titleFinder).didExceedMaxLines,
-        isFalse,
-      );
-      expect(
-        tester.getTopLeft(duration).dy,
-        greaterThan(tester.getTopLeft(titleFinder).dy),
-      );
-      expect(tester.takeException(), isNull);
-
-      final menu = find.byTooltip('Entry actions');
-      expect(tester.getSize(menu).height, greaterThanOrEqualTo(48));
-      await tester.tap(menu);
-      await tester.pumpAndSettle();
-      final duplicate = find.text('Log again today');
-      expect(duplicate.hitTestable(), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.tap(duplicate);
-      await tester.pumpAndSettle();
-      expect(duplicated, isTrue);
-    },
-  );
+    final titleFinder = find.text(title);
+    final duration = find.text('23h 45m');
+    expect(
+      tester.renderObject<RenderParagraph>(titleFinder).didExceedMaxLines,
+      isFalse,
+    );
+    expect(
+      tester.getTopLeft(duration).dy,
+      greaterThan(tester.getTopLeft(titleFinder).dy),
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'segments use selected ink with a check and retain each large label',

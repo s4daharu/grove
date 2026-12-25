@@ -272,8 +272,6 @@ class HomeScreenState extends State<HomeScreen> {
                       key: ValueKey('home-entry-${entry.id}'),
                       child: WorkEntryTile(
                         entry: entry,
-                        showDate: false,
-                        showBlock: true,
                         onTap: () => showEntryDetailSheet(
                           context,
                           dayLabelNow: today,
@@ -283,7 +281,6 @@ class HomeScreenState extends State<HomeScreen> {
                           onDelete: () => _confirmDeleteEntry(context, entry),
                         ),
                         onEdit: () => _editEntry(context, entry),
-                        onDuplicate: () => _duplicateEntry(context, entry),
                         onDelete: () => _confirmDeleteEntry(context, entry),
                       ),
                     ),
