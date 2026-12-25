@@ -201,7 +201,6 @@ class _AppShellState extends State<AppShell>
     }
     await showLogWorkSheet(
       context,
-      workspace: _workspace,
       entries: _workspace.entries,
       projects: _workspace.projects,
       date: logDate,

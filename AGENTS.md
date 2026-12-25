@@ -28,7 +28,7 @@ See @README.md for the project overview and @pubspec.yaml for dependencies. This
 - Entry forms share one `WorkEntryEditor` widget; week math and active-day counting live in `models/work_entry.dart`.
 - Focus is dark in both themes: it wraps itself in the dark theme, so open its sheets from inside that wrapper. Its pinned buttons are the Scaffold's bottom bar so snack bars never cover them.
 - Daily local copies run unawaited. A test that deletes its backup folder must first await `LocalBackupService.debugDailyCopies`.
-- Open new work through `showLogWorkSheet`, which adds recent work and its Undo. It logs recent work through `addQuickLog`, so nothing is confirmed before it is stored.
+- Open new work through `showLogWorkSheet`, which suggests the latest entry's project and category.
 - Color tiles inside a scrolling form with `Material`, not `Ink`: ink paints on the sheet and escapes the scroll clip.
 - Open other entry forms through `showWorkEntryEditorSheet`, not a raw modal bottom sheet: the guarded route also protects drag dismissal. Keyboard insets sit outside the editor's height constraint so its save action stays visible.
 - `ReminderScheduler` schedules the daily local notification and degrades silently when unavailable.

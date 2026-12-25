@@ -30,7 +30,6 @@ class WorkspaceController extends ChangeNotifier {
   Future<void> _persistenceQueue = Future<void>.value();
 
   List<WorkEntry> _entries = const [];
-  WorkEntry? _pendingQuickLog;
   WorkEntry? _undoableDeletion;
   List<String> _projects = const [];
   bool _isLoading = true;
@@ -550,68 +549,6 @@ class WorkspaceController extends ChangeNotifier {
     load();
   }
 
-  /// Unlike an editor submission, a one-tap log has no review step. Publish
-  /// the new row and offer Undo only once the corresponding write succeeds.
-  Future<WorkEntry?> addQuickLog(WorkEntry entry, {DateTime? now}) async {
-    if (_pendingQuickLog != null ||
-        calendarDate(entry.date).isAfter(calendarDate(now ?? DateTime.now()))) {
-      return null;
-    }
-    _pendingQuickLog = entry.copyWith(project: canonicalProject(entry.project));
-    try {
-      return await _commitQuickLog();
-    } finally {
-      _pendingQuickLog = null;
-    }
-  }
-
-  Future<bool> undoQuickLog(WorkEntry entry) async =>
-      await _commitQuickLog(undo: entry) != null;
-
-  Future<WorkEntry?> _commitQuickLog({WorkEntry? undo}) {
-    if (_isLoading || !_hasWritableWorkspace) return Future.value(null);
-    final saved = _persistenceQueue.then((_) async {
-      if (!_hasWritableWorkspace) return null;
-      // A later edit or restore may reuse this ID. Only undo the original
-      // insertion, never a replacement row or a similar-looking entry.
-      final target = undo ?? _pendingQuickLog!;
-      final existing = _entries
-          .where((item) => item.id == target.id)
-          .firstOrNull;
-      if (undo == null ? existing != null : !identical(existing, undo)) {
-        return null;
-      }
-
-      List<WorkEntry> nextEntries() => undo == null
-          ? [_pendingQuickLog!, ..._entries]
-          : ([..._entries]..remove(undo));
-      List<String> nextProjects() => undo == null
-          ? withProject(_projects, _pendingQuickLog!.project)
-          : _projects;
-      try {
-        await _repository.saveWorkspace(
-          workspaceSnapshot().copyWith(
-            entries: nextEntries(),
-            projects: nextProjects(),
-          ),
-        );
-      } catch (error) {
-        debugPrint('Unable to persist Quick log: $error');
-        return null;
-      }
-      if (!_disposed) {
-        // Reapply just this change. Optimistic edits made during the write
-        // already have their own saves waiting on the same queue.
-        _entries = nextEntries();
-        _projects = nextProjects();
-        notifyListeners();
-      }
-      return undo ?? _pendingQuickLog;
-    });
-    _persistenceQueue = saved.then<void>((_) {});
-    return saved;
-  }
-
   void addEntry(WorkEntry entry) {
     final project = canonicalProject(entry.project);
     final normalizedEntry = entry.copyWith(project: project);
@@ -817,12 +754,6 @@ class WorkspaceController extends ChangeNotifier {
       return false;
     }
 
-    // The Quick log isn't visible yet, but its save can still be in flight.
-    final pending = _pendingQuickLog;
-    if (pending != null &&
-        pending.project.toLowerCase() == oldName.toLowerCase()) {
-      _pendingQuickLog = pending.copyWith(project: trimmedName);
-    }
     _projects = _projects
         .map(
           (project) => project.toLowerCase() == oldName.toLowerCase()
@@ -844,10 +775,9 @@ class WorkspaceController extends ChangeNotifier {
 
   bool deleteProject(String project) {
     if (_projects.length <= 1) return false;
-    if (_pendingQuickLog?.project.toLowerCase() == project.toLowerCase() ||
-        _entries.any(
-          (entry) => entry.project.toLowerCase() == project.toLowerCase(),
-        )) {
+    if (_entries.any(
+      (entry) => entry.project.toLowerCase() == project.toLowerCase(),
+    )) {
       return false;
     }
     _projects = _projects

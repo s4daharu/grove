@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/data/grove_repository.dart';
-import 'package:grove/models/recent_work.dart';
 import 'package:grove/models/work_entry.dart';
 import 'package:grove/screens/home_screen.dart';
 import 'package:grove/screens/insights_screen.dart';
@@ -198,7 +197,6 @@ void main() {
           suggestedCategory: _entries.first.category,
           initialDate: day,
           now: day,
-          recentWork: recentWork(_entries, day: day, today: day),
         );
       } else if (name.startsWith('editor')) {
         screen = WorkEntryEditor(

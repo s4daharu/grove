@@ -122,7 +122,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('upcoming days are viewable, not valid Quick Log targets', (
+  testWidgets('upcoming days are viewable, not valid days to log to', (
     tester,
   ) async {
     _phone(tester);
@@ -190,18 +190,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(logEntry);
     await tester.pumpAndSettle();
-    // Future imports are never offered as work to repeat.
-    expect(
-      find.descendant(of: _editor, matching: find.text(futureEntry.title)),
-      findsNothing,
-    );
-    await tester.tap(
-      find.descendant(of: _editor, matching: find.text('Previous entry')),
+    await tester.enterText(
+      find.descendant(of: _editor, matching: find.byType(TextFormField)).first,
+      'Previous entry',
     );
     await tester.pumpAndSettle();
-    expect(workspace.entries.length, 3);
-    expect(workspace.entries.first.date, yesterday);
-    expect(workspace.entries.skip(1).map((e) => e.id), ['future', 'history']);
+    await tester.tap(find.byKey(const ValueKey('save-work')));
+    await tester.pumpAndSettle();
+    expect(added.single.title, 'Previous entry');
+    expect(added.single.date, yesterday);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

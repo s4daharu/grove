@@ -98,8 +98,6 @@ class WorkEntryEditor extends StatefulWidget {
     this.suggestedCategory,
     this.isDuplicate = false,
     this.focusElapsed,
-    this.recentWork = const [],
-    this.onLogAgain,
     this.now,
     super.key,
   });
@@ -114,10 +112,6 @@ class WorkEntryEditor extends StatefulWidget {
   /// The elapsed time captured for a Focus draft, before form edits.
   final Duration? focusElapsed;
 
-  /// Work to offer for logging again. Choosing one closes the sheet without a
-  /// result and passes the entry, dated to the chosen day, to [onLogAgain].
-  final List<WorkEntry> recentWork;
-  final ValueChanged<WorkEntry>? onLogAgain;
   final DateTime? now;
 
   @override
@@ -137,13 +131,12 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
   late final TextEditingController _hoursController;
   late final TextEditingController _minutesController;
   // Imported entries can carry seconds; editing the title must not round them.
-  TextEditingController? _secondsController;
+  late final TextEditingController? _secondsController;
   late bool _editingTime;
   late final TextEditingController _noteController;
   late String _category;
   late DateTime _date;
   late String _initialForm;
-  late String _initialDraft;
   bool _allowPop = false;
   bool _confirmingDiscard = false;
   bool _newProject = false;
@@ -152,8 +145,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
 
   DateTime get _today => calendarDate(widget.now ?? DateTime.now());
 
-  /// Everything a new entry would lose. The day also applies to recent work.
-  String get _draftValue => [
+  String get _formValue => [
     _titleController.text,
     _projectController.text,
     _hoursController.text,
@@ -161,9 +153,8 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     _secondsController?.text,
     _noteController.text,
     _category,
+    _date.toIso8601String(),
   ].join('\u0000');
-
-  String get _formValue => '$_draftValue\u0000${_date.toIso8601String()}';
 
   Future<bool> _confirmDiscard() async {
     if (_confirmingDiscard) return false;
@@ -189,32 +180,6 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
   Future<void> _close() async {
     if (_formValue != _initialForm && !await _confirmDiscard()) return;
     if (mounted && !_allowPop) _pop();
-  }
-
-  Future<void> _logAgain(WorkEntry work) async {
-    if (_allowPop) return;
-    if (_draftValue != _initialDraft && !await _confirmDiscard()) return;
-    if (!mounted || _allowPop) return;
-    widget.onLogAgain?.call(work.copyWith(date: _date));
-    _pop();
-  }
-
-  /// Fills the form from recent work, to adjust it before saving.
-  void _fillFrom(WorkEntry work) {
-    HapticFeedback.selectionClick();
-    _titleController.text = work.title;
-    _projectController.text = work.project;
-    _category = workCategories.contains(work.category)
-        ? work.category
-        : _category;
-    _newProject = false;
-    final hasSeconds =
-        work.duration.inSeconds.remainder(Duration.secondsPerMinute) != 0;
-    if (hasSeconds) {
-      _secondsController ??= TextEditingController()
-        ..addListener(_onFormChanged);
-    }
-    _setDuration(work.duration);
   }
 
   bool get _isEditing => widget.entry != null && !widget.isDuplicate;
@@ -255,7 +220,6 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
     );
     _showNote = _noteController.text.isNotEmpty;
     _initialForm = _formValue;
-    _initialDraft = _draftValue;
     for (final controller in [
       _titleController,
       _projectController,
@@ -452,25 +416,6 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
             _focusBanner(theme, widget.focusElapsed!, widget.entry!.duration),
             const SizedBox(height: Space.s3),
           ],
-          if (widget.recentWork.isNotEmpty) ...[
-            _Inset(
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: Space.s2,
-                children: [
-                  Text('Log again', style: fieldLabel),
-                  Text(
-                    logTargetLabel(_date, now: _today),
-                    style: AppText.caption.copyWith(color: g.inkMuted),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: Space.s2),
-            _recentWork(twoColumns: compact),
-            const SizedBox(height: Space.s3),
-          ],
           DecoratedBox(
             decoration: BoxDecoration(
               color: g.surfaceRaised,
@@ -582,8 +527,6 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
         UnderlineInputBorder(
           borderSide: BorderSide(color: color, width: width),
         );
-    // Recent work stays visible and tappable until the user chooses to type.
-    final startsTyping = widget.entry == null && widget.recentWork.isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -598,7 +541,7 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
           child: TextFormField(
             key: _titleField,
             controller: _titleController,
-            autofocus: startsTyping,
+            autofocus: widget.entry == null,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (_) => _submit(),
@@ -623,51 +566,6 @@ class _WorkEntryEditorState extends State<WorkEntryEditor> {
                 : null,
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _recentWork({required bool twoColumns}) {
-    // Larger text needs the full width; keep the form itself within reach.
-    final shortScreen = MediaQuery.sizeOf(context).height < 700;
-    final limit = !twoColumns
-        ? 3
-        : shortScreen
-        ? 2
-        : 4;
-    final visible = widget.recentWork.take(limit).toList();
-    final target = logTargetLabel(_date, now: _today);
-    Widget tile(WorkEntry work) => _RecentWorkTile(
-      work: work,
-      target: target,
-      onTap: () => _logAgain(work),
-      onAdjust: () => _fillFrom(work),
-    );
-    if (!twoColumns) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: Space.s2,
-        children: [for (final work in visible) tile(work)],
-      );
-    }
-    return Column(
-      spacing: Space.s2,
-      children: [
-        for (var i = 0; i < visible.length; i += 2)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: Space.s2,
-              children: [
-                Expanded(child: tile(visible[i])),
-                Expanded(
-                  child: i + 1 < visible.length
-                      ? tile(visible[i + 1])
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ),
-          ),
       ],
     );
   }
@@ -1069,78 +967,6 @@ class _Block extends StatelessWidget {
       borderRadius: BorderRadius.circular(4),
     ),
   );
-}
-
-class _RecentWorkTile extends StatelessWidget {
-  const _RecentWorkTile({
-    required this.work,
-    required this.target,
-    required this.onTap,
-    required this.onAdjust,
-  });
-
-  final WorkEntry work;
-  final String target;
-  final VoidCallback onTap, onAdjust;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = Theme.of(context).grove;
-    final time = formatEntryDuration(work.duration);
-    return Semantics(
-      button: true,
-      excludeSemantics: true,
-      label:
-          'Log ${work.title}, $time, ${work.project}, ${work.category}, $target',
-      onTap: onTap,
-      onLongPressHint: 'Adjust before logging',
-      onLongPress: onAdjust,
-      child: Material(
-        color: g.brandSoft,
-        borderRadius: BorderRadius.circular(Radii.md),
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onAdjust,
-          borderRadius: BorderRadius.circular(Radii.md),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.s3,
-                vertical: Space.s2,
-              ),
-              child: Row(
-                children: [
-                  _Block(color: g.category(work.category).solid),
-                  const SizedBox(width: Space.s3),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          work.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.title3.copyWith(color: g.ink),
-                        ),
-                        Text(
-                          '$time · ${work.project}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.caption.copyWith(color: g.inkMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _MenuTile<T> extends StatelessWidget {

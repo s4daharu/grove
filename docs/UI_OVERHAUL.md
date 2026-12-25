@@ -198,6 +198,11 @@ second write on 0.4.9. No APK workflow was started.
 - The day name and total stay pinned while scrolling; the bar does not.
 - Insights and Settings layouts are not redesigned yet.
 
+## Log sheet without recent work (0.4.23)
+
+- The Log again section is removed, with its one-tap save and Undo. The sheet
+  opens ready to type. To repeat work, open an entry and choose Log again.
+
 ## Remaining release acceptance
 
 Golden fixtures contain synthetic data, not device exports. Run the Insights

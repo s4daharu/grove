@@ -5,7 +5,6 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import 'package:grove/data/grove_repository.dart';
 import 'package:grove/models/work_entry.dart';
-import 'package:grove/widgets/work_entry_editor.dart';
 import 'package:grove/main.dart';
 import 'package:grove/screens/insights_screen.dart';
 import 'package:grove/screens/timeline_screen.dart';
@@ -563,36 +562,6 @@ void main() {
       repository.snapshot?.entries?.first.title,
       'Implemented new feature',
     );
-  });
-
-  testWidgets('can log recent work again in one tap', (tester) async {
-    tester.view.physicalSize = const Size(800, 1000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    final repository = _FakeGroveRepository(
-      snapshot: WorkspaceSnapshot(
-        entries: [_entry(id: 'previous', title: 'Daily standup', daysAgo: 1)],
-        projects: ['Grove'],
-        isInitialized: true,
-      ),
-    );
-    await tester.pumpWidget(GroveApp(repository: repository));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('log-work-button')));
-    await tester.pumpAndSettle();
-    final recent = find.descendant(
-      of: find.byType(WorkEntryEditor),
-      matching: find.text('Daily standup'),
-    );
-    expect(recent, findsOneWidget);
-    await tester.tap(recent);
-    await tester.pumpAndSettle();
-
-    expect(repository.saveWorkspaceCalls, 1);
-    expect(repository.snapshot?.entries?.length, 2);
-    expect(repository.snapshot?.entries?.first.title, 'Daily standup');
   });
 
   testWidgets('restores the live timer across app restarts', (tester) async {

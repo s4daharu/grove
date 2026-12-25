@@ -448,7 +448,6 @@ class HomeScreenState extends State<HomeScreen> {
     if (calendarDate(date).isAfter(calendarDate(_effectiveNow))) return;
     await showLogWorkSheet(
       context,
-      workspace: widget.workspace,
       entries: widget.entries,
       projects: widget.projects,
       date: date,
