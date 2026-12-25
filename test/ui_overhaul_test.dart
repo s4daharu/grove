@@ -385,7 +385,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Resume'));
     await tester.pump();
     expect(workspace.isTimerRunning, isTrue);
-    await tester.tap(find.widgetWithText(FilledButton, 'Review & log'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Finish and log'));
     await tester.pumpAndSettle();
     expect(logged, isTrue);
     workspace.resetTimer();

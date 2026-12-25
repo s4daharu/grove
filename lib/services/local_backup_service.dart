@@ -38,8 +38,22 @@ class LocalBackupService {
   @visibleForTesting
   static Directory? debugDirectoryOverride;
 
+  /// Completes when every daily copy started so far has finished. Callers do
+  /// not wait for a daily copy, so a test must before it removes its files.
+  @visibleForTesting
+  static Future<void> debugDailyCopies = Future.value();
+
   /// Saves one snapshot per day, skipping when today's already exists.
-  static Future<void> runDaily(WorkspaceSnapshot snapshot) async {
+  static Future<void> runDaily(WorkspaceSnapshot snapshot) {
+    final copy = _runDaily(snapshot);
+    assert(() {
+      debugDailyCopies = Future.wait([debugDailyCopies, copy]);
+      return true;
+    }());
+    return copy;
+  }
+
+  static Future<void> _runDaily(WorkspaceSnapshot snapshot) async {
     try {
       final directory = await _directory();
       await directory.create(recursive: true);

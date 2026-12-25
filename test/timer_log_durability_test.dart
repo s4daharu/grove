@@ -74,7 +74,7 @@ Future<void> _openReview(WidgetTester tester) async {
   expect(focus, findsOneWidget);
   final logSession = find.descendant(
     of: focus,
-    matching: find.widgetWithText(FilledButton, 'Review & log'),
+    matching: find.widgetWithText(FilledButton, 'Finish and log'),
   );
   expect(logSession.hitTestable(), findsOneWidget);
   await tester.tap(logSession);

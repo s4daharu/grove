@@ -39,6 +39,7 @@ void main() {
 
   tearDown(() async {
     workspace.dispose();
+    await LocalBackupService.debugDailyCopies;
     LocalBackupService.debugDirectoryOverride = null;
     await root.delete(recursive: true);
   });

@@ -63,6 +63,8 @@ class _RunningWorkspace extends WorkspaceController {
   Duration get timerElapsed => const Duration(minutes: 12, seconds: 48);
   @override
   String get timerTitle => 'Polishing checkout';
+  @override
+  List<WorkEntry> get entries => _entries;
 }
 
 void main() {
@@ -188,7 +190,11 @@ void main() {
           entry: _entries.first,
         );
       } else if (name.startsWith('focus')) {
-        screen = FocusSessionPage(workspace: workspace, onLog: () {});
+        screen = FocusSessionPage(
+          workspace: workspace,
+          onLog: () {},
+          now: _date,
+        );
       } else if (name.startsWith('detail')) {
         screen = Builder(
           builder: (context) => TextButton(

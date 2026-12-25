@@ -213,7 +213,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           final pause = find.widgetWithText(FilledButton, 'Pause');
-          final log = find.widgetWithText(FilledButton, 'Review & log');
+          final log = find.widgetWithText(FilledButton, 'Finish and log');
           final overflow = find.byTooltip('Focus actions');
           final scroll = find
               .descendant(

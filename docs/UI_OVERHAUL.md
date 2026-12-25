@@ -173,7 +173,18 @@ second write on 0.4.9. No APK workflow was started.
   entered exactly by tapping the total, and stays exact until the slider moves.
 - The save button states the time and day. Editing keeps "Save changes".
 - The same form serves edits, Log again and the Focus review.
-- Timeline, Insights, Settings and Focus layouts are not redesigned yet.
+
+## Focus (0.4.21)
+
+- Focus is dark in both themes. The clock and this session's block are orange
+  while running and neutral when paused; "Running" or "Paused" says so too.
+- This session sits above the work logged today, each block as tall as its
+  time. Up to four entries show; beyond that, three and a combined block.
+- The day total includes the live session, unlike totals on Today and Insights.
+- The title is edited in place. Project and category open a sheet.
+- Pause and "Finish and log" stay pinned. With little height or large text they
+  follow the clock instead. Finishing still opens the Log form for review.
+- Timeline, Insights and Settings layouts are not redesigned yet.
 
 ## Remaining release acceptance
 

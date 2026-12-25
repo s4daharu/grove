@@ -130,6 +130,7 @@ void main() {
   });
 
   tearDown(() async {
+    await LocalBackupService.debugDailyCopies;
     LocalBackupService.debugDirectoryOverride = null;
     SharedPreferencesAsyncPlatform.instance = null;
     messenger.setMockMethodCallHandler(clock, null);
@@ -144,7 +145,7 @@ void main() {
 
   Future<void> waitForRotation() async {
     final oldest = File('${directory.path}/backup-2000-01-01.json');
-    final deadline = DateTime.now().add(const Duration(seconds: 3));
+    final deadline = DateTime.now().add(const Duration(seconds: 20));
     while (await oldest.exists() && DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }

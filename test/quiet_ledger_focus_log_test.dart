@@ -21,8 +21,22 @@ class _Workspace extends WorkspaceController {
   String get timerCategory => 'Planning';
   @override
   String get timerTitle => 'Write release notes';
+  bool _running = true;
+  List<WorkEntry> _logged = const [];
   @override
-  bool get isTimerRunning => true;
+  bool get isTimerRunning => _running;
+  @override
+  List<WorkEntry> get entries => _logged;
+
+  void pause() {
+    _running = false;
+    notifyListeners();
+  }
+
+  void replaceEntries(List<WorkEntry> entries) {
+    _logged = entries;
+    notifyListeners();
+  }
 
   void tick(Duration value) {
     _elapsed = value;
@@ -80,7 +94,7 @@ void main() {
       scale: 2,
     );
     expect(find.text('122:31:47'), findsOneWidget);
-    for (final label in ['Pause', 'Review & log', 'Studio · Planning']) {
+    for (final label in ['Pause', 'Finish and log', 'Studio · Planning']) {
       final control = find.text(label);
       await tester.ensureVisible(control);
       await tester.pumpAndSettle();
@@ -199,6 +213,71 @@ void main() {
   );
 
   for (final scheme in Brightness.values) {
+    testWidgets('Focus stacks this session above today only in $scheme', (
+      tester,
+    ) async {
+      final day = DateTime(2026, 12, 17);
+      WorkEntry work(int i, int minutes, {int daysAgo = 0}) => WorkEntry(
+        id: '$i',
+        title: 'Work $i',
+        project: 'Studio',
+        category: workCategories[i % workCategories.length],
+        date: DateTime(2026, 12, 17 - daysAgo, 18 - i),
+        duration: Duration(minutes: minutes),
+      );
+      final workspace = _Workspace();
+      addTearDown(workspace.dispose);
+      workspace.replaceEntries([
+        work(1, 30),
+        work(2, 90),
+        work(9, 60, daysAgo: 1),
+      ]);
+      await _phone(
+        tester,
+        scheme,
+        FocusSessionPage(workspace: workspace, onLog: () {}, now: day),
+      );
+      Color? colorOf(Finder block) =>
+          (tester
+                      .widget<Container>(
+                        find.descendant(
+                          of: block,
+                          matching: find.byType(Container),
+                        ),
+                      )
+                      .decoration!
+                  as BoxDecoration)
+              .color;
+      final session = find.byKey(const ValueKey('focus-session-block'));
+      final total = find.byKey(const ValueKey('focus-day-total'));
+      // 1h 11m running, plus 30m and 1h 30m logged today.
+      expect(tester.widget<Text>(total).data, '3h 11m');
+      expect(colorOf(session), GroveTokens.night.live);
+      expect(find.text('Work 9'), findsNothing);
+      expect(
+        tester.getTopLeft(session).dy,
+        lessThan(tester.getTopLeft(find.text('Work 1')).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text('Work 1')).dy,
+        lessThan(tester.getTopLeft(find.text('Work 2')).dy),
+      );
+
+      workspace.pause();
+      await tester.pumpAndSettle();
+      expect(find.text('Paused'), findsOneWidget);
+      expect(colorOf(session), isNot(GroveTokens.night.live));
+
+      workspace.replaceEntries([for (var i = 1; i <= 6; i++) work(i, 20)]);
+      await tester.pumpAndSettle();
+      expect(find.text('Work 3'), findsOneWidget);
+      expect(find.text('Work 4'), findsNothing);
+      expect(find.text('3 more'), findsOneWidget);
+      expect(tester.widget<Text>(total).data, '3h 11m');
+      expect(find.text('Finish and log').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('Focus uses a quiet, stable elapsed clock in $scheme', (
       tester,
     ) async {
@@ -210,14 +289,13 @@ void main() {
         FocusSessionPage(workspace: workspace, onLog: () {}),
       );
       expect(find.byType(RingProgress), findsNothing);
-      expect(find.text('Session details'), findsOneWidget);
-      expect(find.text('Elapsed time'), findsOneWidget);
-      expect(
-        tester.widget<Text>(find.text('Focus session')).style?.fontFamily,
-        'Red Hat Display',
-      );
+      final title = tester.widget<TextField>(find.byType(TextField));
+      expect(title.controller!.text, 'Write release notes');
+      expect(title.style?.fontFamily, 'Red Hat Display');
+      final running = tester.widget<Text>(find.text('Running'));
+      expect(running.style?.color, GroveTokens.night.live);
       expect(find.text('Studio · Planning'), findsOneWidget);
-      expect(find.text('Review & log').hitTestable(), findsOneWidget);
+      expect(find.text('Finish and log').hitTestable(), findsOneWidget);
       final clock = find.text('1:11:11');
       final width = tester.getSize(clock).width;
       workspace.tick(const Duration(hours: 8, minutes: 48, seconds: 48));

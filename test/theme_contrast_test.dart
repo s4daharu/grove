@@ -43,6 +43,10 @@ void main() {
       }
       for (final style in g.categories.values) {
         expect(contrast(style.ink, style.tint), greaterThanOrEqualTo(4.5));
+        // Focus labels its blocks, and is dark in both themes.
+        if (g.dark) {
+          expect(contrast(g.canvas, style.solid), greaterThanOrEqualTo(4.5));
+        }
       }
     });
     test('$name heat thresholds and deterministic project colors', () {

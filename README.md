@@ -16,7 +16,7 @@ You can log or edit work with a project, category, duration, date, and note; tra
 - Semantic light/dark palettes, bundled Red Hat Display and Inter typography, tinted category labels, and tabular duration numerals.
 - A phone dock below the scrolling content with one **Log** action. Long-press it for timer and yesterday shortcuts. The live timer sits above the dock. Tablets retain a navigation rail.
 - Today shows the week as stacked blocks, one per entry. Tap a day to see its work. A running timer adds an orange block. Phones open Settings from here.
-- Full-screen **Focus** mode with pause/resume, a **Review & log** action, and confirmed discard in the overflow menu. Tapping the mini player opens Focus rather than logging accidentally.
+- Full-screen **Focus** mode stacks the live session on top of the work logged today, with pause/resume, a **Finish and log** action, and confirmed discard in the overflow menu. Tapping the mini player opens Focus rather than logging accidentally.
 - A lazy-built Timeline with sticky day totals and a filter sheet.
 - The Log sheet offers recent work first: tap to log it again with Undo, or hold to adjust it. Below are a quarter-hour time slider with presets and exact entry, category blocks, project and day, and a keyboard-safe button that states what it will save. Unsaved changes are guarded.
 - Settings keeps everyday preferences inline, including a weekly goal of 1–168 whole hours or Off. **Projects** and **Data & backup** open separate pages. Motion honors the system reduce-animation preference.

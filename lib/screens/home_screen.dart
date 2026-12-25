@@ -611,9 +611,19 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              isRunning ? 'FOCUS · RUNNING' : 'FOCUS · PAUSED',
-              style: AppText.eyebrow.copyWith(color: g.brand),
+            Row(
+              children: [
+                if (isRunning) ...[
+                  Icon(Icons.circle, size: 9, color: g.live),
+                  const SizedBox(width: Space.s2),
+                ],
+                Expanded(
+                  child: Text(
+                    isRunning ? 'FOCUS · RUNNING' : 'FOCUS · PAUSED',
+                    style: AppText.eyebrow.copyWith(color: g.inkMuted),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 3),
             Text(

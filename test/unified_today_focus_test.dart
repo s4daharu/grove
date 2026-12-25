@@ -130,7 +130,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.widgetWithText(FilledButton, 'Review & log').hitTestable(),
+        find.widgetWithText(FilledButton, 'Finish and log').hitTestable(),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -202,10 +202,10 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('2:03:01'), findsOneWidget);
-        final context = tester.element(find.byType(FocusSessionPage));
         expect(
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-          Theme.of(context).grove.canvas,
+          GroveTokens.night.canvas,
+          reason: 'Focus is dark in both themes',
         );
         final pause = find.widgetWithText(FilledButton, 'Pause');
         await tester.scrollUntilVisible(
@@ -216,7 +216,7 @@ void main() {
         await tester.pumpAndSettle();
         for (final button in [
           pause,
-          find.widgetWithText(FilledButton, 'Review & log'),
+          find.widgetWithText(FilledButton, 'Finish and log'),
           find.byTooltip('Focus actions'),
         ]) {
           expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
