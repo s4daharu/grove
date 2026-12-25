@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/models/work_entry.dart';
 import 'package:grove/screens/insights_screen.dart';
 import 'package:grove/theme/app_theme.dart';
-import 'package:grove/widgets/animated_count.dart';
 
 void main() {
   setUpAll(() async {
@@ -18,14 +17,13 @@ void main() {
   });
 
   for (final scale in [1.0, 2.0]) {
-    testWidgets('weekly duration uses the available width at $scale× text', (
+    testWidgets('the conclusion is never cut off at $scale× text', (
       tester,
     ) async {
       tester.view.physicalSize = Size(scale == 1 ? 360 : 320, 720);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final now = DateTime(2026, 11, 12, 12);
-      const durationText = '2h 15m';
       await tester.pumpWidget(
         MaterialApp(
           theme: buildAppTheme(),
@@ -56,22 +54,24 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final duration = find.descendant(
-        of: find.byType(AnimatedCount),
-        matching: find.text(durationText),
+      final conclusion = find.text('2h 15m logged this week');
+      expect(conclusion, findsOneWidget);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: conclusion, matching: find.byType(RichText)),
       );
-      expect(duration, findsOneWidget);
+      expect(paragraph.didExceedMaxLines, isFalse);
       if (scale == 1) {
-        final paragraph = tester.renderObject<RenderParagraph>(
-          find.descendant(of: duration, matching: find.byType(RichText)),
-        );
         final painter = TextPainter(
           text: paragraph.text,
           textDirection: paragraph.textDirection,
           textScaler: paragraph.textScaler,
         )..layout(maxWidth: paragraph.size.width);
         addTearDown(painter.dispose);
-        expect(painter.computeLineMetrics(), hasLength(1));
+        expect(
+          painter.computeLineMetrics().length,
+          lessThanOrEqualTo(2),
+          reason: 'The chart should stay on the first screen',
+        );
       }
       expect(find.text('6% of 40h goal'), findsOneWidget);
       expect(tester.takeException(), isNull);

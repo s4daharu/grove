@@ -195,6 +195,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final month = find.widgetWithText(FilledButton, 'Month');
+    await tester.ensureVisible(month);
+    await tester.pumpAndSettle();
+    await tester.tap(month);
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('month-day-2025-3-31')), findsOneWidget);
   });
 

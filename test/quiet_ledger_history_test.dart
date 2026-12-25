@@ -102,10 +102,9 @@ void main() {
         bar.size!.height,
     ];
     final days = heights(find.byKey(const Key('weekly-chart-plot')));
-    expect(days, hasLength(7));
-    expect(days[0], 0);
-    expect(days[2], greaterThan(0));
-    expect(days[3], closeTo(2 * days[2], 0.001));
+    expect(days, hasLength(2), reason: 'Empty days have no block');
+    expect(days[0], greaterThan(0));
+    expect(days[1], closeTo(2 * days[0], 0.001));
     final weeks = heights(find.bySemanticsLabel(RegExp('Last four weeks:')));
     expect(weeks, hasLength(4));
     expect(weeks.take(2), [0, 0]);
@@ -164,7 +163,7 @@ void main() {
       expect(progress.semanticsLabel, 'Weekly goal progress');
       expect(find.text('113% of 2h goal'), findsOneWidget);
       expect(
-        tester.widget<Text>(find.text('Daily rhythm')).style?.fontFamily,
+        tester.widget<Text>(find.text('Where time went')).style?.fontFamily,
         'Red Hat Display',
       );
       expect(

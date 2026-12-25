@@ -78,15 +78,17 @@ void main() {
               widget.semanticsLabel == 'Weekly goal progress',
         ),
       );
-      final tokens = Theme.of(tester.element(find.text('THIS WEEK'))).grove;
+      final tokens = Theme.of(
+        tester.element(find.byType(InsightsScreen)),
+      ).grove;
       expect(progress.value, .1);
       expect(progress.color, tokens.brand);
       expect(find.text('10% of 40h goal'), findsOneWidget);
-      expect(find.text('4h'), findsWidgets);
+      expect(find.text('4h in 2 entries'), findsOneWidget);
     });
   }
 
-  testWidgets('daily rhythm shows readable days and a real hours scale', (
+  testWidgets('the week chart shows readable days on one true scale', (
     tester,
   ) async {
     final selected = <(DateTime?, DateTime?)>[];
@@ -101,19 +103,12 @@ void main() {
       );
 
       final plot = find.byKey(const Key('weekly-chart-plot'));
-      expect(find.text('Hours logged'), findsOneWidget);
       final sunday = find.descendant(of: plot, matching: find.text('Sun'));
       final monday = find.descendant(of: plot, matching: find.text('Mon'));
       expect(
         tester.getCenter(sunday).dx,
         lessThan(tester.getCenter(monday).dx),
       );
-      for (final tick in ['0h', '1h', '2h', '3h']) {
-        expect(
-          find.descendant(of: plot, matching: find.text(tick)),
-          findsWidgets,
-        );
-      }
       final loggedSunday = find.descendant(
         of: plot,
         matching: find.bySemanticsLabel(RegExp(r'Sunday.*November 8')),
@@ -126,7 +121,10 @@ void main() {
       Size barSize(Finder day) => tester.getSize(
         find.descendant(of: day, matching: find.byType(AnimatedContainer)),
       );
-      expect(barSize(loggedSunday).height, 2 * barSize(loggedMonday).height);
+      expect(
+        barSize(loggedSunday).height,
+        closeTo(2 * barSize(loggedMonday).height, .001),
+      );
       await tester.tap(loggedSunday);
       expect(selected, [(DateTime(2026, 11, 8), DateTime(2026, 11, 8))]);
       final laterSaturday = find.descendant(
@@ -154,8 +152,12 @@ void main() {
       onFilter: ({category, project, from, through}) =>
           selected.add((project, from, through)),
     );
-    await tester.scrollUntilVisible(find.text('Project').hitTestable(), 170);
-    await tester.tap(find.text('Project').hitTestable());
+    final grouping = find.text('By category');
+    await tester.ensureVisible(grouping);
+    await tester.pumpAndSettle();
+    await tester.tap(grouping);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('By project'));
     await tester.pumpAndSettle();
     final label = find.text(_longProject).hitTestable();
     await tester.scrollUntilVisible(label, 140);

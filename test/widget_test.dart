@@ -470,7 +470,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.text('Category'),
+      find.text('By category'),
       300,
       scrollable: find
           .descendant(
@@ -479,10 +479,9 @@ void main() {
           )
           .first,
     );
-    expect(find.text('Category'), findsOneWidget);
-    expect(find.text('Project'), findsOneWidget);
-
-    await tester.tap(find.text('Project'));
+    await tester.tap(find.text('By category'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('By project'));
     await tester.pumpAndSettle();
 
     expect(find.text('Grove'), findsWidgets);
@@ -507,7 +506,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.text('Activity heatmap'),
+      find.text('Last 12 weeks'),
       300,
       scrollable: find
           .descendant(
@@ -516,9 +515,9 @@ void main() {
           )
           .first,
     );
-    await tester.ensureVisible(find.text('Activity heatmap'));
+    await tester.ensureVisible(find.text('Last 12 weeks'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Activity heatmap'));
+    await tester.tap(find.text('Last 12 weeks'));
     await tester.pumpAndSettle();
 
     expect(find.text('Activity'), findsOneWidget);
@@ -633,7 +632,11 @@ void main() {
     await tester.tap(find.byIcon(Icons.bar_chart_outlined));
     await tester.pumpAndSettle();
 
-    expect(find.text('Month view'), findsOneWidget);
+    final month = find.widgetWithText(FilledButton, 'Month');
+    await tester.ensureVisible(month);
+    await tester.pumpAndSettle();
+    await tester.tap(month);
+    await tester.pumpAndSettle();
     expect(find.text('${monthName(now.month)} ${now.year}'), findsOneWidget);
     expect(find.text('1 active day · 1h'), findsOneWidget);
 

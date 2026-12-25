@@ -32,10 +32,13 @@ void main() {
     await tester.ensureVisible(weekLink);
     await tester.tap(weekLink);
     await tester.pumpAndSettle();
-    expect(find.text('THIS WEEK').hitTestable(), findsOneWidget);
+    expect(
+      find.text('Nothing logged yet this week').hitTestable(),
+      findsOneWidget,
+    );
     await tester.tap(find.byTooltip('Previous week'));
     await tester.pumpAndSettle();
-    expect(find.text('WEEK TOTAL').hitTestable(), findsOneWidget);
+    expect(find.text('Nothing logged this week').hitTestable(), findsOneWidget);
 
     final view = find.descendant(
       of: find.byType(InsightsScreen),
@@ -43,7 +46,7 @@ void main() {
     );
     await tester.drag(view, const Offset(0, -560));
     await tester.pumpAndSettle();
-    expect(find.text('WEEK TOTAL').hitTestable(), findsNothing);
+    expect(find.text('Nothing logged this week').hitTestable(), findsNothing);
 
     await tester.tap(find.byIcon(Icons.home_outlined));
     await tester.pumpAndSettle();
@@ -60,12 +63,15 @@ void main() {
           .onPressed,
       isNotNull,
     );
-    expect(find.text('WEEK TOTAL').hitTestable(), findsNothing);
+    expect(find.text('Nothing logged this week').hitTestable(), findsNothing);
     await tester.tap(find.byIcon(Icons.home_outlined));
     await tester.pumpAndSettle();
     await tester.tap(weekLink);
     await tester.pumpAndSettle();
-    expect(find.text('THIS WEEK').hitTestable(), findsOneWidget);
+    expect(
+      find.text('Nothing logged yet this week').hitTestable(),
+      findsOneWidget,
+    );
     expect(
       tester
           .widget<IconButton>(

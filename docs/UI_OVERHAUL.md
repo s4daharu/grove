@@ -196,12 +196,24 @@ second write on 0.4.9. No APK workflow was started.
 - Rows match Today: a block sized by time, with actions in the detail sheet and
   swipes. The connecting line and overflow menu are gone.
 - The day name and total stay pinned while scrolling; the bar does not.
-- Insights and Settings layouts are not redesigned yet.
 
 ## Log sheet without recent work (0.4.23)
 
 - The Log again section is removed, with its one-tap save and Undo. The sheet
   opens ready to type. To repeat work, open an entry and choose Log again.
+
+## Insights (0.4.24)
+
+- The screen opens with its conclusion, such as "2h 20m ahead of last week", and
+  the figures behind it. The comparison counts completed days only; today's time
+  is added as "with today". With nothing to compare, it states the week's total.
+- The chart stacks each day by category or project, whichever the breakdown
+  below uses, in the same colors. Six hours fill it unless a longer day rescales
+  the week. The breakdown bars replace the ring chart.
+- Goal, total, average and busiest day follow as "The week in numbers", then the
+  four-week trend and the weekday pattern.
+- The month calendar and the last 12 weeks open as sheets from two buttons.
+- The Settings layout is not redesigned yet.
 
 ## Remaining release acceptance
 
