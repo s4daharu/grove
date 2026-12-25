@@ -63,10 +63,95 @@ class _RunningWorkspace extends WorkspaceController {
   @override
   String get timerTitle => 'Polishing checkout';
   @override
+  String get timerProject => 'Grove';
+  @override
+  List<String> get projects => const ['Grove', 'Client work'];
+  @override
   List<WorkEntry> get entries => _entries;
 }
 
+HomeScreen _tabletHome(
+  WorkspaceController workspace, {
+  List<WorkEntry> entries = const [],
+}) => HomeScreen(
+  workspace: workspace,
+  entries: entries,
+  projects: const ['Grove', 'Client work'],
+  weekStartsMonday: true,
+  weeklyGoalHours: 40,
+  now: _date,
+  onAddEntry: (_) {},
+  onEditEntry: (_) {},
+  onDeleteEntry: (_) {},
+);
+
 void main() {
+  for (final name in [
+    'tablet_running',
+    'tablet_running_dark',
+    'tablet_empty',
+  ]) {
+    testWidgets('$name golden', (tester) async {
+      tester.view.physicalSize = const Size(800, 820);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final running = name.contains('running');
+      final workspace = running
+          ? _RunningWorkspace()
+          : WorkspaceController(repository: InMemoryGroveRepository());
+      addTearDown(workspace.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(
+            brightness: name.endsWith('_dark')
+                ? Brightness.dark
+                : Brightness.light,
+          ),
+          home: Scaffold(
+            body: _tabletHome(
+              workspace,
+              entries: running ? _entries : const [],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(HomeScreen),
+        matchesGoldenFile('goldens/$name.png'),
+      );
+    });
+  }
+
+  testWidgets('the tablet timer card fits narrow columns at 200% text', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final workspace = _RunningWorkspace();
+    addTearDown(workspace.dispose);
+    for (final size in const [Size(600, 960), Size(860, 700)]) {
+      tester.view.physicalSize = size;
+      for (final entries in [_entries, const <WorkEntry>[]]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildAppTheme(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: Scaffold(body: _tabletHome(workspace, entries: entries)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size');
+      }
+    }
+  });
+
   setUpAll(() async {
     await (FontLoader(
       'Inter',

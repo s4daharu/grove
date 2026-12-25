@@ -236,6 +236,16 @@ the Timeline day bars (0.4.22). Each screen had grown its own layout.
   weeks by swipe or arrow and never moves past the current one.
 - The Log sheet is tighter, so Add a note shows on a 360 × 720 screen.
 
+## Follow-up (0.4.26)
+
+- Insights puts this week and last week side by side, then says which days both
+  cover and how much of today is left out. This replaces the 0.4.24 sentence.
+- A day without work is one row. Phones point to the dock's Log button instead
+  of repeating it; tablets keep a Log entry button.
+- Tablets use the phone's Start focus button and running timer card. The card
+  also edits the title, category and project in place, so starting a session
+  there does not leave Today.
+
 ## Remaining release acceptance
 
 Golden fixtures contain synthetic data, not device exports. Run the Insights

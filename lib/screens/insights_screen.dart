@@ -602,14 +602,16 @@ class _Conclusion extends StatelessWidget {
             '${isCurrentWeek ? ' this week' : ''}';
   }
 
-  String get _explanation {
+  /// What the figures cover, or what to say when there are none.
+  String? get _note {
     final comparison = summary.comparison;
     final lastDay = comparison?.lastDay;
-    final by = lastDay == null ? '' : ' by ${weekdayName(lastDay.weekday)}';
+    final through = lastDay == null ? null : weekdayName(lastDay.weekday);
     final previous = comparison?.previousMinutes ?? 0;
     if (summary.totalMinutes == 0) {
       if (previous == 0) return 'Your work shows up here as you log it.';
       final before = isCurrentWeek ? 'Last week' : 'The week before';
+      final by = through == null ? '' : ' by $through';
       return '$before had ${_formatMinutes(previous)}$by.';
     }
     if (_comparedHeadline == null) {
@@ -618,13 +620,10 @@ class _Conclusion extends StatelessWidget {
       return '$entryCount ${entryCount == 1 ? 'entry' : 'entries'} on '
           '$days ${days == 1 ? 'day' : 'days'}.';
     }
-    final figures =
-        '${_formatMinutes(comparison!.minutes)}$by, against '
-        '${_formatMinutes(previous)}.';
-    final includesToday = summary.totalMinutes != comparison.minutes;
-    return includesToday
-        ? '$figures ${_formatMinutes(summary.totalMinutes)} with today.'
-        : figures;
+    if (through == null) return null;
+    final today = summary.totalMinutes - comparison!.minutes;
+    return 'Both through $through.'
+        '${today > 0 ? " Today's ${_formatMinutes(today)} isn't counted yet." : ''}';
   }
 
   @override
@@ -641,11 +640,71 @@ class _Conclusion extends StatelessWidget {
             style: AppText.ledgerSection.copyWith(color: g.ink, fontSize: 22),
           ),
         ),
-        const SizedBox(height: Space.s1),
-        Text(_explanation, style: AppText.caption.copyWith(color: g.inkMuted)),
+        if (_comparedHeadline != null && summary.totalMinutes > 0) ...[
+          const SizedBox(height: Space.s3),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: Space.s4,
+            children: [
+              Expanded(
+                child: _Figure(
+                  label: isCurrentWeek ? 'This week' : 'Week total',
+                  minutes: summary.comparison!.minutes,
+                  color: g.ink,
+                ),
+              ),
+              Expanded(
+                child: _Figure(
+                  label: isCurrentWeek ? 'Last week' : 'Week before',
+                  minutes: summary.comparison!.previousMinutes,
+                  color: g.inkMuted,
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (_note case final note?) ...[
+          const SizedBox(height: Space.s1),
+          Text(note, style: AppText.caption.copyWith(color: g.inkMuted)),
+        ],
       ],
     );
   }
+}
+
+/// One side of the week comparison.
+class _Figure extends StatelessWidget {
+  const _Figure({
+    required this.label,
+    required this.minutes,
+    required this.color,
+  });
+
+  final String label;
+  final int minutes;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: AppText.caption.copyWith(
+            color: Theme.of(context).grove.inkMuted,
+          ),
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            _formatMinutes(minutes),
+            style: AppText.ledgerSection.copyWith(color: color, fontSize: 24),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _WeekdayPattern extends StatelessWidget {

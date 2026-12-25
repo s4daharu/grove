@@ -16,7 +16,6 @@ import '../widgets/ui/grove_card.dart';
 import '../widgets/ui/category_pill.dart';
 import '../widgets/ui/chip_row.dart';
 import '../widgets/ui/project_picker.dart';
-import '../widgets/ui/empty_state.dart';
 import 'focus_session_page.dart';
 import '../widgets/log_work_sheet.dart';
 import '../widgets/work_entry_editor.dart';
@@ -202,7 +201,7 @@ class HomeScreenState extends State<HomeScreen> {
       onStartFocus: _startFocus,
     );
     // A button sits beside the day's total. The full timer needs its own card.
-    final timerFitsSummary = compact && (hasSharedPlayer || !_hasActiveTimer);
+    final timerFitsSummary = hasSharedPlayer || !_hasActiveTimer;
     final timerLeads =
         leadWithActiveActions || (showLeadActions && needsEarlyActions);
     final overview = <Widget>[
@@ -300,8 +299,7 @@ class HomeScreenState extends State<HomeScreen> {
                 target: target,
                 today: today,
                 compact: compact,
-                showLogAction:
-                    canLogForDay && !(showLeadActions && needsEarlyActions),
+                canLog: canLogForDay,
               )
             : Column(
                 key: ValueKey('home-entries-${target.toIso8601String()}'),
@@ -392,21 +390,19 @@ class HomeScreenState extends State<HomeScreen> {
     required DateTime target,
     required DateTime today,
     required bool compact,
-    required bool showLogAction,
+    required bool canLog,
   }) {
     return _EmptyEntries(
       key: ValueKey('home-empty-${target.toIso8601String()}'),
-      label: target == today
+      label: !canLog
+          ? 'No work recorded for ${shortDayLabel(target, now: today)}.'
+          : compact
+          ? 'Tap + to log work.'
+          : target == today
           ? 'Start with the work you finished today.'
-          : 'No work recorded for ${shortDayLabel(target, now: today)}.',
-      onLog: showLogAction ? () => _logWork(target) : null,
-      // The phone summary already has the timer button.
-      onStartTimer: compact
-          ? null
-          : () {
-              HapticFeedback.lightImpact();
-              widget.workspace.startTimer();
-            },
+          : 'Add the work you finished that day.',
+      // The dock's Log button is always in reach on phones.
+      onLog: canLog && !compact ? () => _logWork(target) : null,
     );
   }
 
@@ -505,7 +501,6 @@ class _LiveFocusTimer extends StatefulWidget {
 }
 
 class _LiveFocusTimerState extends State<_LiveFocusTimer> {
-  bool _isExpanded = false;
   late TextEditingController _titleController;
   late TextEditingController _projectController;
   final _projectFocus = FocusNode();
@@ -515,7 +510,6 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
   @override
   void initState() {
     super.initState();
-    _isExpanded = _workspace.hasTimerActive;
     _titleController = TextEditingController(text: _workspace.timerTitle);
     _projectController = TextEditingController(text: _workspace.timerProject);
     _workspace.addListener(_onWorkspaceChanged);
@@ -558,7 +552,6 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
   void _start() {
     HapticFeedback.lightImpact();
     _workspace.startTimer();
-    if (!widget.compact) setState(() => _isExpanded = true);
   }
 
   void _pause() {
@@ -586,7 +579,8 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
         message: 'Start Timer',
         child: FilledButton.icon(
           style: _softButton(g),
-          onPressed: widget.onStartFocus,
+          // Wide screens have room to name the session on its card.
+          onPressed: widget.compact ? widget.onStartFocus : _start,
           icon: const Icon(Icons.play_arrow_rounded),
           label: const Text('Start focus'),
         ),
@@ -613,26 +607,7 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                if (isRunning) ...[
-                  Icon(Icons.circle, size: 9, color: g.live),
-                  const SizedBox(width: Space.s2),
-                ],
-                Expanded(
-                  child: Text(
-                    isRunning ? 'FOCUS · RUNNING' : 'FOCUS · PAUSED',
-                    style: AppText.eyebrow.copyWith(color: g.inkMuted),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Text(
-              formatLiveTimer(elapsed),
-              style: (largeText ? AppText.numeralL : AppText.numeralXL)
-                  .copyWith(color: g.ink),
-            ),
+            _clock(g, isRunning, elapsed, largeText),
             if (title.isNotEmpty)
               Text(
                 title,
@@ -647,41 +622,72 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
               style: AppText.caption.copyWith(color: g.inkMuted),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                FilledButton.icon(
-                  style: _compactPrimaryButton(g),
-                  onPressed: isRunning ? _pause : _start,
-                  icon: Icon(
-                    isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  ),
-                  label: Text(isRunning ? 'Pause' : 'Resume'),
-                ),
-                OutlinedButton(
-                  style: _compactSecondaryButton(context),
-                  onPressed: _workspace.isReviewingTimerLog
-                      ? null
-                      : _logSession,
-                  child: const Text('Log'),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: g.brand,
-                    minimumSize: const Size(48, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                  ),
-                  onPressed: _openFocus,
-                  child: const Text('Open Focus'),
-                ),
-              ],
-            ),
+            _actions(g, isRunning),
           ],
         ),
       ),
     );
   }
+
+  /// The state and time that head the active timer at every width.
+  Widget _clock(
+    GroveTokens g,
+    bool isRunning,
+    Duration elapsed,
+    bool largeText,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          if (isRunning) ...[
+            Icon(Icons.circle, size: 9, color: g.live),
+            const SizedBox(width: Space.s2),
+          ],
+          Expanded(
+            child: Text(
+              isRunning ? 'FOCUS · RUNNING' : 'FOCUS · PAUSED',
+              style: AppText.eyebrow.copyWith(color: g.inkMuted),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 3),
+      Text(
+        formatLiveTimer(elapsed),
+        style: (largeText ? AppText.numeralL : AppText.numeralXL).copyWith(
+          color: g.ink,
+        ),
+      ),
+    ],
+  );
+
+  Widget _actions(GroveTokens g, bool isRunning) => Wrap(
+    spacing: 6,
+    runSpacing: 4,
+    children: [
+      FilledButton.icon(
+        style: _compactPrimaryButton(g),
+        onPressed: isRunning ? _pause : _start,
+        icon: Icon(isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded),
+        label: Text(isRunning ? 'Pause' : 'Resume'),
+      ),
+      OutlinedButton(
+        style: _compactSecondaryButton(context),
+        onPressed: _workspace.isReviewingTimerLog ? null : _logSession,
+        child: const Text('Log'),
+      ),
+      TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: g.brand,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+        ),
+        onPressed: _openFocus,
+        child: const Text('Open Focus'),
+      ),
+    ],
+  );
 
   void _openFocus() => unawaited(
     showFocusSession(context, workspace: _workspace, onLog: _logSession),
@@ -689,192 +695,67 @@ class _LiveFocusTimerState extends State<_LiveFocusTimer> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final isRunning = _workspace.isTimerRunning;
     final elapsed = _workspace.timerElapsed;
-    if (widget.compact) {
+    if (widget.compact || !_workspace.hasTimerActive) {
       return _buildCompactTimer(context, isRunning, elapsed);
     }
-    final hasElapsed = elapsed > Duration.zero;
+    final g = Theme.of(context).grove;
+    final largeText = MediaQuery.textScalerOf(context).scale(13) >= 20;
     final category = workCategories.contains(_workspace.timerCategory)
         ? _workspace.timerCategory
         : workCategories.first;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.grove.surfaceRaised,
-        borderRadius: BorderRadius.circular(Radii.lg),
-      ),
+    return GroveCard(
+      key: const ValueKey('editorial-active-timer'),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            onTap: () => setState(() => _isExpanded = !_isExpanded),
-            borderRadius: BorderRadius.circular(Radii.lg),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: isRunning
-                          ? theme.grove.brandSoft
-                          : theme.appForestLight,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      isRunning ? Icons.timer_rounded : Icons.timer_outlined,
-                      size: 20,
-                      color: isRunning ? theme.grove.brand : theme.appForest,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Live Tracker',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontSize: 14,
-                          ),
-                        ),
-                        Text(
-                          isRunning
-                              ? 'Tracking active session...'
-                              : hasElapsed
-                              ? 'Session paused'
-                              : 'Track work in real-time',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    formatLiveTimer(elapsed),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: isRunning ? theme.appForest : theme.appInk,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  if (_workspace.hasTimerActive)
-                    IconButton(
-                      tooltip: 'Focus',
-                      onPressed: () => showFocusSession(
-                        context,
-                        workspace: _workspace,
-                        onLog: _logSession,
-                      ),
-                      icon: const Icon(Icons.open_in_full_rounded, size: 20),
-                    )
-                  else
-                    IconButton(
-                      tooltip: 'Start Timer',
-                      onPressed: _start,
-                      icon: const Icon(Icons.play_arrow_rounded),
-                    ),
-                ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _clock(g, isRunning, elapsed, largeText)),
+              IconButton(
+                tooltip: 'Reset timer',
+                onPressed: _reset,
+                icon: const Icon(Icons.refresh_rounded),
               ),
+            ],
+          ),
+          const SizedBox(height: Space.s3),
+          TextField(
+            controller: _titleController,
+            onChanged: (value) => _workspace.updateTimerDetails(title: value),
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              hintText: 'What are you working on?',
+              isDense: true,
             ),
           ),
-          if (_isExpanded || hasElapsed) ...[
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: _titleController,
-                    onChanged: (value) =>
-                        _workspace.updateTimerDetails(title: value),
-                    decoration: const InputDecoration(
-                      hintText: 'What are you working on right now?',
-                      isDense: true,
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  ChipRow(
-                    selectedIndex: workCategories.indexOf(category),
-                    children: [
-                      for (final name in workCategories)
-                        CategoryPill(
-                          category: name,
-                          selected: category == name,
-                          onTap: () =>
-                              _workspace.updateTimerDetails(category: name),
-                        ),
-                    ],
-                  ),
-                  ProjectPicker(
-                    projects: _workspace.projects,
-                    controller: _projectController,
-                    focusNode: _projectFocus,
-                    onChanged: (value) {
-                      if (value.trim().isNotEmpty) {
-                        _workspace.updateTimerDetails(project: value);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (!isRunning)
-                        FilledButton.icon(
-                          onPressed: _start,
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          label: Text(hasElapsed ? 'Resume' : 'Start Timer'),
-                        )
-                      else
-                        FilledButton.tonalIcon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Theme.of(context).grove.brandSoft,
-                            foregroundColor: Theme.of(context).grove.brand,
-                          ),
-                          onPressed: _pause,
-                          icon: const Icon(Icons.pause_rounded),
-                          label: const Text('Pause'),
-                        ),
-                      if (hasElapsed) ...[
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            IconButton.outlined(
-                              onPressed: _reset,
-                              tooltip: 'Reset timer',
-                              icon: const Icon(Icons.refresh_rounded),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: FilledButton.icon(
-                                onPressed: _logSession,
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: theme.grove.brandFill,
-                                  foregroundColor: theme.grove.onBrandFill,
-                                ),
-                                icon: const Icon(Icons.check_rounded),
-                                label: const Text('Log'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
+          const SizedBox(height: Space.s3),
+          ChipRow(
+            selectedIndex: workCategories.indexOf(category),
+            children: [
+              for (final name in workCategories)
+                CategoryPill(
+                  category: name,
+                  selected: category == name,
+                  onTap: () => _workspace.updateTimerDetails(category: name),
+                ),
+            ],
+          ),
+          ProjectPicker(
+            projects: _workspace.projects,
+            controller: _projectController,
+            focusNode: _projectFocus,
+            onChanged: (value) {
+              if (value.trim().isNotEmpty) {
+                _workspace.updateTimerDetails(project: value);
+              }
+            },
+          ),
+          const SizedBox(height: Space.s3),
+          _actions(g, isRunning),
         ],
       ),
     );
@@ -1121,48 +1002,51 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
+/// A day without work, in one row the size of an entry.
 class _EmptyEntries extends StatelessWidget {
-  const _EmptyEntries({
-    this.label = 'Start with the work you finished today.',
-    required this.onLog,
-    required this.onStartTimer,
-    super.key,
-  });
+  const _EmptyEntries({required this.label, required this.onLog, super.key});
 
   final String label;
   final VoidCallback? onLog;
-  final VoidCallback? onStartTimer;
 
   @override
   Widget build(BuildContext context) {
+    final g = Theme.of(context).grove;
     return GroveCard(
-      padding: EdgeInsets.zero,
-      child: SizedBox(
-        width: double.infinity,
-        child: EmptyState(
-          icon: Icons.edit_note_rounded,
-          title: 'Nothing logged yet',
-          body: label,
-          secondaryAction: onStartTimer == null
-              ? null
-              : FilledButton.tonalIcon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).grove.brandSoft,
-                    foregroundColor: Theme.of(context).grove.brand,
-                  ),
-                  onPressed: onStartTimer,
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text('Start timer'),
+      child: Row(
+        spacing: Space.s3,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: g.brandSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(Icons.edit_note_rounded, size: 22, color: g.brand),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Nothing logged yet',
+                  style: AppText.title3.copyWith(color: g.ink),
                 ),
-          action: onLog == null
-              ? null
-              : FilledButton.icon(
-                  key: const ValueKey('editorial-first-log'),
-                  onPressed: onLog,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Log entry'),
-                ),
-        ),
+                const SizedBox(height: 2),
+                Text(label, style: AppText.caption.copyWith(color: g.inkMuted)),
+              ],
+            ),
+          ),
+          if (onLog != null)
+            FilledButton.icon(
+              key: const ValueKey('editorial-first-log'),
+              style: _compactPrimaryButton(g),
+              onPressed: onLog,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Log entry'),
+            ),
+        ],
       ),
     );
   }

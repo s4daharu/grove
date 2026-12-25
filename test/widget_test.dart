@@ -422,12 +422,8 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    expect(find.text('Live Tracker'), findsOneWidget);
-    await tester.tap(find.text('Live Tracker'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Start Timer'), findsOneWidget);
-    await tester.tap(find.text('Start Timer'));
+    expect(find.text('Start focus'), findsOneWidget);
+    await tester.tap(find.text('Start focus'));
     await tester.pump(const Duration(seconds: 2));
 
     expect(find.text('Pause'), findsOneWidget);
@@ -581,12 +577,10 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Live Tracker'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Start Timer'));
+    await tester.tap(find.text('Start focus'));
     await tester.pump(const Duration(seconds: 2));
 
-    expect(find.text('Tracking active session...'), findsOneWidget);
+    expect(find.text('FOCUS · RUNNING'), findsOneWidget);
 
     // Simulate the process being killed and the app opened again.
     await tester.pumpWidget(const SizedBox.shrink());
@@ -595,7 +589,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Tracking active session...'), findsOneWidget);
+    expect(find.text('FOCUS · RUNNING'), findsOneWidget);
 
     // Pausing is persisted too, so the session returns paused.
     await tester.tap(find.text('Pause'));
@@ -606,7 +600,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Session paused'), findsOneWidget);
+    expect(find.text('FOCUS · PAUSED'), findsOneWidget);
     expect(find.text('Resume'), findsOneWidget);
   });
 
@@ -718,9 +712,7 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Live Tracker'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Start Timer'));
+    await tester.tap(find.text('Start focus'));
     await tester.pump(const Duration(seconds: 1));
 
     final running = (await LiveTimerStore.read())!;

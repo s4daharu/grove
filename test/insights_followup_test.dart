@@ -68,8 +68,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('1h ahead of last week'), findsOneWidget);
+      final semantics = tester.ensureSemantics();
+      for (final figure in ['This week\n3h', 'Last week\n2h']) {
+        expect(find.bySemanticsLabel(figure), findsOneWidget);
+      }
+      semantics.dispose();
       expect(
-        find.text('3h by Tuesday, against 2h. 11h 20m with today.'),
+        find.text("Both through Tuesday. Today's 8h 20m isn't counted yet."),
         findsOneWidget,
       );
       expect(find.text('Wednesday, 8h 20m'), findsOneWidget);
@@ -81,7 +86,9 @@ void main() {
       expect(find.text('Mar 2 – 8'), findsOneWidget);
       expect(find.text('55% of current 40h goal'), findsOneWidget);
       expect(find.text('11h more than the week before'), findsOneWidget);
-      expect(find.text('22h, against 11h.'), findsOneWidget);
+      expect(find.text('Week total'), findsOneWidget);
+      expect(find.text('Week before'), findsOneWidget);
+      expect(find.textContaining('Both through'), findsNothing);
       expect(find.text('Completed-week average 8h 15m'), findsOneWidget);
       await tester.tap(find.byTooltip('Next week'));
       await tester.pumpAndSettle();
@@ -136,7 +143,7 @@ void main() {
     expect(find.text('Mar 2 – 8'), findsOneWidget);
     expect(find.text('30m ahead of last week'), findsOneWidget);
     expect(
-      find.text('1h by Saturday, against 30m. 6h with today.'),
+      find.text("Both through Saturday. Today's 5h isn't counted yet."),
       findsOneWidget,
     );
   });
@@ -275,12 +282,12 @@ void main() {
     await expectConclusion(
       [lastWeek, _entry('Build', 60, day: DateTime(2026, 3, 10))],
       'Level with last week',
-      '1h by Tuesday, against 1h.',
+      'Both through Tuesday.',
     );
     await expectConclusion(
       [lastWeek, _entry('Build', 45, day: DateTime(2026, 3, 9))],
       '15m behind last week',
-      '45m by Tuesday, against 1h.',
+      'Both through Tuesday.',
     );
   });
 

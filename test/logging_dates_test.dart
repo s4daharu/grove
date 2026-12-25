@@ -125,7 +125,9 @@ void main() {
   testWidgets('upcoming days are viewable, not valid days to log to', (
     tester,
   ) async {
+    // Tablets keep a Log entry button on an empty day; phones use the dock.
     _phone(tester);
+    tester.view.physicalSize = const Size(800, 1000);
     final today = DateTime(2026, 6, 17);
     final upcoming = DateTime(2026, 6, 18);
     final upcomingEmpty = DateTime(2026, 6, 19);

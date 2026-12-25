@@ -243,6 +243,9 @@ void main() {
     expect(find.text('Week of Dec 7'), findsOneWidget);
     expect(find.text('20h under goal'), findsOneWidget);
     expect(find.byType(WorkEntryTile), findsNothing);
+    // The dock's Log button is the one way to log here, so none repeats it.
+    expect(find.text('Tap + to log work.'), findsOneWidget);
+    expect(find.text('Log entry'), findsNothing);
 
     await tester.fling(find.byType(WeekStrip), const Offset(200, 0), 800);
     await tester.pumpAndSettle();
