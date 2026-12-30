@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/data/grove_repository.dart';
 import 'package:grove/main.dart';
 import 'package:grove/models/work_entry.dart';
-import 'package:grove/screens/home_screen.dart';
+import 'package:grove/screens/app_shell.dart';
 import 'package:grove/widgets/timer_mini_player.dart';
 import 'package:grove/widgets/ui/grove_nav_bar.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -98,7 +98,7 @@ void main() {
         gesture: gesture,
       );
       final workspace = tester
-          .widget<HomeScreen>(find.byType(HomeScreen))
+          .widget<AppShell>(find.byType(AppShell))
           .workspace;
 
       Future<void> checkTab(int index, {required bool active}) async {
@@ -135,9 +135,6 @@ void main() {
         await _scrollToEnd(tester);
         // The final gutter is for the content, not a second copy of the dock.
         if (index == 0) {
-          final list = tester.widget<ListView>(find.byType(ListView).first);
-          expect(list.padding!.resolve(TextDirection.ltr).bottom, 24);
-        } else if (index == 1) {
           final footers = tester.widgetList<SliverToBoxAdapter>(
             find.byType(SliverToBoxAdapter),
           );
@@ -156,13 +153,13 @@ void main() {
         expect(tester.takeException(), isNull);
       }
 
-      for (var tab = 0; tab < 4; tab++) {
+      for (var tab = 0; tab < 3; tab++) {
         await checkTab(tab, active: false);
       }
       workspace.startTimer();
       workspace.pauseTimer();
       await tester.pumpAndSettle();
-      for (var tab = 0; tab < 4; tab++) {
+      for (var tab = 0; tab < 3; tab++) {
         await checkTab(tab, active: true);
       }
       workspace.resetTimer();
@@ -181,8 +178,6 @@ void main() {
         scale: 2,
         bottom: 24,
       );
-      await tester.tap(find.byIcon(Icons.format_list_bulleted_outlined));
-      await tester.pumpAndSettle();
       final search = find.byKey(const ValueKey('timeline-search'));
       await tester.tap(search);
       await tester.pumpAndSettle();
@@ -211,12 +206,10 @@ void main() {
       (tester) async {
         await _openPhone(tester, size: size, scale: 2, bottom: 48);
         final workspace = tester
-            .widget<HomeScreen>(find.byType(HomeScreen))
+            .widget<AppShell>(find.byType(AppShell))
             .workspace;
         workspace.startTimer();
         workspace.pauseTimer();
-        await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.format_list_bulleted_outlined));
         await tester.pumpAndSettle();
         await _scrollToEnd(tester);
         final last = find.text('Work 11');

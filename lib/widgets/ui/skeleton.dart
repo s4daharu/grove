@@ -119,10 +119,10 @@ class _HomeLoadingStateState extends State<HomeLoadingState> {
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: const [
-                  SkeletonLine(width: 72),
+                  SkeletonLine(width: 128, height: 28),
                   SizedBox(height: 20),
-                  SkeletonCard(height: 148),
-                  SkeletonCard(height: 68),
+                  SkeletonCard(height: 48),
+                  SkeletonCard(height: 172),
                   SkeletonCard(),
                   SkeletonCard(),
                   SkeletonCard(),

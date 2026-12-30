@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/local_backups_sheet.dart';
 import '../widgets/google_drive_backups_sheet.dart';
 import '../widgets/timer_mini_player.dart';
+import '../widgets/week_card.dart';
 import '../widgets/log_work_sheet.dart';
 import '../widgets/work_entry_editor.dart';
 import '../widgets/ui/grove_nav_bar.dart';
@@ -24,7 +25,6 @@ import '../widgets/ui/grove_sheet.dart';
 import '../widgets/ui/action_tile.dart';
 import '../widgets/ui/skeleton.dart';
 import 'focus_session_page.dart';
-import 'home_screen.dart';
 import 'insights_screen.dart';
 import 'settings_screen.dart';
 import 'settings_workspace_pages.dart';
@@ -179,38 +179,23 @@ class _AppShellState extends State<AppShell>
   final _insightsKey = GlobalKey<InsightsScreenState>();
 
   void _openInsights() {
-    _insightsKey.currentState?.showWeekOf(
-      _homeKey.currentState?.activeDisplayDay ?? DateTime.now(),
-    );
-    unawaited(_selectTab(2));
+    _insightsKey.currentState?.showWeekOf(DateTime.now());
+    unawaited(_selectTab(1));
   }
 
-  Future<void> _logWork({DateTime? date}) async {
-    final today = calendarDate(DateTime.now());
-    final logDate =
-        date ??
-        (_selectedIndex == 0
-            ? _homeKey.currentState?.activeDisplayDay
-            : null) ??
-        today;
-    if (calendarDate(logDate).isAfter(today)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Choose today or a past day to log work.'),
-        ),
-      );
-      return;
-    }
-    await showLogWorkSheet(
-      context,
-      entries: _workspace.entries,
-      projects: _workspace.projects,
-      date: logDate,
-      onAdd: _workspace.addEntry,
-    );
-  }
+  Future<void> _logWork({DateTime? date}) => showLogWorkSheet(
+    context,
+    entries: _workspace.entries,
+    projects: _workspace.projects,
+    date: date ?? calendarDate(DateTime.now()),
+    onAdd: _workspace.addEntry,
+  );
 
-  final _homeKey = GlobalKey<HomeScreenState>();
+  void _startFocus() {
+    HapticFeedback.lightImpact();
+    _workspace.startTimer();
+    _openFocus(editTitle: true);
+  }
 
   void _openFocus({bool editTitle = false}) => unawaited(
     showFocusSession(
@@ -250,10 +235,7 @@ class _AppShellState extends State<AppShell>
       ),
     );
     if (!mounted) return;
-    if (action == 'timer') {
-      _workspace.startTimer();
-      _openFocus(editTitle: true);
-    }
+    if (action == 'timer') _startFocus();
     if (action == 'log') await _logWork();
     if (action == 'yesterday') {
       final now = DateTime.now();
@@ -267,7 +249,7 @@ class _AppShellState extends State<AppShell>
     DateTime? from,
     DateTime? through,
   }) {
-    unawaited(_selectTab(1));
+    unawaited(_selectTab(0));
     _timelineKey.currentState?.applyFilter(
       category: category,
       project: project,
@@ -625,7 +607,7 @@ class _AppShellState extends State<AppShell>
   );
 
   Widget _buildMiniTimer({required bool useRail}) {
-    if (!_workspace.hasTimerActive || (useRail && _selectedIndex == 0)) {
+    if (!_workspace.hasTimerActive) {
       return const SizedBox(width: double.infinity);
     }
 
@@ -648,6 +630,18 @@ class _AppShellState extends State<AppShell>
       ),
     );
   }
+
+  Widget _buildWeekCard() => WeekCard(
+    entries: _workspace.entries,
+    weekStartsMonday: _workspace.weekStartsMonday,
+    goalHours: _workspace.weeklyGoalHours,
+    hasActiveTimer: _workspace.hasTimerActive,
+    onOpenDay: (day) => _timelineKey.currentState?.showDay(day),
+    onLogDay: (day) => unawaited(_logWork(date: day)),
+    onOpenInsights: _openInsights,
+    onStartFocus: _startFocus,
+    onLogSession: _workspace.isReviewingTimerLog ? null : _logLiveSession,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -714,7 +708,7 @@ class _AppShellState extends State<AppShell>
         final useRail = MediaQuery.sizeOf(context).width >= 600;
         final miniTimer = _buildMiniTimer(useRail: useRail);
 
-        // On phones, Back from any other tab returns to Today before leaving.
+        // On phones, Back from any other tab returns to Timeline before leaving.
         return PopScope(
           canPop: useRail || _selectedIndex == 0,
           onPopInvokedWithResult: (didPop, _) {
@@ -739,25 +733,13 @@ class _AppShellState extends State<AppShell>
                       child: IndexedStack(
                         index: _selectedIndex,
                         children: [
-                          HomeScreen(
-                            key: _homeKey,
-                            workspace: _workspace,
-                            usesSharedTimerPlayer: !useRail,
-                            entries: _workspace.entries,
-                            projects: _workspace.projects,
-                            weekStartsMonday: _workspace.weekStartsMonday,
-                            weeklyGoalHours: _workspace.weeklyGoalHours,
-                            onAddEntry: _workspace.addEntry,
-                            onEditEntry: _workspace.updateEntry,
-                            onOpenInsights: _openInsights,
-                            onDeleteEntry: _removeEntry,
-                          ),
                           TimelineScreen(
                             key: _timelineKey,
                             entries: _workspace.entries,
                             projects: _workspace.projects,
                             weekStartsMonday: _workspace.weekStartsMonday,
                             queryEntries: _workspace.queryEntries,
+                            lead: _buildWeekCard(),
                             onAddEntry: _workspace.addEntry,
                             onEditEntry: _workspace.updateEntry,
                             onDeleteEntry: _removeEntry,
@@ -908,11 +890,6 @@ class _SideNavigation extends StatelessWidget {
               ),
             ),
             destinations: const [
-              NavigationRailDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home_rounded),
-                label: Text('Today'),
-              ),
               NavigationRailDestination(
                 icon: Icon(Icons.format_list_bulleted_outlined),
                 selectedIcon: Icon(Icons.format_list_bulleted_rounded),

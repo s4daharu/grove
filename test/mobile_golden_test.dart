@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/data/grove_repository.dart';
 import 'package:grove/models/work_entry.dart';
-import 'package:grove/screens/home_screen.dart';
 import 'package:grove/screens/insights_screen.dart';
 import 'package:grove/screens/settings_screen.dart';
 import 'package:grove/screens/timeline_screen.dart';
@@ -13,6 +12,8 @@ import 'package:grove/theme/app_theme.dart';
 import 'package:grove/widgets/work_entry_editor.dart';
 import 'package:grove/widgets/work_entry_tile.dart';
 import 'package:grove/widgets/ui/grove_nav_bar.dart';
+
+import 'support/start_page.dart';
 
 final _date = DateTime(2026, 11, 15);
 final _relativeDateNow = DateTime(2026, 11, 16);
@@ -34,6 +35,25 @@ final _entries = [
     date: _date,
     category: 'Planning',
   ),
+];
+
+/// A few entries a day, which is how most people log.
+final _history = [
+  ..._entries,
+  for (final (id, title, category, daysAgo, minutes) in [
+    ('three', 'Checkout review call', 'Meetings', 1, 120),
+    ('four', 'Checkout fixes', 'Build', 1, 150),
+    ('five', 'Invoices', 'Other', 1, 30),
+    ('six', 'Timeline search', 'Build', 2, 255),
+    ('seven', 'Flutter course', 'Learning', 2, 75),
+  ])
+    _entries.last.copyWith(
+      id: id,
+      title: title,
+      category: category,
+      date: DateTime(_date.year, _date.month, _date.day - daysAgo),
+      duration: Duration(minutes: minutes),
+    ),
 ];
 
 SettingsScreen _settings({bool dark = false}) => SettingsScreen(
@@ -70,19 +90,15 @@ class _RunningWorkspace extends WorkspaceController {
   List<WorkEntry> get entries => _entries;
 }
 
-HomeScreen _tabletHome(
-  WorkspaceController workspace, {
+StartPage _tabletHome({
+  required bool running,
   List<WorkEntry> entries = const [],
-}) => HomeScreen(
-  workspace: workspace,
+}) => StartPage(
   entries: entries,
   projects: const ['Grove', 'Client work'],
-  weekStartsMonday: true,
-  weeklyGoalHours: 40,
+  goalHours: 40,
+  hasActiveTimer: running,
   now: _date,
-  onAddEntry: (_) {},
-  onEditEntry: (_) {},
-  onDeleteEntry: (_) {},
 );
 
 void main() {
@@ -96,10 +112,6 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final running = name.contains('running');
-      final workspace = running
-          ? _RunningWorkspace()
-          : WorkspaceController(repository: InMemoryGroveRepository());
-      addTearDown(workspace.dispose);
       await tester.pumpWidget(
         MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -110,7 +122,7 @@ void main() {
           ),
           home: Scaffold(
             body: _tabletHome(
-              workspace,
+              running: running,
               entries: running ? _entries : const [],
             ),
           ),
@@ -118,19 +130,17 @@ void main() {
       );
       await tester.pumpAndSettle();
       await expectLater(
-        find.byType(HomeScreen),
+        find.byType(StartPage),
         matchesGoldenFile('goldens/$name.png'),
       );
     });
   }
 
-  testWidgets('the tablet timer card fits narrow columns at 200% text', (
+  testWidgets('the tablet start page fits narrow columns at 200% text', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final workspace = _RunningWorkspace();
-    addTearDown(workspace.dispose);
     for (final size in const [Size(600, 960), Size(860, 700)]) {
       tester.view.physicalSize = size;
       for (final entries in [_entries, const <WorkEntry>[]]) {
@@ -143,7 +153,7 @@ void main() {
               ).copyWith(textScaler: const TextScaler.linear(2)),
               child: child!,
             ),
-            home: Scaffold(body: _tabletHome(workspace, entries: entries)),
+            home: Scaffold(body: _tabletHome(running: true, entries: entries)),
           ),
         );
         await tester.pumpAndSettle();
@@ -213,46 +223,25 @@ void main() {
           : WorkspaceController(repository: InMemoryGroveRepository());
       addTearDown(workspace.dispose);
       final dark = name.endsWith('_dark');
-      final home = HomeScreen(
-        workspace: workspace,
-        entries: name.contains('empty') ? const [] : _entries,
+      final home = StartPage(
+        entries: name.contains('empty') ? const [] : _history,
         projects: const ['Grove', 'Client work'],
-        weekStartsMonday: true,
-        weeklyGoalHours: 40,
+        goalHours: 40,
+        hasActiveTimer: name.contains('_running'),
         now: _date,
-        onAddEntry: (_) {},
-        onEditEntry: (_) {},
-        onDeleteEntry: (_) {},
       );
       Widget screen = home;
       var index = 0;
       if (name.startsWith('timeline')) {
-        index = 1;
         screen = TimelineScreen(
-          entries: [
-            ..._entries,
-            for (final (id, title, category, daysAgo, minutes) in [
-              ('three', 'Checkout review call', 'Meetings', 1, 120),
-              ('four', 'Checkout fixes', 'Build', 1, 150),
-              ('five', 'Invoices', 'Other', 1, 30),
-              ('six', 'Timeline search', 'Build', 2, 255),
-              ('seven', 'Flutter course', 'Learning', 2, 75),
-            ])
-              _entries.last.copyWith(
-                id: id,
-                title: title,
-                category: category,
-                date: DateTime(_date.year, _date.month, _date.day - daysAgo),
-                duration: Duration(minutes: minutes),
-              ),
-          ],
+          entries: _history,
           projects: const ['Grove', 'Client work'],
           dayLabelNow: _relativeDateNow,
           onEditEntry: (_) {},
           onDeleteEntry: (_) {},
         );
       } else if (name.startsWith('insights')) {
-        index = 2;
+        index = 1;
         screen = InsightsScreen(
           entries: [
             ..._entries,
@@ -272,7 +261,7 @@ void main() {
           now: _date,
         );
       } else if (name.startsWith('settings')) {
-        index = 3;
+        index = 2;
         screen = _settings(dark: dark);
       } else if (name.startsWith('log')) {
         final day = calendarDate(_relativeDateNow);

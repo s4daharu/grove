@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/data/grove_repository.dart';
 import 'package:grove/main.dart';
-import 'package:grove/screens/home_screen.dart';
 import 'package:grove/screens/insights_screen.dart';
 import 'package:grove/screens/settings_screen.dart';
 import 'package:grove/screens/timeline_screen.dart';
@@ -44,7 +43,7 @@ void main() {
       final expectedAction = dark
           ? const Color(0xFFA3A9FF)
           : const Color(0xFF4348B8);
-      final tabs = [HomeScreen, TimelineScreen, InsightsScreen, SettingsScreen];
+      final tabs = [TimelineScreen, InsightsScreen, SettingsScreen];
       for (var i = 0; i < tabs.length; i++) {
         final dock = tester.widget<GroveNavBar>(find.byType(GroveNavBar));
         dock.onSelect(i);

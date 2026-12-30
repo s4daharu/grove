@@ -54,7 +54,6 @@ class GroveNavBar extends StatelessWidget {
   final VoidCallback onLog, onLogLongPress;
 
   static const _items = [
-    (Icons.home_outlined, Icons.home_rounded, 'Today'),
     (
       Icons.format_list_bulleted_outlined,
       Icons.format_list_bulleted_rounded,
@@ -157,11 +156,8 @@ class GroveNavBar extends StatelessWidget {
           shape: Border(top: BorderSide(color: g.hairline)),
           child: Row(
             children: [
-              tab(0),
-              tab(1),
+              for (var index = 0; index < _items.length; index++) tab(index),
               _LogButton(onLog: onLog, onLogLongPress: onLogLongPress),
-              tab(2),
-              tab(3),
             ],
           ),
         ),
@@ -170,7 +166,8 @@ class GroveNavBar extends StatelessWidget {
   }
 }
 
-/// The center action. A long press offers the other ways to log.
+/// The action at the thumb's end of the dock. A long press offers the other
+/// ways to log.
 class _LogButton extends StatelessWidget {
   const _LogButton({required this.onLog, required this.onLogLongPress});
 
@@ -178,7 +175,10 @@ class _LogButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: Space.s1),
+    padding: EdgeInsetsDirectional.only(
+      start: Space.s1,
+      end: Space.gutter(context),
+    ),
     child: Tooltip(
       message: 'Log work',
       excludeFromSemantics: true,
@@ -199,7 +199,7 @@ class _LogButton extends StatelessWidget {
           child: FilledButton(
             key: const ValueKey('log-work-button'),
             style: FilledButton.styleFrom(
-              minimumSize: const Size(52, 48),
+              minimumSize: const Size(64, 48),
               padding: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(Radii.md),

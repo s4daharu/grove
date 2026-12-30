@@ -4,13 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:grove/data/grove_repository.dart';
 import 'package:grove/models/work_entry.dart';
-import 'package:grove/screens/home_screen.dart';
 import 'package:grove/screens/insights_screen.dart';
 import 'package:grove/screens/settings_screen.dart';
-import 'package:grove/screens/workspace_controller.dart';
 import 'package:grove/theme/app_theme.dart';
+
+import 'support/start_page.dart';
 
 Future<void> _loadTestFonts() async {
   await (FontLoader(
@@ -100,22 +99,17 @@ void main() {
     final entries = _goldenEntries();
     await tester.pumpWidget(
       _wrap(
-        HomeScreen(
-          workspace: WorkspaceController(repository: InMemoryGroveRepository()),
+        StartPage(
           entries: entries,
           projects: const ['Grove', 'Product team'],
-          weekStartsMonday: true,
           now: _testReferenceDate,
-          onAddEntry: (_) {},
-          onEditEntry: (_) {},
-          onDeleteEntry: (_) {},
         ),
       ),
     );
     await tester.pumpAndSettle();
 
     await expectLater(
-      find.byType(HomeScreen),
+      find.byType(StartPage),
       matchesGoldenFile('goldens/home_screen.png'),
     );
   });
@@ -150,15 +144,10 @@ void main() {
     final entries = _goldenEntries();
     await tester.pumpWidget(
       _wrap(
-        HomeScreen(
-          workspace: WorkspaceController(repository: InMemoryGroveRepository()),
+        StartPage(
           entries: entries,
           projects: const ['Grove', 'Product team'],
-          weekStartsMonday: true,
           now: _testReferenceDate,
-          onAddEntry: (_) {},
-          onEditEntry: (_) {},
-          onDeleteEntry: (_) {},
         ),
         brightness: Brightness.dark,
       ),
@@ -166,7 +155,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await expectLater(
-      find.byType(HomeScreen),
+      find.byType(StartPage),
       matchesGoldenFile('goldens/home_screen_dark.png'),
     );
   });

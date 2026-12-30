@@ -139,7 +139,7 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('today-week-total')), findsOneWidget);
+    expect(find.byKey(const ValueKey('week-total')), findsOneWidget);
     expect(find.text('Shipped the build'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('log-work-button')),
@@ -178,10 +178,14 @@ void main() {
     );
   });
 
-  testWidgets('can move between the dashboard and timeline', (tester) async {
+  testWidgets('opens on Timeline and returns to it', (tester) async {
     await tester.pumpWidget(const GroveApp());
     await tester.pumpAndSettle();
 
+    expect(find.byType(TimelineScreen), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimelineScreen), findsNothing);
     await tester.tap(find.byIcon(Icons.format_list_bulleted_outlined));
     await tester.pumpAndSettle();
 
@@ -204,7 +208,7 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    final entryTile = find.byKey(const ValueKey('home-entry-saved-1'));
+    final entryTile = find.byKey(const ValueKey('timeline-entry-saved-1'));
     expect(entryTile, findsOneWidget);
     await tester.ensureVisible(entryTile);
     await tester.tap(entryTile);
@@ -220,7 +224,10 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('home-entry-saved-1')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('timeline-entry-saved-1')),
+      findsOneWidget,
+    );
     expect(repository.snapshot!.entries!.single.title, 'Shipped the build');
   });
 
@@ -253,7 +260,7 @@ void main() {
 
     expect(find.text('Recovered from storage'), findsOneWidget);
 
-    final entryTile = find.byKey(const ValueKey('home-entry-saved-entry'));
+    final entryTile = find.byKey(const ValueKey('timeline-entry-saved-entry'));
     await tester.ensureVisible(entryTile);
     await tester.tap(entryTile);
     await tester.pumpAndSettle();
@@ -281,7 +288,7 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    final entryTile = find.byKey(const ValueKey('home-entry-saved-1'));
+    final entryTile = find.byKey(const ValueKey('timeline-entry-saved-1'));
     await tester.ensureVisible(entryTile);
     await tester.tap(entryTile);
     await tester.pumpAndSettle();
@@ -313,8 +320,6 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.format_list_bulleted_outlined));
-    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('timeline-search')),
       'onboarding',
@@ -389,7 +394,7 @@ void main() {
     await tester.pumpWidget(GroveApp(repository: repository));
     await tester.pumpAndSettle();
 
-    final entryTile = find.byKey(const ValueKey('home-entry-orig-1'));
+    final entryTile = find.byKey(const ValueKey('timeline-entry-orig-1'));
     await tester.ensureVisible(entryTile);
     await tester.tap(entryTile);
     await tester.pumpAndSettle();
@@ -424,14 +429,14 @@ void main() {
 
     expect(find.text('Start focus'), findsOneWidget);
     await tester.tap(find.text('Start focus'));
+    await tester.pump();
     await tester.pump(const Duration(seconds: 2));
 
     expect(find.text('Pause'), findsOneWidget);
     await tester.tap(find.text('Pause'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Log'), findsOneWidget);
-    await tester.tap(find.text('Log'));
+    await tester.tap(find.text('Finish and log'));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('save-work')), findsOneWidget);
@@ -578,9 +583,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Start focus'));
+    await tester.pump();
     await tester.pump(const Duration(seconds: 2));
 
-    expect(find.text('FOCUS · RUNNING'), findsOneWidget);
+    expect(find.text('Running'), findsOneWidget);
 
     // Simulate the process being killed and the app opened again.
     await tester.pumpWidget(const SizedBox.shrink());
@@ -589,10 +595,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('FOCUS · RUNNING'), findsOneWidget);
+    expect(find.byTooltip('Pause timer'), findsOneWidget);
 
     // Pausing is persisted too, so the session returns paused.
-    await tester.tap(find.text('Pause'));
+    await tester.tap(find.byTooltip('Pause timer'));
     await tester.pump();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
@@ -600,8 +606,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('FOCUS · PAUSED'), findsOneWidget);
-    expect(find.text('Resume'), findsOneWidget);
+    expect(find.byTooltip('Resume timer'), findsOneWidget);
   });
 
   testWidgets('browses the month calendar and opens a filtered day', (

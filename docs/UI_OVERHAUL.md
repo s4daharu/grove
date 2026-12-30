@@ -246,6 +246,20 @@ the Timeline day bars (0.4.22). Each screen had grown its own layout.
   also edits the title, category and project in place, so starting a session
   there does not leave Today.
 
+## Timeline as the start page (0.4.27)
+
+This replaces the Today page from 0.4.25 and its 0.4.26 follow-up.
+
+- Today is gone. Most days hold only a few entries, so a page for one day
+  looked empty. Grove opens on Timeline, which always shows recent work.
+- A week card leads the entries with the current week's days, total, goal and
+  timer button. Day tiles use the Insights calendar tints. Earlier weeks need
+  no browsing controls because they are further down the same page.
+- The dock is Timeline, Insights and Settings, with Log at the end.
+- Tablets show the same mini player as phones on every tab. Session title,
+  category and project are edited in Focus, not in a card on the page.
+- Theme changes apply in one frame. The old fade showed both themes at once.
+
 ## Remaining release acceptance
 
 Golden fixtures contain synthetic data, not device exports. Run the Insights

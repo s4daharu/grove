@@ -12,7 +12,7 @@ import 'package:grove/widgets/activity_heatmap.dart';
 import 'package:grove/widgets/work_entry_tile.dart';
 import 'package:grove/data/grove_repository.dart';
 import 'package:grove/screens/workspace_controller.dart';
-import 'package:grove/screens/home_screen.dart';
+import 'package:grove/screens/focus_session_page.dart';
 import 'package:grove/main.dart';
 
 Widget _host(Widget child, {double keyboard = 0, double scale = 1}) =>
@@ -40,7 +40,7 @@ Widget _editorButton() => Builder(
 );
 
 void main() {
-  testWidgets('840dp shell keeps the rail and uses two content columns', (
+  testWidgets('840dp shell keeps the rail beside Timeline and Insights', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(840, 900);
@@ -75,8 +75,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(
-      tester.getTopLeft(find.byKey(const ValueKey('home-entry-wide'))).dx,
-      greaterThan(400),
+      tester.getTopLeft(find.byKey(const ValueKey('timeline-entry-wide'))).dx,
+      greaterThanOrEqualTo(tester.getSize(find.byType(NavigationRail)).width),
     );
     await tester.tap(find.byIcon(Icons.bar_chart_outlined));
     await tester.pumpAndSettle();
@@ -96,18 +96,10 @@ void main() {
     addTearDown(workspace.dispose);
     workspace.startTimer();
     await tester.pumpWidget(
-      _host(
-        HomeScreen(
-          workspace: workspace,
-          entries: const [],
-          projects: const ['Grove'],
-          weekStartsMonday: true,
-          onAddEntry: (_) {},
-          onEditEntry: (_) {},
-          onDeleteEntry: (_) {},
-        ),
-      ),
+      _host(FocusSessionPage(workspace: workspace, onLog: () {})),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Change project and category'));
     await tester.pumpAndSettle();
     final project = find.widgetWithText(TextFormField, 'Project name');
     await tester.ensureVisible(project);

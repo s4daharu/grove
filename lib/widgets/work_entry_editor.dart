@@ -45,7 +45,7 @@ String logTargetLabel(DateTime date, {DateTime? now}) {
       : 'to $relative, ${date.year}';
 }
 
-/// Opens the same durable timer review from Today, Focus, or notifications.
+/// Opens the same durable timer review from Timeline, Focus, or notifications.
 Future<void> showLiveTimerLogReview(
   BuildContext context,
   WorkspaceController workspace,

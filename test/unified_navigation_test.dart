@@ -12,7 +12,6 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 const _selectedIcons = [
-  Icons.home_rounded,
   Icons.format_list_bulleted_rounded,
   Icons.bar_chart_rounded,
   Icons.settings_rounded,
@@ -73,7 +72,7 @@ void main() {
         );
         final selected = find.byIcon(_selectedIcons[tab]);
         final icon = tester.widget<Icon>(selected);
-        final tabLabel = ['Today', 'Timeline', 'Insights', 'Settings'][tab];
+        final tabLabel = ['Timeline', 'Insights', 'Settings'][tab];
         final label = tester.widget<Text>(find.text(tabLabel));
         final current = (
           material.color,
@@ -160,7 +159,7 @@ void main() {
     final nav = find.byType(GroveNavBar);
     final mini = find.byType(TimerMiniPlayer);
     Rect? miniReference;
-    for (var tab = 0; tab < 4; tab++) {
+    for (var tab = 0; tab < 3; tab++) {
       final dock = tester.widget<GroveNavBar>(nav);
       dock.onSelect(tab);
       await tester.pumpAndSettle();
@@ -225,19 +224,21 @@ void main() {
     final rail = find.byType(NavigationRail);
     expect(rail, findsOneWidget);
     expect(
-      find.descendant(of: rail, matching: find.text('Today')),
+      find.descendant(of: rail, matching: find.text('Timeline')),
       findsOneWidget,
     );
     final settings = find.descendant(of: rail, matching: find.text('Settings'));
     await tester.ensureVisible(settings);
     await tester.tap(settings);
     await tester.pumpAndSettle();
-    expect(tester.widget<NavigationRail>(rail).selectedIndex, 3);
+    expect(tester.widget<NavigationRail>(rail).selectedIndex, 2);
     expect(find.byKey(const ValueKey('log-work-button')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('phone Back returns to Today from any other tab', (tester) async {
+  testWidgets('phone Back returns to Timeline from any other tab', (
+    tester,
+  ) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     addTearDown(() => SharedPreferencesAsyncPlatform.instance = null);
@@ -256,7 +257,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final nav = find.byType(GroveNavBar);
-    for (final (index, tab) in ['Timeline', 'Insights', 'Settings'].indexed) {
+    for (final (index, tab) in ['Insights', 'Settings'].indexed) {
       await tester.tap(find.descendant(of: nav, matching: find.byTooltip(tab)));
       await tester.pumpAndSettle();
       expect(tester.widget<GroveNavBar>(nav).selectedIndex, index + 1);

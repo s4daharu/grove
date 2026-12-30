@@ -7,7 +7,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
-  testWidgets('Today weekly shortcut returns to the current week and top', (
+  testWidgets('the week total returns to the current week and top', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -24,11 +24,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final weekLink = find.byWidgetPredicate(
-      (widget) =>
-          widget is Semantics &&
-          widget.properties.label == 'Open weekly insights',
-    );
+    final weekLink = find.byKey(const ValueKey('week-total'));
     await tester.ensureVisible(weekLink);
     await tester.tap(weekLink);
     await tester.pumpAndSettle();
@@ -48,7 +44,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Nothing logged this week').hitTestable(), findsNothing);
 
-    await tester.tap(find.byIcon(Icons.home_outlined));
+    await tester.tap(find.byIcon(Icons.format_list_bulleted_outlined));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.bar_chart_outlined));
     await tester.pumpAndSettle();
@@ -64,7 +60,7 @@ void main() {
       isNotNull,
     );
     expect(find.text('Nothing logged this week').hitTestable(), findsNothing);
-    await tester.tap(find.byIcon(Icons.home_outlined));
+    await tester.tap(find.byIcon(Icons.format_list_bulleted_outlined));
     await tester.pumpAndSettle();
     await tester.tap(weekLink);
     await tester.pumpAndSettle();
@@ -82,14 +78,5 @@ void main() {
           .onPressed,
       isNull,
     );
-
-    // An earlier week on Today opens that same week.
-    await tester.tap(find.byIcon(Icons.home_outlined));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Previous week'));
-    await tester.pumpAndSettle();
-    await tester.tap(weekLink);
-    await tester.pumpAndSettle();
-    expect(find.text('Nothing logged this week').hitTestable(), findsOneWidget);
   });
 }

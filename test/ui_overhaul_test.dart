@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/data/grove_repository.dart';
 import 'package:grove/models/work_entry.dart';
-import 'package:grove/screens/home_screen.dart';
 import 'package:grove/screens/insights_screen.dart';
 import 'package:grove/screens/settings_screen.dart';
 import 'package:grove/screens/timeline_screen.dart';
@@ -14,6 +13,8 @@ import 'package:grove/widgets/ui/grove_nav_bar.dart';
 import 'package:grove/widgets/work_entry_tile.dart';
 import 'package:grove/widgets/timer_mini_player.dart';
 import 'package:grove/widgets/ui/grove_sheet.dart';
+
+import 'support/start_page.dart';
 
 final _now = DateTime(2026, 11, 15);
 final _entry = WorkEntry(
@@ -62,8 +63,8 @@ void main() {
       ),
     );
     for (final (icon, index) in [
-      (Icons.format_list_bulleted_outlined, 1),
-      (Icons.bar_chart_outlined, 2),
+      (Icons.bar_chart_outlined, 1),
+      (Icons.settings_outlined, 2),
     ]) {
       await tester.tap(find.byIcon(icon));
       expect(selected, index);
@@ -89,17 +90,7 @@ void main() {
       MaterialApp(
         theme: buildAppTheme(),
         home: Scaffold(
-          body: HomeScreen(
-            workspace: workspace,
-            entries: [_entry],
-            projects: const ['Grove'],
-            weekStartsMonday: true,
-            weeklyGoalHours: 40,
-            now: _now,
-            onAddEntry: (_) {},
-            onEditEntry: (_) {},
-            onDeleteEntry: (_) {},
-          ),
+          body: StartPage(entries: [_entry], now: _now, goalHours: 40),
           bottomNavigationBar: GroveNavBar(
             selectedIndex: 0,
             onSelect: (_) {},
@@ -110,7 +101,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final card = find.byKey(const ValueKey('home-entry-visible'));
+    final card = find.byKey(const ValueKey('timeline-entry-visible'));
     expect(card, findsOneWidget);
     expect(tester.getTopLeft(card).dy, lessThan(560));
     expect(tester.takeException(), isNull);
@@ -128,17 +119,7 @@ void main() {
       );
       addTearDown(workspace.dispose);
       for (final screen in <Widget>[
-        HomeScreen(
-          workspace: workspace,
-          entries: [_entry],
-          projects: const ['Grove'],
-          weekStartsMonday: true,
-          now: _now,
-          weeklyGoalHours: 40,
-          onAddEntry: (_) {},
-          onEditEntry: (_) {},
-          onDeleteEntry: (_) {},
-        ),
+        StartPage(entries: [_entry], now: _now, goalHours: 40),
         TimelineScreen(
           entries: [_entry],
           projects: const ['Grove'],
@@ -181,62 +162,14 @@ void main() {
     });
   }
 
-  testWidgets('expanded timer fits a small phone at 1.3 scale', (tester) async {
-    tester.view.physicalSize = const Size(320, 720);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final workspace = WorkspaceController(
-      repository: InMemoryGroveRepository(),
-    );
-    addTearDown(workspace.dispose);
-    await tester.pumpWidget(
-      _wrap(
-        HomeScreen(
-          workspace: workspace,
-          entries: [_entry],
-          projects: const ['Grove'],
-          weekStartsMonday: true,
-          now: _now,
-          onAddEntry: (_) {},
-          onEditEntry: (_) {},
-          onDeleteEntry: (_) {},
-        ),
-        scale: 1.3,
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Start Timer'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Pause'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pause'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    workspace.resetTimer();
-  });
-
-  testWidgets('wide Home and Insights use two columns without overflow', (
+  testWidgets('wide Timeline and Insights fit without overflow', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final workspace = WorkspaceController(
-      repository: InMemoryGroveRepository(),
-    );
-    addTearDown(workspace.dispose);
     for (final screen in <Widget>[
-      HomeScreen(
-        workspace: workspace,
-        entries: [_entry],
-        projects: const ['Grove'],
-        weekStartsMonday: true,
-        now: _now,
-        onAddEntry: (_) {},
-        onEditEntry: (_) {},
-        onDeleteEntry: (_) {},
-      ),
+      StartPage(entries: [_entry], now: _now, goalHours: 40),
       InsightsScreen(entries: [_entry], weekStartsMonday: true, now: _now),
     ]) {
       await tester.pumpWidget(_wrap(screen, scale: 1.3));

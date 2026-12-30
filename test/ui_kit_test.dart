@@ -12,7 +12,6 @@ import 'package:grove/widgets/ui/hero_card.dart';
 import 'package:grove/widgets/ui/inline_banner.dart';
 import 'package:grove/widgets/ui/project_picker.dart';
 import 'package:grove/widgets/ui/ring_progress.dart';
-import 'package:grove/widgets/ui/section_header.dart';
 import 'package:grove/widgets/ui/segmented_pill.dart';
 import 'package:grove/widgets/ui/skeleton.dart';
 import 'package:grove/widgets/ui/stat_tile.dart';
@@ -39,9 +38,8 @@ void main() {
       addTearDown(tester.view.reset);
       final semantics = tester.ensureSemantics();
       try {
-        const tabNames = ['Today', 'Timeline', 'Insights', 'Settings'];
+        const tabNames = ['Timeline', 'Insights', 'Settings'];
         const selectedIcons = [
-          Icons.home_rounded,
           Icons.format_list_bulleted_rounded,
           Icons.bar_chart_rounded,
           Icons.settings_rounded,
@@ -78,8 +76,8 @@ void main() {
           expect(label.style!.fontWeight, FontWeight.w700);
           final unselected = find.byIcon(
             index == 0
-                ? Icons.format_list_bulleted_outlined
-                : Icons.home_outlined,
+                ? Icons.bar_chart_outlined
+                : Icons.format_list_bulleted_outlined,
           );
           expect(tester.widget<Icon>(unselected).color, g.inkMuted);
           final log = find.descendant(
@@ -141,13 +139,6 @@ void main() {
                   numeral: Text('12h 30m'),
                   caption: '6 entries',
                   trailing: RingProgress(value: .5),
-                ),
-                SectionHeader(
-                  title: 'A useful section',
-                  trailing: TextButton(
-                    onPressed: () {},
-                    child: const Text('See all'),
-                  ),
                 ),
                 CategoryPill(category: 'Build', selected: true, onTap: () {}),
                 const CategoryDot(category: 'Learning'),

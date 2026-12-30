@@ -178,7 +178,7 @@ class InsightsScreenState extends State<InsightsScreen> {
     super.dispose();
   }
 
-  /// The link from Today opens the week shown there, not the one last browsed
+  /// The link from Timeline opens the week shown there, not the one last browsed
   /// here. Regular tab switches still preserve browsing position.
   void showWeekOf(DateTime day) {
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
@@ -1283,7 +1283,7 @@ class _WeeklyChart extends StatelessWidget {
   final List<String> stackOrder;
   final ValueChanged<DateTime>? onTapDay;
 
-  /// As on Today, a six-hour day fills the chart unless a longer day rescales
+  /// A six-hour day fills the chart unless a longer day rescales
   /// it, so a light week still looks light.
   static const _fullDayMinutes = 360;
 

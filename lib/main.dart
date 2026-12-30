@@ -59,6 +59,9 @@ class _GroveAppState extends State<GroveApp> {
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
         darkTheme: buildAppTheme(brightness: Brightness.dark),
+        // Grove's tokens cannot fade between palettes, so Material's fade
+        // would show both themes at once. Switch in a single frame instead.
+        themeAnimationStyle: AnimationStyle.noAnimation,
         themeMode: themeModeFromName(_workspace.themeMode),
         home: AppShell(workspace: _workspace),
       ),

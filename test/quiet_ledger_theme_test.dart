@@ -67,7 +67,7 @@ void main() {
             theme: theme,
             home: Scaffold(
               bottomNavigationBar: GroveNavBar(
-                selectedIndex: 1,
+                selectedIndex: 0,
                 onSelect: (i) => selected = i,
                 onLog: () => logged++,
                 onLogLongPress: () => more++,
@@ -91,9 +91,9 @@ void main() {
           FontWeight.bold,
         );
         await tester.tap(find.text('Settings'));
-        expect(selected, 3);
-        await tester.tap(find.text('Insights'));
         expect(selected, 2);
+        await tester.tap(find.text('Insights'));
+        expect(selected, 1);
         await tester.tap(find.byKey(const ValueKey('log-work-button')));
         await tester.longPress(find.byKey(const ValueKey('log-work-button')));
         expect(logged, 1);
@@ -118,7 +118,7 @@ void main() {
           ),
           child: Scaffold(
             bottomNavigationBar: GroveNavBar(
-              selectedIndex: 1,
+              selectedIndex: 0,
               onSelect: (_) {},
               onLog: () {},
               onLogLongPress: () {},
@@ -127,7 +127,7 @@ void main() {
         ),
       ),
     );
-    for (final label in ['Today', 'Timeline', 'Insights', 'Settings']) {
+    for (final label in ['Timeline', 'Insights', 'Settings']) {
       expect(
         tester
             .renderObject<RenderParagraph>(find.text(label))

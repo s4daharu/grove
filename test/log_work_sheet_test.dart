@@ -3,11 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grove/data/grove_repository.dart';
 import 'package:grove/models/work_entry.dart';
-import 'package:grove/screens/home_screen.dart';
 import 'package:grove/screens/workspace_controller.dart';
 import 'package:grove/theme/app_theme.dart';
 import 'package:grove/widgets/log_work_sheet.dart';
 import 'package:grove/widgets/work_entry_editor.dart';
+
+import 'support/start_page.dart';
 
 final _today = DateTime(2026, 6, 17);
 final _entry = WorkEntry(
@@ -45,15 +46,8 @@ Future<void> _open(
         child: child!,
       ),
       home: home
-          ? HomeScreen(
-              workspace: workspace,
-              entries: workspace.entries,
-              projects: workspace.projects,
-              weekStartsMonday: true,
-              now: _today,
-              onAddEntry: workspace.addEntry,
-              onEditEntry: workspace.updateEntry,
-              onDeleteEntry: workspace.removeEntry,
+          ? Scaffold(
+              body: StartPage(entries: workspace.entries, now: _today),
             )
           : Scaffold(
               body: Builder(
@@ -96,22 +90,6 @@ void main() {
     expect(find.text('Log 1h to today'), findsOneWidget);
   });
 
-  testWidgets('Today lists only its own work', (tester) async {
-    await _open(
-      tester,
-      _store([
-        _entry,
-        _entry.copyWith(id: 'y', date: DateTime(2026, 6, 16)),
-        _entry.copyWith(id: 'next', date: DateTime(2026, 6, 18)),
-      ]),
-      home: true,
-    );
-    expect(find.byKey(const ValueKey('home-entry-original')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-entry-y')), findsNothing);
-    expect(find.byKey(const ValueKey('home-entry-next')), findsNothing);
-    expect(find.text('Quick repeat'), findsNothing);
-  });
-
   testWidgets('new work is saved to the chosen day, project and category', (
     tester,
   ) async {
@@ -137,7 +115,7 @@ void main() {
     expect(added.category, 'Planning');
   });
 
-  testWidgets('Today displays the saved seconds, not zero minutes', (
+  testWidgets('the start page displays the saved seconds, not zero minutes', (
     tester,
   ) async {
     await _open(
@@ -145,7 +123,7 @@ void main() {
       _store([_entry.copyWith(duration: const Duration(seconds: 30))]),
       home: true,
     );
-    final recent = find.byKey(const ValueKey('home-entry-original'));
+    final recent = find.byKey(const ValueKey('timeline-entry-original'));
     expect(
       find.descendant(of: recent, matching: find.text('30s')),
       findsOneWidget,

@@ -25,6 +25,7 @@ class TimelineScreen extends StatefulWidget {
     this.weekStartsMonday = true,
     this.dayLabelNow,
     this.queryEntries,
+    this.lead,
     this.onAddEntry,
     required this.onEditEntry,
     required this.onDeleteEntry,
@@ -43,6 +44,9 @@ class TimelineScreen extends StatefulWidget {
     String? search,
   })?
   queryEntries;
+
+  /// Sits above the entries until a search or filter narrows them.
+  final Widget? lead;
   final ValueChanged<WorkEntry>? onAddEntry;
   final ValueChanged<WorkEntry> onEditEntry;
   final ValueChanged<WorkEntry> onDeleteEntry;
@@ -69,6 +73,7 @@ class TimelineScreenState extends State<TimelineScreen> {
   List<WorkEntry>? _cachedResults;
   List<WorkEntry>? _groupSource;
   List<_TimelineDay> _days = const [];
+  Map<DateTime, GlobalKey> _dayKeys = const {};
 
   @override
   void initState() {
@@ -121,6 +126,20 @@ class TimelineScreenState extends State<TimelineScreen> {
       _queryError = null;
     });
     _refreshQuery();
+  }
+
+  /// Brings a day's entries to the top of the list.
+  void showDay(DateTime day) {
+    final dayContext = _dayKeys[calendarDate(day)]?.currentContext;
+    if (dayContext == null) return;
+    HapticFeedback.selectionClick();
+    unawaited(
+      Scrollable.ensureVisible(
+        dayContext,
+        duration: Motion.duration(context, Motion.slow),
+        curve: Motion.curve,
+      ),
+    );
   }
 
   List<WorkEntry> get _filteredEntries {
@@ -215,6 +234,10 @@ class TimelineScreenState extends State<TimelineScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (!isNarrowed && widget.lead != null) ...[
+                        widget.lead!,
+                        const SizedBox(height: Space.s3),
+                      ],
                       if (isNarrowed) ...[
                         const SizedBox(height: Space.s2),
                         _narrowedSummary(theme, entries, filterCount),
@@ -420,11 +443,16 @@ class TimelineScreenState extends State<TimelineScreen> {
     if (!identical(_groupSource, entries)) {
       _groupSource = entries;
       _days = _TimelineDay.group(entries);
+      // Keep each day's key, so its rows do not appear again on every change.
+      _dayKeys = {
+        for (final day in _days) day.date: _dayKeys[day.date] ?? GlobalKey(),
+      };
     }
     final gutter = EdgeInsets.symmetric(horizontal: Space.gutter(context));
     return [
       for (final day in _days)
         SliverMainAxisGroup(
+          key: _dayKeys[day.date],
           slivers: [
             _DayHeader(day: day.date, now: _now, totalMinutes: day.minutes),
             SliverPadding(
@@ -1070,7 +1098,7 @@ class _NoResults extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            isFiltered ? 'No matching entries' : 'Nothing logged yet',
+            isFiltered ? 'No matching entries' : 'No entries yet',
             style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 4),
@@ -1091,7 +1119,7 @@ class _NoResults extends StatelessWidget {
     if (hasSearch) return 'Try a different search term.';
     if (hasDateRange) return 'Try a wider date range.';
     if (hasOtherFilter) return 'Remove a filter to see more of your work.';
-    return 'Log your first entry to start building a work history.';
+    return 'Log work you finished, or start focus to time it as you go.';
   }
 }
 
